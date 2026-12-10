@@ -1,0 +1,361 @@
+"""Shared typed registries: games, components, metrics, capabilities, filters, and interactions.
+
+Registration is separate from availability. An entry being registered means its contract is
+known; whether it can run is stated per data mode. In M1 no analytical component, metric, or
+capability is implemented, so every entry is honestly unavailable in synthetic mode and real GRID
+data stays unverified (or unsupported where DATA_SPEC.md establishes that).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+REGISTRY_VERSION = "m1.1"
+
+GameId = Literal["lol", "valorant"]
+EvidenceClassification = Literal[
+    "directly_observed_event",
+    "verified_derived_calculation",
+    "historical_association",
+    "deterministic_rule_validation",
+    "coach_authored_observation",
+    "ai_generated_interpretation",
+    "hypothetical_scenario",
+    "insufficient_evidence",
+]
+SyntheticAvailability = Literal["available", "unavailable", "unsupported"]
+RealDataAvailability = Literal["unverified", "unsupported"]
+SourceSupport = Literal["DOCUMENTED", "RECONSTRUCTION_REQUIRED", "RULE_BASED", "UNVERIFIED", "UNSUPPORTED"]
+
+
+class Availability(BaseModel):
+    """Per-mode availability. `grid` is never `available` while real GRID mode is gated."""
+
+    model_config = ConfigDict(frozen=True)
+
+    synthetic: SyntheticAvailability
+    grid: RealDataAvailability
+    reason: str
+
+
+_NOT_IMPLEMENTED = "not_implemented_in_m1"
+_UNAVAILABLE = Availability(synthetic="unavailable", grid="unverified", reason=_NOT_IMPLEMENTED)
+
+
+class Game(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    game_id: GameId
+    name: str
+    priority: Literal["primary", "secondary"]
+
+
+class Capability(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    capability_id: str
+    game: GameId
+    name: str
+    source_support: SourceSupport
+    availability: Availability
+
+
+class Metric(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    metric_id: str
+    version: int
+    game: GameId
+    name: str
+    description: str
+    required_capabilities: tuple[str, ...]
+    filter_kinds: tuple[str, ...]
+    component_ids: tuple[str, ...]
+    availability: Availability
+
+
+class FilterKind(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    kind: str
+    games: tuple[GameId, ...]
+    allowed_defaults: tuple[str, ...] | None = Field(
+        default=None, description="Closed set of default values; null means an opaque identifier or null."
+    )
+
+
+class Interaction(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    event: str
+    action: str
+    description: str
+
+
+# Component parameter contracts. Strict models reject unknown keys and wrong types.
+_PARAMS = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+def _unique(values: list[str]) -> list[str]:
+    if len(set(values)) != len(values):
+        raise ValueError("values must be unique")
+    return values
+
+
+class DistributionChartParameters(BaseModel):
+    model_config = _PARAMS
+
+    measure: Literal["count"]
+    split_by: list[Literal["pick", "ban"]] = Field(min_length=1, max_length=2)
+    sort: Literal["count_desc", "count_asc", "label_asc"] | None = None
+
+    _split_unique = field_validator("split_by")(_unique)
+
+
+class ComparisonChartParameters(BaseModel):
+    model_config = _PARAMS
+
+    group_by: list[Literal["map", "side"]] = Field(min_length=1, max_length=2)
+    measure: Literal["eligible_outcome_count"]
+
+    _group_unique = field_validator("group_by")(_unique)
+
+
+class DataTableParameters(BaseModel):
+    model_config = _PARAMS
+
+    sort: Literal["count_desc", "count_asc", "label_asc"] | None = None
+    show_sample_status: bool = False
+
+
+class DraftSelectionBoardParameters(BaseModel):
+    model_config = _PARAMS
+
+    best_of: Literal[1, 3, 5]
+    rules_profile_id: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{0,79}$")
+    champion_catalog_version: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{0,79}$")
+    pool_source: Literal["coach_authored"]
+
+
+class DraftValidationSummaryParameters(BaseModel):
+    model_config = _PARAMS
+
+    show_rule_sources: bool = True
+
+
+@dataclass(frozen=True)
+class Component:
+    component_id: str
+    version: int
+    name: str
+    games: tuple[GameId, ...]
+    metric_mode: Literal["required", "none"]
+    filter_kinds: tuple[str, ...]  # filters accepted when the component has no metric
+    evidence_classifications: tuple[EvidenceClassification, ...]
+    availability: Availability
+    parameters_model: type[BaseModel]
+
+
+@dataclass(frozen=True)
+class Registry:
+    version: str
+    games: dict[str, Game]
+    capabilities: dict[str, Capability]
+    metrics: dict[str, Metric]
+    components: dict[str, Component]
+    filter_kinds: dict[str, FilterKind]
+    interactions: dict[tuple[str, str], Interaction] = field(default_factory=dict)
+
+
+# Names and source-support statuses mirror docs/DATA_SPEC.md. They are not runtime support claims.
+_CAPABILITY_ROWS: tuple[tuple[str, GameId, str, SourceSupport], ...] = (
+    ("CAP-LOL-001", "lol", "Team/opponent identity", "DOCUMENTED"),
+    ("CAP-LOL-002", "lol", "Series/game outcomes", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-003", "lol", "Champion picks", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-004", "lol", "Champion bans", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-005", "lol", "Pick/ban order", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-006", "lol", "Champion selection frequency", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-007", "lol", "Observed player champion pool", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-008", "lol", "Role attribution", "UNVERIFIED"),
+    ("CAP-LOL-009", "lol", "Champion-pool overlap", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-010", "lol", "Side-specific tendencies", "DOCUMENTED"),
+    ("CAP-LOL-011", "lol", "Historical win rate", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-012", "lol", "Patch-specific tendencies", "DOCUMENTED"),
+    ("CAP-LOL-013", "lol", "Observed composition patterns", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-014", "lol", "Dragon control / first dragon", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-015", "lol", "Turret events", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-016", "lol", "Rift Herald events", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-017", "lol", "Baron events", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-018", "lol", "Objective timing", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-019", "lol", "Game duration", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-020", "lol", "Gold-difference progression", "UNVERIFIED"),
+    ("CAP-LOL-021", "lol", "Historical event timeline", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-RULE-001", "lol", "Configurable series", "RULE_BASED"),
+    ("CAP-RULE-002", "lol", "Champion catalog", "UNVERIFIED"),
+    ("CAP-RULE-003", "lol", "Standard pick/ban legality", "RULE_BASED"),
+    ("CAP-RULE-004", "lol", "Fearless restrictions", "RULE_BASED"),
+    ("CAP-RULE-005", "lol", "Role/player pool depletion", "RULE_BASED"),
+    ("CAP-RULE-006", "lol", "Branch/compare/stress test", "RULE_BASED"),
+    ("CAP-RULE-007", "lol", "Save and explain validation", "RULE_BASED"),
+    ("CAP-VAL-001", "valorant", "Team/player identity", "DOCUMENTED"),
+    ("CAP-VAL-002", "valorant", "Map/game result", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-VAL-003", "valorant", "Round outcomes/timelines", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-VAL-004", "valorant", "Attack/defense context", "DOCUMENTED"),
+    ("CAP-VAL-005", "valorant", "Agent compositions", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-VAL-006", "valorant", "Elimination / first elimination", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-VAL-007", "valorant", "Ability casts and recorded cast locations", "DOCUMENTED"),
+    ("CAP-VAL-008", "valorant", "Spatial regions/density", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-VAL-009", "valorant", "Operator-related events", "UNVERIFIED"),
+    ("CAP-VAL-010", "valorant", "Weapon context", "UNVERIFIED"),
+    ("CAP-VAL-011", "valorant", "Economy", "UNVERIFIED"),
+    ("CAP-VAL-012", "valorant", "Equipment", "UNVERIFIED"),
+    ("CAP-VAL-013", "valorant", "Round event timeline", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-VAL-014", "valorant", "Final landing/effect location", "UNSUPPORTED"),
+    ("CAP-VAL-015", "valorant", "Continuous movement/exact sightlines", "UNVERIFIED"),
+)
+
+
+def _capability(capability_id: str, game: GameId, name: str, support: SourceSupport) -> Capability:
+    if support == "UNSUPPORTED":
+        availability = Availability(synthetic="unsupported", grid="unsupported", reason="unsupported_by_source")
+    else:
+        availability = _UNAVAILABLE
+    return Capability(
+        capability_id=capability_id, game=game, name=name, source_support=support, availability=availability
+    )
+
+
+_HISTORICAL_EVIDENCE: tuple[EvidenceClassification, ...] = (
+    "directly_observed_event",
+    "verified_derived_calculation",
+    "insufficient_evidence",
+)
+_RULE_EVIDENCE: tuple[EvidenceClassification, ...] = (
+    "deterministic_rule_validation",
+    "coach_authored_observation",
+    "hypothetical_scenario",
+    "insufficient_evidence",
+)
+
+
+def default_registry() -> Registry:
+    games = {
+        "lol": Game(game_id="lol", name="League of Legends", priority="primary"),
+        "valorant": Game(game_id="valorant", name="VALORANT", priority="secondary"),
+    }
+    capabilities = {row[0]: _capability(*row) for row in _CAPABILITY_ROWS}
+    components = {
+        item.component_id: item
+        for item in (
+            Component(
+                component_id="chart.distribution",
+                version=1,
+                name="Distribution chart",
+                games=("lol", "valorant"),
+                metric_mode="required",
+                filter_kinds=(),
+                evidence_classifications=_HISTORICAL_EVIDENCE,
+                availability=_UNAVAILABLE,
+                parameters_model=DistributionChartParameters,
+            ),
+            Component(
+                component_id="chart.comparison",
+                version=1,
+                name="Comparison chart",
+                games=("lol", "valorant"),
+                metric_mode="required",
+                filter_kinds=(),
+                evidence_classifications=_HISTORICAL_EVIDENCE,
+                availability=_UNAVAILABLE,
+                parameters_model=ComparisonChartParameters,
+            ),
+            Component(
+                component_id="table.data",
+                version=1,
+                name="Data table",
+                games=("lol", "valorant"),
+                metric_mode="required",
+                filter_kinds=(),
+                evidence_classifications=_HISTORICAL_EVIDENCE,
+                availability=_UNAVAILABLE,
+                parameters_model=DataTableParameters,
+            ),
+            Component(
+                component_id="draft.selection-board",
+                version=1,
+                name="Draft selection board",
+                games=("lol",),
+                metric_mode="none",
+                filter_kinds=("series_format",),
+                evidence_classifications=_RULE_EVIDENCE,
+                availability=_UNAVAILABLE,
+                parameters_model=DraftSelectionBoardParameters,
+            ),
+            Component(
+                component_id="draft.validation-summary",
+                version=1,
+                name="Draft validation summary",
+                games=("lol",),
+                metric_mode="none",
+                filter_kinds=("series_format",),
+                evidence_classifications=("deterministic_rule_validation", "insufficient_evidence"),
+                availability=_UNAVAILABLE,
+                parameters_model=DraftValidationSummaryParameters,
+            ),
+        )
+    }
+    metrics = {
+        item.metric_id: item
+        for item in (
+            Metric(
+                metric_id="lol.draft.observed-counts.v1",
+                version=1,
+                game="lol",
+                name="Observed champion pick and ban counts",
+                description="Explicit counts of observed picks and bans in eligible games; no rates or proficiency.",
+                required_capabilities=("CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"),
+                filter_kinds=("team", "patch"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_UNAVAILABLE,
+            ),
+            Metric(
+                metric_id="val.map.outcome-counts.v1",
+                version=1,
+                game="valorant",
+                name="Map outcome counts by side",
+                description="Counts of eligible completed map outcomes grouped by map and side.",
+                required_capabilities=("CAP-VAL-002", "CAP-VAL-003"),
+                filter_kinds=("team", "map"),
+                component_ids=("chart.comparison", "table.data"),
+                availability=_UNAVAILABLE,
+            ),
+        )
+    }
+    filter_kinds = {
+        item.kind: item
+        for item in (
+            FilterKind(kind="team", games=("lol", "valorant")),
+            FilterKind(kind="patch", games=("lol",)),
+            FilterKind(kind="map", games=("valorant",)),
+            FilterKind(kind="series_format", games=("lol",), allowed_defaults=("best_of_1", "best_of_3", "best_of_5")),
+        )
+    }
+    interactions = {
+        ("filter.changed", "requery"): Interaction(
+            event="filter.changed",
+            action="requery",
+            description="Re-run the targeted components' registered queries with the new filter value.",
+        )
+    }
+    return Registry(
+        version=REGISTRY_VERSION,
+        games=games,
+        capabilities=capabilities,
+        metrics=metrics,
+        components=components,
+        filter_kinds=filter_kinds,
+        interactions=interactions,
+    )

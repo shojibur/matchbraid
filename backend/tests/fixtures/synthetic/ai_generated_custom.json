@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Custom Draft Investigation",
+    "description": "AI-proposed composition for coach review using registered synthetic capabilities.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "ai_generated",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-LOL-001",
+      "CAP-LOL-003",
+      "CAP-LOL-004",
+      "CAP-LOL-006"
+    ],
+    "metrics": [
+      "lol.draft.observed-counts.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "custom-counts",
+      "component_id": "chart.distribution",
+      "component_version": 1,
+      "metric_id": "lol.draft.observed-counts.v1",
+      "parameters": {
+        "measure": "count",
+        "split_by": [
+          "pick",
+          "ban"
+        ],
+        "sort": "count_desc"
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-LOL-003",
+        "CAP-LOL-004",
+        "CAP-LOL-006"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "opponent",
+      "kind": "team",
+      "label": "Opponent",
+      "default": null,
+      "component_scope": [
+        "custom-counts"
+      ]
+    }
+  ],
+  "interactions": [],
+  "evidence_references": []
+}

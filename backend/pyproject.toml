@@ -1,0 +1,50 @@
+[project]
+name = "matchbraid"
+version = "0.1.0"
+description = "MatchBraid application backend: WorkspaceSpec validation, registries, and workspace persistence."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.166.0",
+    "pydantic==2.14.4",
+    "sqlalchemy==2.1.10",
+    "uvicorn[standard]==0.56.0",
+]
+
+[project.scripts]
+matchbraid-api = "matchbraid.main:run"
+matchbraid-openapi = "matchbraid.main:export_openapi"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S608"]  # tests contain deliberate SQL-like and marker strings
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+mypy_path = ["src", "."]
+explicit_package_bases = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[dependency-groups]
+dev = [
+    "httpx==0.29.0",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]

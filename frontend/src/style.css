@@ -1,0 +1,100 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* MatchBraid design tokens (docs/DESIGN_SYSTEM.md §2). The application is dark-only. */
+:root {
+  --mb-app: #0b0d18;
+  --mb-sidebar: #101321;
+  --mb-surface: #161b2e;
+  --mb-elevated: #22283d;
+  --mb-border: #2d3348;
+  --mb-primary: #8b5cf6;
+  --mb-accent: #a855f7;
+  --mb-text: #f3f4f6;
+  --mb-text-secondary: #a1a1b5;
+  --mb-success: #10b981;
+  --mb-warning: #f59e0b;
+  --mb-error: #ef4444;
+  --mb-info: #38bdf8;
+
+  /* shadcn-vue semantic variables mapped onto MatchBraid tokens */
+  --background: var(--mb-app);
+  --foreground: var(--mb-text);
+  --card: var(--mb-surface);
+  --card-foreground: var(--mb-text);
+  --popover: var(--mb-elevated);
+  --popover-foreground: var(--mb-text);
+  --primary: var(--mb-primary);
+  --primary-foreground: #ffffff;
+  --secondary: var(--mb-elevated);
+  --secondary-foreground: var(--mb-text);
+  --muted: var(--mb-elevated);
+  --muted-foreground: var(--mb-text-secondary);
+  --accent: var(--mb-elevated);
+  --accent-foreground: var(--mb-text);
+  --destructive: var(--mb-error);
+  --border: var(--mb-border);
+  --input: var(--mb-border);
+  --ring: var(--mb-accent);
+  --radius: 0.5rem;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --color-app: var(--mb-app);
+  --color-sidebar: var(--mb-sidebar);
+  --color-surface: var(--mb-surface);
+  --color-elevated: var(--mb-elevated);
+  --color-text: var(--mb-text);
+  --color-text-secondary: var(--mb-text-secondary);
+  --color-success: var(--mb-success);
+  --color-warning: var(--mb-warning);
+  --color-error: var(--mb-error);
+  --color-info: var(--mb-info);
+  --color-brand: var(--mb-primary);
+  --color-brand-accent: var(--mb-accent);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+  html,
+  body {
+    @apply bg-app text-text font-sans antialiased;
+  }
+  /* Visible keyboard focus everywhere; never rely on color change alone. */
+  :focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+  }
+}

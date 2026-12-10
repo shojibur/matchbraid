@@ -1,0 +1,148 @@
+/**
+ * Typed API client. All request/response types come from the generated OpenAPI schema
+ * (`schema.d.ts`, produced from the FastAPI contract), so the frontend never maintains a
+ * second hand-written copy of the backend contract.
+ */
+import createClient from 'openapi-fetch'
+
+import type { components, paths } from './schema'
+
+type Schemas = components['schemas']
+export type GameId = Schemas['Game']['game_id']
+export type Game = Schemas['Game']
+export type SystemStatus = Schemas['SystemStatus']
+export type DatasetStatus = Schemas['DatasetStatus']
+export type CapabilityEntry = Schemas['CapabilityEntry']
+export type ComponentEntry = Schemas['ComponentEntry']
+export type Metric = Schemas['Metric']
+export type PredefinedToolEntry = Schemas['PredefinedToolEntry']
+export type WorkspaceSpec = Schemas['WorkspaceSpec']
+export type WorkspaceRecord = Schemas['WorkspaceRecord']
+export type WorkspacePage = Schemas['WorkspacePage']
+export type WorkspaceSummary = Schemas['WorkspaceSummary']
+export type WorkspaceValidation = Schemas['WorkspaceValidation']
+export type ValidationIssue = Schemas['ValidationIssue']
+export type ValidationStatus = WorkspaceValidation['status']
+
+/** Error codes produced by the client itself when no typed server error is available. */
+export type ClientErrorCode = 'NETWORK_UNAVAILABLE' | 'UNEXPECTED_RESPONSE'
+
+/** Normalized error for every failed request: typed server envelope or a client-side category. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: Schemas['ErrorCode'] | ClientErrorCode
+  readonly requestId: string | null
+  readonly fieldPath: string | null
+  readonly issues: ValidationIssue[]
+  readonly retryable: boolean
+
+  constructor(init: {
+    status: number
+    code: ApiError['code']
+    message: string
+    requestId?: string | null
+    fieldPath?: string | null
+    issues?: ValidationIssue[]
+    retryable?: boolean
+  }) {
+    super(init.message)
+    this.name = 'ApiError'
+    this.status = init.status
+    this.code = init.code
+    this.requestId = init.requestId ?? null
+    this.fieldPath = init.fieldPath ?? null
+    this.issues = init.issues ?? []
+    this.retryable = init.retryable ?? false
+  }
+}
+
+interface FetchResult<T> {
+  data?: { data: T }
+  error?: unknown
+  response: Response
+}
+
+function isErrorEnvelope(value: unknown): value is Schemas['ErrorEnvelope'] {
+  if (typeof value !== 'object' || value === null || !('error' in value)) return false
+  const error = (value as { error: unknown }).error
+  return typeof error === 'object' && error !== null && 'code' in error && 'message' in error
+}
+
+export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
+  let result: FetchResult<T>
+  try {
+    result = await request
+  } catch {
+    throw new ApiError({
+      status: 0,
+      code: 'NETWORK_UNAVAILABLE',
+      message: 'The MatchBraid API is not reachable.',
+      retryable: true,
+    })
+  }
+  const requestId = result.response.headers.get('x-request-id')
+  if (result.response.ok && result.data !== undefined && 'data' in result.data) {
+    return result.data.data
+  }
+  if (isErrorEnvelope(result.error)) {
+    const { error, meta } = result.error
+    throw new ApiError({
+      status: result.response.status,
+      code: error.code,
+      message: error.message,
+      requestId: meta.request_id ?? requestId,
+      fieldPath: error.field_path,
+      issues: error.issues,
+      retryable: error.retryable,
+    })
+  }
+  throw new ApiError({
+    status: result.response.status,
+    code: 'UNEXPECTED_RESPONSE',
+    message: 'The API returned an unexpected response.',
+    requestId,
+  })
+}
+
+export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = {}) {
+  const client = createClient<paths>({
+    baseUrl: options.baseUrl ?? globalThis.location?.origin ?? 'http://127.0.0.1',
+    fetch: options.fetch,
+  })
+  const game = (value: GameId | undefined) => ({ params: { query: value ? { game: value } : {} } })
+
+  return {
+    health: () => unwrap(client.GET('/api/v1/health')),
+    systemStatus: () => unwrap(client.GET('/api/v1/system/status')),
+    games: () => unwrap(client.GET('/api/v1/games')),
+    datasetStatus: (gameId?: GameId) => unwrap(client.GET('/api/v1/datasets/status', game(gameId))),
+    capabilities: (gameId?: GameId) => unwrap(client.GET('/api/v1/capabilities', game(gameId))),
+    metrics: (gameId?: GameId) => unwrap(client.GET('/api/v1/metrics', game(gameId))),
+    components: (gameId?: GameId) => unwrap(client.GET('/api/v1/components', game(gameId))),
+    predefinedTools: (gameId?: GameId) => unwrap(client.GET('/api/v1/predefined-tools', game(gameId))),
+    listWorkspaces: (query: { game?: GameId; q?: string; cursor?: string } = {}) =>
+      unwrap(client.GET('/api/v1/workspaces', { params: { query } })),
+    getWorkspace: (id: string) =>
+      unwrap(client.GET('/api/v1/workspaces/{workspace_id}', { params: { path: { workspace_id: id } } })),
+    createWorkspace: (spec: WorkspaceSpec) => unwrap(client.POST('/api/v1/workspaces', { body: spec })),
+    updateWorkspace: (id: string, expectedRevision: number, spec: WorkspaceSpec) =>
+      unwrap(
+        client.PUT('/api/v1/workspaces/{workspace_id}', {
+          params: { path: { workspace_id: id }, query: { expected_revision: expectedRevision } },
+          body: spec,
+        }),
+      ),
+    deleteWorkspace: (id: string) =>
+      unwrap(client.DELETE('/api/v1/workspaces/{workspace_id}', { params: { path: { workspace_id: id } } })),
+    /**
+     * Validate any decoded JSON value. The server is the validation authority, so a candidate
+     * that does not (yet) match the WorkspaceSpec type is still sent and gets typed issues back.
+     */
+    validateWorkspace: (candidate: unknown) =>
+      unwrap(client.POST('/api/v1/workspaces/validate', { body: candidate as WorkspaceSpec })),
+  }
+}
+
+export type Api = ReturnType<typeof createApi>
+
+export const api: Api = createApi()

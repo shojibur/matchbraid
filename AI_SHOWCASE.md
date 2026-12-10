@@ -9,12 +9,12 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** Phase 3 architecture baseline proposed. Bounded, owner-authorized GRID validation ran in safe-summary-only mode: metadata inventory passed, but the first feed check failed. No metric is validated on real records.
+- **Current phase:** M1 (application initialization and shared platform foundation) implemented and verified locally in synthetic mode. Real GRID mode stays disabled: the bounded validation's first feed check failed, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
-- **Junie:** Used for repository and documentation work, including reviewing project files and official guidance, drafting governance and workflow material, and validating repository changes. No application feature has been implemented by Junie.
-- **PyCharm Pro:** Intended primary IDE for project navigation, editing, and development. Existing shareable `.idea` module and inspection-profile configuration was inspected and preserved; this configuration alone does not establish an application development session.
+- **Junie:** Used for repository, documentation, and implementation work: reviewing project files and official guidance, drafting governance and specifications, and implementing and testing the M1 platform foundation (see the task log). No analytical feature has been implemented yet.
+- **PyCharm Pro:** Primary IDE. During M1, PyCharm itself detected `backend/pyproject.toml` and generated `.idea/matchbraid@1.iml` (source root `backend/src`, `.venv` excluded), registering it in `.idea/modules.xml`. That IDE-generated configuration is preserved; it was not written by hand.
 - **JetBrains Air:** Intended agent workflow/interface for coordinating coding agents and reviewing changes. No `.air` project configuration or Air development workflow has been verified.
 
 The root `AGENTS.md` is the shared project guidance. The approved Junie structure uses it with `.junie/playbook.md` and `.junie/rules/*.md`; the project intentionally has no `.junie/AGENTS.md`, which would take precedence under the documented discovery order. Existing `.idea` configuration is preserved, while machine-specific workspace state is excluded. No `.air` configuration has been created.
@@ -31,6 +31,29 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-10 — M1 application initialization and shared platform foundation
+
+- **Work:** Junie built the M1 monorepo against the approved architecture:
+  - FastAPI backend: config validation that rejects GRID mode, non-loopback hosts and AI providers; typed envelopes and errors; request IDs; JSON logging.
+  - Strict `WorkspaceSpec` v1 models and a validator that never runs queries; typed registries in one module; SQLite and Alembic with optimistic revisions.
+  - Vue 3 shell and Command Center; a renderer driven by backend validation; a client typed from generated OpenAPI types.
+  - Playwright journeys, Docker Compose, and synthetic-only GitHub Actions.
+  The owner's KISS/YAGNI guidance was added to the architecture and development rules. As a result, DuckDB, PyArrow, zstandard, ECharts, and Grid Layout Plus were deferred, and no empty modules or placeholder screens were created.
+- **Challenges and decisions:**
+  - Every analytical capability is registered but `unavailable`. The four documented examples are therefore structurally valid but `unavailable`, never `ready`.
+  - The digest excludes server identity and revision, so the same content always yields the same digest.
+  - `@vitejs/plugin-vue` and `vue-tsc` moved to current stable releases (`6.1.1` and `3.4.1`).
+  - A relative-path bug in the database setting was found and fixed with a test.
+- **Review correction:** Junie wrongly flagged the shadcn-vue `cn` dependency as an unrelated package and replaced it. Registry metadata showed it is shadcn-ui's official helper, so the change was reverted the same session and the checks were rerun.
+- **Verification (local, 2026-12-10):**
+  - Backend: 120 pytest tests passed; Ruff lint and format and strict mypy clean.
+  - Frontend: 20 Vitest tests passed; ESLint, `vue-tsc`, and the production build passed.
+  - Browser: 2 Playwright journeys passed (synthetic status, AI disabled, create/save/reopen, invalid-spec rejection, loopback-only requests).
+  - Discovery utility: 37 tests passed.
+  - Docker Compose smoke: both services healthy on `127.0.0.1`, a workspace survived an API restart, and GRID mode exited with code 2.
+  - The workflow passed `actionlint`, but GitHub CI has not run because nothing is pushed.
+- **Status:** M1 acceptance criteria were met locally. No real GRID data was processed and no statistic is displayed. M2 (Opponent Pick & Ban Explorer, synthetic) is next.
 
 ### 2026-12-10 — Phase 2B bounded validation and Phase 3 architecture baseline
 
@@ -143,7 +166,7 @@ No application code or functionality has been implemented, so application tests 
 
 ## Evidence and screenshot references
 
-- **Screenshots or demo recordings:** None captured for these foundation tasks.
+- **Screenshots or demo recordings:** The M1 Playwright journey captures the synthetic-mode Command Center to `.local/e2e/command-center.png`. This is local and ignored, not committed; it shows no data values, only statuses. Earlier foundation tasks captured none.
 - **Environment assessment evidence:** Read-only command findings are recorded in the Phase 0 environment assessment above; no separate artifact was created.
 - **Official references reviewed:** [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [Hackathon home](https://cloud9.devpost.com/), [official rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [Junie in Air](https://junie.jetbrains.com/docs/junie-in-air.html), and the [Junie IDE plugin](https://junie.jetbrains.com/docs/junie-ide-plugin.html).
 - Add direct links to actual future screenshots, demos, or public workflow write-ups here when available; do not use placeholder links.

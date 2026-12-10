@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Map Performance Review",
+    "description": "Compare supported synthetic map outcomes by side.",
+    "game": "valorant",
+    "revision": 1,
+    "origin": {
+      "kind": "template",
+      "template_id": "synthetic.val-map-review.v1"
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-VAL-001",
+      "CAP-VAL-002",
+      "CAP-VAL-003"
+    ],
+    "metrics": [
+      "val.map.outcome-counts.v1"
+    ],
+    "coverage_policy": "allow_partial"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "map-comparison",
+      "component_id": "chart.comparison",
+      "component_version": 1,
+      "metric_id": "val.map.outcome-counts.v1",
+      "parameters": {
+        "group_by": [
+          "map",
+          "side"
+        ],
+        "measure": "eligible_outcome_count"
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-VAL-001",
+        "CAP-VAL-002",
+        "CAP-VAL-003"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "map-events",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "val.map.outcome-counts.v1",
+      "parameters": {
+        "show_sample_status": true
+      },
+      "position": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-VAL-001",
+        "CAP-VAL-002",
+        "CAP-VAL-003"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "team",
+      "kind": "team",
+      "label": "Team",
+      "default": null,
+      "component_scope": [
+        "map-comparison",
+        "map-events"
+      ]
+    },
+    {
+      "filter_id": "map",
+      "kind": "map",
+      "label": "Map",
+      "default": null,
+      "component_scope": [
+        "map-comparison",
+        "map-events"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "map-filter",
+      "source_filter_id": "map",
+      "event": "filter.changed",
+      "targets": [
+        "map-comparison",
+        "map-events"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}

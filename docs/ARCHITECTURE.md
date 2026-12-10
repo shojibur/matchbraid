@@ -1,6 +1,6 @@
 # MatchBraid Application Architecture
 
-**Status:** Phase 3 architecture baseline proposed for implementation planning. It translates the Phase 1 product direction into module boundaries and contracts, but does not approve unreviewed product behavior, establish data capability, or claim that an application exists. The bounded Phase 2B metadata inventory passed; the one-feed validation failed schema/reconciliation checks, so real GRID-backed execution remains gated. See [`DATA_SPEC.md`](DATA_SPEC.md) and [`DATA_GOVERNANCE.md`](DATA_GOVERNANCE.md).
+**Status:** Architecture baseline approved for M1; M1 (scaffold and shared contracts) is implemented in synthetic mode. It translates the Phase 1 product direction into module boundaries and contracts, but does not approve unreviewed product behavior or establish data capability; later milestones need their own approval. The bounded Phase 2B metadata inventory passed; the one-feed validation failed schema/reconciliation checks, so real GRID-backed execution remains gated. See [`DATA_SPEC.md`](DATA_SPEC.md) and [`DATA_GOVERNANCE.md`](DATA_GOVERNANCE.md).
 
 ## 1. Architectural goals and constraints
 
@@ -72,7 +72,7 @@ Dependency direction: HTTP/UI adapters call application services; services depen
 | Public synthetic fixtures | Independently authored records and expected behavior | Version-controlled test fixtures, explicitly synthetic and not copied/derived from GRID. |
 | AI provider boundary | User intent, schema, approved capability descriptions, and synthetic examples | Provider-neutral adapter; no raw or reconstructable GRID records or restricted analytical extracts under MatchBraid policy. |
 
-The post-hackathon data lifecycle is unresolved: derived data may be subject to the same license restrictions. The application must refuse to use or retain GRID-derived stores after authorization expires unless fresh written permission establishes otherwise. A local demo is not permission to weaken controls.
+Use and retention are separate. Use: when the license period or authorization ends, the application must stop using GRID data and GRID-derived stores (derived data may carry the same restrictions) unless fresh written permission establishes otherwise. Retention: the license requires stopping unauthorized use, not automatic deletion; delete source or derived data only when the licensor requires it or the owner decides to. A local demo is not permission to weaken controls.
 
 ## 5. Initial API contract
 
@@ -146,9 +146,20 @@ The provider interface accepts structured intent, the WorkspaceSpec schema, appr
 
 Use least privilege for file access, local state permissions, provider credentials, and deployment. Keep CORS and HTTP access local/restricted by default in demo mode. No unrestricted shell, plugin code loading, generated SQL, or direct DB connection is exposed to a user or provider. Logs are structured and redact credentials, raw event values, source IDs, and restricted report details. `gitignore` and `.aiignore` are defense in depth, not security boundaries.
 
-## 8. Proposed runtime and stable dependency baseline
+## 8. Runtime and dependency baseline
 
-The installed local runtimes are Python `3.13.5`, Node.js `26.13.1`, `uv` `0.13.9`, `pnpm` `11.22.0`, and Docker Compose `5.5.0`. Do not upgrade global tools as part of this phase. The following exact application dependency targets were checked for package availability/metadata and resolution on 2026-12-10; they are proposed lockfile inputs, not installed or integration-tested application dependencies.
+The installed local runtimes are Python `3.13.5`, Node.js `26.13.1`, `uv` `0.13.9`, `pnpm` `11.22.0`, and Docker Compose `5.5.0` (Apple Silicon). Do not upgrade global tools. M1 installed only what it uses. Versions locked on 2026-12-10 in `backend/uv.lock`, `frontend/pnpm-lock.yaml`, and `e2e/pnpm-lock.yaml`:
+
+| Area | Locked in M1 |
+|---|---|
+| Backend | FastAPI `0.166.0` (Starlette `1.10.0`), Pydantic `2.14.4`, Uvicorn `0.56.0` (`standard`), SQLAlchemy `2.1.10`, Alembic `1.20.1`; dev: pytest `9.2.0`, HTTPX `0.29.0`, Ruff `0.17.6`, mypy `2.4.1`. |
+| Frontend | Vue `3.5.47`, Vue Router `5.6.1`, Pinia `4.1.0`, Vite `8.4.2`, `@vitejs/plugin-vue` `6.1.1`, TypeScript `6.0.3`, `vue-tsc` `3.4.1`, Tailwind CSS and `@tailwindcss/vite` `4.3.5`, shadcn-vue components on Reka UI `2.12.0` with the shadcn `cn` helper `0.5.2` and `@vueuse/core` `15.1.0`, `@lucide/vue` `1.89.0`, Fontsource Inter/JetBrains Mono `5.3.1`. |
+| Contract, lint, tests | `openapi-typescript` `7.13.0`, `openapi-fetch` `0.17.0`; ESLint `10.16.0`, `eslint-plugin-vue` `10.13.0`, `typescript-eslint` `8.75.0`; Vitest `5.1.2`, `@vue/test-utils` `2.6.0`, jsdom `31.0.1`; Playwright `1.65.2` (Chromium). |
+| Deferred until a milestone needs them | DuckDB, PyArrow, zstandard (M2 analytics); Apache ECharts, `vue-echarts`, Grid Layout Plus (first chart and editable layout). The proposal below remains their candidate baseline. |
+
+Deviations: `@vitejs/plugin-vue` `6.1.1` and `vue-tsc` `3.4.1` replace `6.0.9` and `3.3.11` as the current stable releases at install time, with the same Vite/TypeScript support ranges. `openapi-typescript` 7.13 declares a TypeScript 5 peer, so a scoped pnpm peer rule allows TypeScript 6, and CI regenerates the types to prove it still works. Container images: `python:3.13-slim`, `node:26-alpine` (build stage), `nginxinc/nginx-unprivileged:1.29-alpine`; all are multi-arch including `arm64`.
+
+Original Phase 3 proposal (availability and resolution checks only):
 
 | Area | Proposed stable baseline |
 |---|---|
@@ -182,4 +193,4 @@ Acceptance for the synthetic slice: deterministic counts under identical inputs;
 
 This baseline primarily supports `FR-CORE-001`–`FR-CORE-007`, `FR-WORKSPACE-001`–`FR-WORKSPACE-004`, `FR-STUDIO-001`–`FR-STUDIO-006`, `FR-TEMPLATE-001`–`FR-TEMPLATE-002`, `FR-DATA-001`–`FR-DATA-002`, `FR-AI-001`–`FR-AI-004`, `FR-EVIDENCE-001`–`FR-EVIDENCE-004`, and `NFR-CORRECTNESS-001`, `NFR-SECURITY-001`, `NFR-PERFORMANCE-001`, `NFR-ERROR-001`, and `NFR-GOVERNANCE-001`. Game-specific requirements remain provisional as identified in `DATA_SPEC.md`.
 
-Before scaffold approval, the owner must resolve: Phase 1 approval, local/demo user and authentication model, workspace ownership/sharing and retention, legal post-period data handling, real-feed schema/state/reversal/session reconciliation, authoritative tournament rules and champion catalog, permitted export behavior, dataset/evidence version identifiers, deployment/judge access, and which dependency licenses are acceptable. The proposed modular monolith and contracts do not answer those product/legal decisions.
+Approved for M1: single-user local application; no authentication in isolated local mode, with every unauthenticated service (including Docker host ports) bound to loopback; local workspace ownership; SQLite with versioned migrations; workspaces retained until explicitly deleted, with permanent deletion; runtime AI disabled by default; synthetic mode by default; GRID mode hard-disabled until the real-data gate passes; no organizations, collaboration, or advanced permissions. Still open: real-feed schema/state/reversal/session reconciliation, authoritative tournament rules and champion catalog, permitted export behavior, dataset/evidence version identifiers, deployment/judge access, legal post-period handling beyond the use/retention rule above, and dependency license review. The modular monolith and contracts do not answer those product/legal decisions.

@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Opponent Pick/Ban Explorer",
+    "description": "Inspect observed synthetic pick and ban counts.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-LOL-001",
+      "CAP-LOL-003",
+      "CAP-LOL-004",
+      "CAP-LOL-006"
+    ],
+    "metrics": [
+      "lol.draft.observed-counts.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "draft-counts",
+      "component_id": "chart.distribution",
+      "component_version": 1,
+      "metric_id": "lol.draft.observed-counts.v1",
+      "parameters": {
+        "measure": "count",
+        "split_by": [
+          "pick",
+          "ban"
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-LOL-003",
+        "CAP-LOL-004",
+        "CAP-LOL-006"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "draft-table",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "lol.draft.observed-counts.v1",
+      "parameters": {
+        "sort": "count_desc"
+      },
+      "position": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-LOL-003",
+        "CAP-LOL-004",
+        "CAP-LOL-006"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "opponent",
+      "kind": "team",
+      "label": "Opponent",
+      "default": null,
+      "component_scope": [
+        "draft-counts",
+        "draft-table"
+      ]
+    },
+    {
+      "filter_id": "patch",
+      "kind": "patch",
+      "label": "Patch",
+      "default": null,
+      "component_scope": [
+        "draft-counts",
+        "draft-table"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "opponent-filter",
+      "source_filter_id": "opponent",
+      "event": "filter.changed",
+      "targets": [
+        "draft-counts",
+        "draft-table"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}

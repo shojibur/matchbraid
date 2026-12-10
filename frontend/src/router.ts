@@ -1,0 +1,17 @@
+import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+
+import CommandCenterView from '@/views/CommandCenterView.vue'
+import NotFoundView from '@/views/NotFoundView.vue'
+import WorkspaceView from '@/views/WorkspaceView.vue'
+
+// Only implemented, working routes are registered.
+export function createAppRouter(history: RouterHistory = createWebHistory()) {
+  return createRouter({
+    history,
+    routes: [
+      { path: '/', name: 'home', component: CommandCenterView },
+      { path: '/workspaces/:id', name: 'workspace', component: WorkspaceView, props: true },
+      { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
+    ],
+  })
+}

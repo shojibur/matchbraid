@@ -3,6 +3,7 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/matchbraid.iml" filepath="$PROJECT_DIR$/.idea/matchbraid.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/matchbraid@1.iml" filepath="$PROJECT_DIR$/.idea/matchbraid@1.iml" />
     </modules>
   </component>
 </project>

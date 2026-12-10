@@ -2,7 +2,7 @@
 
 **Build your advantage.**
 
-MatchBraid is an early-stage esports intelligence and coaching platform concept. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. The product is not yet implemented; Phase 1 product, requirements, and design specifications are drafts awaiting owner approval.
+MatchBraid is an early-stage esports intelligence and coaching platform. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. Milestone M1, the shared platform foundation, runs locally in synthetic mode; no analytical feature is implemented yet.
 
 ## Product direction
 
@@ -21,9 +21,37 @@ These are plans, not implemented capabilities or validated findings. Evidence, l
 - Use authorized, validated data and deterministic calculations for verified metrics; surface missing data, assumptions, and limitations.
 - Test business logic, analytical calculations, invalid inputs, missing-data behavior, and reusable component contracts with synthetic public fixtures.
 
-## Project status and guidance
+## Project status
 
-No application has been implemented and no application dependencies are installed. The repository contains project guidance, draft specifications, a proposed Phase 3 architecture baseline, and an isolated, synthetically tested GRID discovery utility under `tools/grid_validation/`. A bounded, owner-authorized local validation produced only safe diagnostic summaries: the metadata inventory passed, while the first feed check failed unresolved schema/reconciliation checks. No analytical metric has been validated on real records.
+What works now (M1):
+
+- A FastAPI backend with typed `/api/v1` catalog and workspace endpoints, strict `WorkspaceSpec` v1 validation, shared registries, and SQLite persistence with versioned migrations and optimistic revisions.
+- A Vue 3 Command Center with a persistent synthetic-mode banner, runtime AI status, data and capability readiness, and creating, opening, editing, and validating workspaces. It is rendered from validated specs by a shared renderer.
+
+Not yet available:
+
+- Every analytical component, metric, and capability is registered but reports **unavailable**. No statistic is computed or displayed; the first one (opponent pick/ban counts) is M2.
+- Runtime AI is disabled.
+- Real GRID mode is hard-disabled. A bounded, owner-authorized local validation passed the metadata inventory, but the first feed check failed unresolved schema/reconciliation checks, so no metric has been validated on real records.
+
+## Quick start
+
+Requires Python 3.13, `uv`, Node.js ≥ 22.12, and `pnpm` 11; Docker is optional. Full details, settings, and test commands are in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+
+```sh
+# Terminal 1: API on http://127.0.0.1:8000
+cd backend && uv sync --frozen && uv run --frozen matchbraid-api
+
+# Terminal 2: web app on http://127.0.0.1:5173
+cd frontend && pnpm install --frozen-lockfile && pnpm dev
+
+# Or both in containers: http://127.0.0.1:8080
+docker compose up -d --build --wait
+```
+
+All services bind to `127.0.0.1` only; there is no authentication, so never expose them publicly. Local application state is stored under the ignored `.local/` directory, or in a Docker volume.
+
+## Documentation
 
 - [`AGENTS.md`](AGENTS.md) and [`.junie/`](.junie/) define the project workflow and approved agent guidance.
 - [`docs/PRODUCT.md`](docs/PRODUCT.md) describes the product direction, users, workflows, and MVP boundaries.
@@ -31,9 +59,9 @@ No application has been implemented and no application dependencies are installe
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) describes the reusable design system, component catalog, screen inventory, and interaction states.
 - [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md) documents data authorization, provenance, and GRID restrictions.
 - [`docs/DATA_SPEC.md`](docs/DATA_SPEC.md) records preliminary GRID capabilities, the bounded validation procedure, and current safe validation findings; it does not claim that metrics have been validated on match records.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) proposes module boundaries, the shared execution pipeline, API and persistence contracts, and the dependency baseline.
-- [`docs/WORKSPACE_SPEC.md`](docs/WORKSPACE_SPEC.md) proposes the declarative `WorkspaceSpec` v1 contract with synthetic examples.
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) describes the proposed monorepo layout, initialization commands, testing/CI, milestones, and the real-data gate.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) defines module boundaries, the shared execution pipeline, API and persistence contracts, and the locked dependency baseline.
+- [`docs/WORKSPACE_SPEC.md`](docs/WORKSPACE_SPEC.md) defines the declarative `WorkspaceSpec` v1 contract (implemented in M1) with synthetic examples.
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) describes the repository layout, configuration, run and test commands, CI, milestones, and the real-data gate.
 - [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) describes a proposed analytical workflow, not an implemented system.
 - [`AI_SHOWCASE.md`](AI_SHOWCASE.md) records verified JetBrains-assisted work and development evidence.
 

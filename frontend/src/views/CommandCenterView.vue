@@ -1,0 +1,226 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { ApiError, type GameId } from '@/api/client'
+import { useApi } from '@/api/inject'
+import DataQualityIndicator from '@/components/DataQualityIndicator.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import ErrorState from '@/components/ErrorState.vue'
+import LoadingState from '@/components/LoadingState.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import StatusIndicator from '@/components/StatusIndicator.vue'
+import { availabilityPresentation, gameNames, validationPresentation } from '@/components/status'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useAsync } from '@/composables/useAsync'
+import { useConnectionStore } from '@/stores/connection'
+import { useUiStore } from '@/stores/ui'
+
+const api = useApi()
+const router = useRouter()
+const ui = useUiStore()
+const connection = useConnectionStore()
+
+const selectedToolId = ref('')
+const newTitle = ref('')
+const creating = ref(false)
+const createError = ref<ApiError | null>(null)
+
+const games = useAsync(() => api.games())
+const dataset = useAsync(() => api.datasetStatus(ui.selectedGame))
+const tools = useAsync(() => api.predefinedTools(ui.selectedGame))
+const workspaces = useAsync(() => api.listWorkspaces({ game: ui.selectedGame }))
+const metrics = useAsync(() => api.metrics(ui.selectedGame))
+
+watch(
+  () => ui.selectedGame,
+  () => {
+    selectedToolId.value = ''
+    void dataset.reload()
+    void tools.reload()
+    void workspaces.reload()
+    void metrics.reload()
+  },
+)
+
+const selectedTool = computed(() => tools.data.value?.find((tool) => tool.tool_id === selectedToolId.value))
+const canCreate = computed(() => !!selectedTool.value && newTitle.value.trim().length > 0 && !creating.value)
+
+function selectGame(game: GameId): void {
+  ui.selectGame(game)
+}
+
+async function createWorkspace(): Promise<void> {
+  const tool = selectedTool.value
+  if (!tool) return
+  creating.value = true
+  createError.value = null
+  try {
+    const spec = structuredClone(tool.spec)
+    spec.workspace.title = newTitle.value.trim()
+    const record = await api.createWorkspace(spec)
+    await router.push({ name: 'workspace', params: { id: record.id } })
+  } catch (caught) {
+    createError.value = caught instanceof ApiError ? caught : null
+  } finally {
+    creating.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <PageHeader
+      title="Command Center"
+      description="Start or resume coaching preparation. Analytical results appear only once their capabilities are implemented and validated."
+    />
+
+    <section aria-labelledby="game-heading" class="flex flex-col gap-2">
+      <h2 id="game-heading" class="text-sm font-medium text-text-secondary">Game</h2>
+      <LoadingState v-if="games.status.value === 'loading'" label="Loading registered games" />
+      <ErrorState v-else-if="games.status.value === 'error'" title="Games could not be loaded" :error="games.error.value" :retry="games.reload" />
+      <div v-else class="flex gap-2" role="radiogroup" aria-label="Supported game">
+        <Button
+          v-for="game in games.data.value ?? []"
+          :key="game.game_id"
+          role="radio"
+          :aria-checked="ui.selectedGame === game.game_id"
+          :variant="ui.selectedGame === game.game_id ? 'default' : 'outline'"
+          :data-testid="`game-${game.game_id}`"
+          @click="selectGame(game.game_id)"
+        >
+          {{ game.name }}
+          <span class="text-xs opacity-80">({{ game.priority }})</span>
+        </Button>
+      </div>
+    </section>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+      <Card>
+        <CardHeader>
+          <CardTitle>Runtime</CardTitle>
+          <CardDescription>Reported by the running API, not assumed by the interface.</CardDescription>
+        </CardHeader>
+        <CardContent class="flex flex-col gap-2" data-testid="runtime-card">
+          <template v-if="connection.system">
+            <StatusIndicator tone="warning" :label="`Data mode: ${connection.system.data_mode}`" />
+            <StatusIndicator tone="neutral" :label="`Runtime AI: ${connection.system.runtime_ai.status}`" data-testid="runtime-ai-status" />
+            <StatusIndicator tone="neutral" :label="`Real GRID mode: ${connection.system.grid_mode.status}`" />
+            <p class="font-mono text-xs text-text-secondary">
+              API {{ connection.system.version }} · registry {{ connection.system.registry_version }}
+            </p>
+          </template>
+          <ErrorState v-else-if="connection.state === 'offline'" title="The API is unreachable" />
+          <LoadingState v-else label="Checking API" />
+        </CardContent>
+      </Card>
+
+      <Card class="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Data readiness · {{ gameNames[ui.selectedGame] }}</CardTitle>
+          <CardDescription>Dataset and capability status for the selected game.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LoadingState v-if="dataset.status.value === 'loading'" label="Loading dataset status" />
+          <ErrorState v-else-if="dataset.status.value === 'error'" title="Dataset status unavailable" :error="dataset.error.value" :retry="dataset.reload" />
+          <template v-else>
+            <DataQualityIndicator v-for="item in dataset.data.value ?? []" :key="item.game" :dataset="item" />
+          </template>
+          <div class="mt-4">
+            <h3 class="mb-2 text-sm font-medium">Registered metrics</h3>
+            <LoadingState v-if="metrics.status.value === 'loading'" label="Loading metrics" />
+            <ErrorState v-else-if="metrics.status.value === 'error'" title="Metrics unavailable" :error="metrics.error.value" />
+            <ul v-else class="flex flex-col gap-2" data-testid="metric-list">
+              <li v-for="metric in metrics.data.value ?? []" :key="metric.metric_id" class="flex flex-wrap items-center gap-2 text-sm">
+                <span>{{ metric.name }}</span>
+                <span class="font-mono text-xs text-text-secondary">{{ metric.metric_id }}</span>
+                <StatusIndicator
+                  :tone="availabilityPresentation[metric.availability.synthetic]?.tone ?? 'neutral'"
+                  :label="`Synthetic: ${availabilityPresentation[metric.availability.synthetic]?.label ?? metric.availability.synthetic}`"
+                />
+                <StatusIndicator
+                  :tone="availabilityPresentation[metric.availability.grid]?.tone ?? 'neutral'"
+                  :label="`Real data: ${availabilityPresentation[metric.availability.grid]?.label ?? metric.availability.grid}`"
+                />
+              </li>
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+      <Card>
+        <CardHeader>
+          <CardTitle>New workspace</CardTitle>
+          <CardDescription>Start from a predefined tool. No AI is involved.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form class="flex flex-col gap-3" @submit.prevent="createWorkspace">
+            <div class="flex flex-col gap-1.5">
+              <Label for="tool">Predefined tool</Label>
+              <select
+                id="tool"
+                v-model="selectedToolId"
+                class="h-9 rounded-md border bg-transparent px-3 text-sm"
+                data-testid="tool-select"
+                :disabled="tools.status.value !== 'ready'"
+              >
+                <option value="" disabled>Select a tool</option>
+                <option v-for="tool in tools.data.value ?? []" :key="tool.tool_id" :value="tool.tool_id" class="bg-elevated">
+                  {{ tool.title }} — {{ validationPresentation[tool.validation_status].label }}
+                </option>
+              </select>
+              <p v-if="selectedTool" class="text-xs text-text-secondary">{{ selectedTool.description }}</p>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <Label for="title">Workspace title</Label>
+              <Input id="title" v-model="newTitle" maxlength="120" placeholder="e.g. Opponent review" data-testid="title-input" />
+            </div>
+            <Button type="submit" :disabled="!canCreate" data-testid="create-workspace">
+              {{ creating ? 'Creating…' : 'Create workspace' }}
+            </Button>
+            <ErrorState v-if="createError" title="The workspace was not created" :error="createError">
+              <ul class="list-disc pl-5 text-xs text-text-secondary">
+                <li v-for="issue in createError.issues" :key="`${issue.code}:${issue.field_path}`">{{ issue.message }}</li>
+              </ul>
+            </ErrorState>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card class="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Saved workspaces · {{ gameNames[ui.selectedGame] }}</CardTitle>
+          <CardDescription>Stored locally until explicitly deleted. Validation is recomputed on every load.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LoadingState v-if="workspaces.status.value === 'loading'" label="Loading workspaces" />
+          <ErrorState v-else-if="workspaces.status.value === 'error'" title="Workspaces could not be loaded" :error="workspaces.error.value" :retry="workspaces.reload" />
+          <EmptyState
+            v-else-if="!workspaces.data.value?.items.length"
+            title="No saved workspaces yet"
+            description="Create one from a predefined tool to get started."
+          />
+          <ul v-else class="divide-y" data-testid="workspace-list">
+            <li v-for="item in workspaces.data.value?.items ?? []" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div class="min-w-0">
+                <RouterLink :to="{ name: 'workspace', params: { id: item.id } }" class="font-medium hover:underline">
+                  {{ item.title }}
+                </RouterLink>
+                <p class="font-mono text-xs text-text-secondary">revision {{ item.revision }} · updated {{ item.updated_at }}</p>
+              </div>
+              <StatusIndicator
+                :tone="validationPresentation[item.validation_status].tone"
+                :label="validationPresentation[item.validation_status].label"
+              />
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+  </div>
+</template>

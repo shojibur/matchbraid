@@ -1,0 +1,36 @@
+# Local synthetic-mode stack. Unauthenticated services are published on host loopback only.
+# The proprietary GRID repository is never mounted into these containers.
+name: matchbraid
+
+services:
+  api:
+    build: ./backend
+    environment:
+      MATCHBRAID_DATA_MODE: synthetic
+      MATCHBRAID_AI_PROVIDER: disabled
+      MATCHBRAID_LOG_LEVEL: ${MATCHBRAID_LOG_LEVEL:-info}
+    volumes:
+      - app-state:/data
+    ports:
+      - "127.0.0.1:${MATCHBRAID_API_PORT:-8000}:8000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MATCHBRAID_WEB_PORT:-8080}:8080"
+    tmpfs:
+      - /tmp
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+volumes:
+  app-state:

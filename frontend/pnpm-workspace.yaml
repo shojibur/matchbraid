@@ -1,0 +1,4 @@
+# openapi-typescript 7.13 declares a TypeScript ^5 peer; generation is verified with TypeScript 6 in CI.
+peerDependencyRules:
+  allowedVersions:
+    openapi-typescript>typescript: '6'

@@ -1,0 +1,214 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { ApiError, type ComponentEntry, type WorkspaceRecord, type WorkspaceValidation } from '@/api/client'
+import { useApi } from '@/api/inject'
+import ErrorState from '@/components/ErrorState.vue'
+import LoadingState from '@/components/LoadingState.vue'
+import StatusIndicator from '@/components/StatusIndicator.vue'
+import { validationPresentation } from '@/components/status'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
+import WorkspaceCanvas from '@/renderer/WorkspaceCanvas.vue'
+
+const props = defineProps<{ id: string }>()
+const api = useApi()
+const router = useRouter()
+
+type Tab = 'canvas' | 'specification'
+const tab = ref<Tab>('canvas')
+const status = ref<'loading' | 'ready' | 'error'>('loading')
+const loadError = ref<ApiError | null>(null)
+const record = ref<WorkspaceRecord | null>(null)
+const catalog = ref<ComponentEntry[]>([])
+
+// Specification editor (transient UI state, never persisted until an explicit save).
+const draft = ref('')
+const draftValidation = ref<WorkspaceValidation | null>(null)
+const editorError = ref<string | null>(null)
+const actionError = ref<ApiError | null>(null)
+const saving = ref(false)
+const savedMessage = ref<string | null>(null)
+
+function asError(caught: unknown): ApiError {
+  return caught instanceof ApiError
+    ? caught
+    : new ApiError({ status: 0, code: 'UNEXPECTED_RESPONSE', message: 'Unexpected client error.' })
+}
+
+function resetDraft(): void {
+  draft.value = record.value ? JSON.stringify(record.value.spec, null, 2) : ''
+  draftValidation.value = null
+  editorError.value = null
+  actionError.value = null
+}
+
+async function load(): Promise<void> {
+  status.value = 'loading'
+  loadError.value = null
+  try {
+    const opened = await api.getWorkspace(props.id)
+    catalog.value = await api.components(opened.spec.workspace.game)
+    record.value = opened
+    resetDraft()
+    status.value = 'ready'
+  } catch (caught) {
+    loadError.value = asError(caught)
+    status.value = 'error'
+  }
+}
+
+watch(() => props.id, load, { immediate: true })
+
+function parseDraft(): unknown {
+  try {
+    editorError.value = null
+    return JSON.parse(draft.value) as unknown
+  } catch {
+    editorError.value = 'The specification is not valid JSON.'
+    return undefined
+  }
+}
+
+async function validateDraft(): Promise<void> {
+  savedMessage.value = null
+  actionError.value = null
+  const candidate = parseDraft()
+  if (candidate === undefined) return
+  try {
+    draftValidation.value = await api.validateWorkspace(candidate)
+  } catch (caught) {
+    actionError.value = asError(caught)
+  }
+}
+
+async function saveDraft(): Promise<void> {
+  if (!record.value) return
+  savedMessage.value = null
+  actionError.value = null
+  const candidate = parseDraft()
+  if (candidate === undefined) return
+  saving.value = true
+  try {
+    const validation = await api.validateWorkspace(candidate)
+    draftValidation.value = validation
+    if (validation.status === 'invalid') return
+    const updated = await api.updateWorkspace(
+      record.value.id,
+      record.value.revision,
+      candidate as WorkspaceRecord['spec'],
+    )
+    const changed = updated.revision !== record.value.revision
+    record.value = updated
+    resetDraft()
+    savedMessage.value = changed ? `Saved as revision ${updated.revision}.` : 'No changes to save.'
+  } catch (caught) {
+    actionError.value = asError(caught)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteWorkspace(): Promise<void> {
+  if (!record.value || !window.confirm('Permanently delete this workspace? This cannot be undone.')) return
+  try {
+    await api.deleteWorkspace(record.value.id)
+    await router.push({ name: 'home' })
+  } catch (caught) {
+    actionError.value = asError(caught)
+  }
+}
+
+const isConflict = computed(() => actionError.value?.code === 'REVISION_CONFLICT')
+</script>
+
+<template>
+  <LoadingState v-if="status === 'loading'" label="Opening workspace" />
+  <ErrorState
+    v-else-if="status === 'error'"
+    :title="loadError?.code === 'WORKSPACE_NOT_FOUND' ? 'Workspace not found' : 'The workspace could not be opened'"
+    :error="loadError"
+    :retry="load"
+  />
+  <div v-else-if="record" class="flex flex-col gap-4">
+    <WorkspaceHeader :record="record">
+      <template #actions>
+        <Button variant="outline" size="sm" data-testid="delete-workspace" @click="deleteWorkspace">Delete</Button>
+      </template>
+    </WorkspaceHeader>
+
+    <div role="tablist" aria-label="Workspace views" class="flex gap-2">
+      <Button
+        role="tab"
+        :aria-selected="tab === 'canvas'"
+        :variant="tab === 'canvas' ? 'secondary' : 'ghost'"
+        size="sm"
+        data-testid="tab-canvas"
+        @click="tab = 'canvas'"
+      >
+        Canvas
+      </Button>
+      <Button
+        role="tab"
+        :aria-selected="tab === 'specification'"
+        :variant="tab === 'specification' ? 'secondary' : 'ghost'"
+        size="sm"
+        data-testid="tab-specification"
+        @click="tab = 'specification'"
+      >
+        Specification
+      </Button>
+    </div>
+
+    <WorkspaceCanvas v-if="tab === 'canvas'" :spec="record.spec" :validation="record.validation" :catalog="catalog" />
+
+    <section v-else class="flex flex-col gap-3" aria-label="Specification editor">
+      <p class="text-sm text-text-secondary">
+        Declarative WorkspaceSpec v1. It is validated by the server before saving and never executed as code.
+      </p>
+      <Textarea
+        v-model="draft"
+        class="min-h-96 font-mono text-xs"
+        spellcheck="false"
+        aria-label="WorkspaceSpec JSON"
+        data-testid="spec-editor"
+      />
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" data-testid="validate-spec" @click="validateDraft">Validate</Button>
+        <Button size="sm" :disabled="saving" data-testid="save-spec" @click="saveDraft">
+          {{ saving ? 'Saving…' : 'Save' }}
+        </Button>
+        <Button variant="ghost" size="sm" @click="resetDraft">Reset</Button>
+      </div>
+      <p v-if="editorError" role="alert" class="text-sm text-error" data-testid="editor-error">{{ editorError }}</p>
+      <p v-if="savedMessage" role="status" class="text-sm text-success" data-testid="saved-message">{{ savedMessage }}</p>
+      <ErrorState
+        v-if="actionError"
+        :title="isConflict ? 'This workspace changed since you opened it' : 'The request failed'"
+        :error="actionError"
+        :retry="isConflict ? load : undefined"
+      />
+      <div v-if="draftValidation" class="flex flex-col gap-2 rounded-lg border p-3" data-testid="draft-validation">
+        <StatusIndicator
+          :tone="validationPresentation[draftValidation.status].tone"
+          :label="validationPresentation[draftValidation.status].label"
+        />
+        <ul class="flex flex-col gap-1 text-xs">
+          <li
+            v-for="issue in draftValidation.issues"
+            :key="`${issue.code}:${issue.field_path}:${issue.reference_id}`"
+            :data-severity="issue.severity"
+          >
+            <span class="font-mono" :class="issue.severity === 'error' ? 'text-error' : 'text-text-secondary'">
+              {{ issue.code }}
+            </span>
+            <span class="font-mono text-text-secondary"> {{ issue.field_path ?? 'spec' }}</span>
+            — {{ issue.message }}
+          </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</template>

@@ -1,120 +1,90 @@
 # MatchBraid Development Plan
 
-**Status:** Proposed application initialization and delivery plan. No application scaffold, dependency installation, lockfile, CI workflow, or container configuration exists yet. Commands below have not been executed; run them only after owner approval of the architecture baseline in [`ARCHITECTURE.md`](ARCHITECTURE.md) and the contract in [`WORKSPACE_SPEC.md`](WORKSPACE_SPEC.md).
+**Status:** M1 is implemented and verified locally in synthetic mode (see [§4](#4-testing-and-ci) for results). The layout below is the actual repository. Modules listed under *planned* are created only when a milestone gives them a real responsibility. Architecture and contracts: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`WORKSPACE_SPEC.md`](WORKSPACE_SPEC.md).
 
 ## 1. Repository layout
 
-Use one monorepo and one modular-monolith application. The backend serves the API; the frontend is a separate build artifact served by the same deployment in production. Keep `tools/grid_validation/` as the isolated Phase 2B discovery utility; production ingestion must not import it.
+One monorepo and one modular-monolith application. `tools/grid_validation/` stays the isolated Phase 2B discovery utility; application code never imports it.
 
 ```text
 matchbraid/
-├── backend/
-│   ├── pyproject.toml            # uv-managed Python project
-│   ├── uv.lock
-│   ├── alembic.ini
-│   ├── migrations/               # application-state SQLite migrations only
+├── backend/                       # uv project, Python 3.13 (pyproject.toml, uv.lock, Dockerfile)
 │   ├── src/matchbraid/
-│   │   ├── api/                  # FastAPI routes, envelopes, error mapping
-│   │   ├── sources/              # external source configuration and provenance
-│   │   ├── ingestion/            # bounded streaming and ingest runs
-│   │   ├── adapters/lol/         # LoL mapping (real-data mode gated)
-│   │   ├── adapters/valorant/    # VALORANT mapping (gated)
-│   │   ├── reconciliation/       # sessions, eligibility, exclusions
-│   │   ├── analytics/            # typed query plans, DuckDB/Parquet boundary
-│   │   ├── registries/           # metrics, capabilities, components, templates
-│   │   ├── evidence/             # Evidence DNA records and resolution
-│   │   ├── workspaces/           # WorkspaceSpec models, validation, persistence
-│   │   ├── draft_rules/lol/      # versioned deterministic draft rules
-│   │   ├── ai/providers/         # provider-neutral runtime AI interface
-│   │   └── coaching/             # preparation, briefs, findings
-│   └── tests/
-│       ├── fixtures/synthetic/   # independently authored .json fixtures only
-│       ├── unit/
-│       ├── contract/
-│       └── integration/
-├── frontend/
-│   ├── package.json
-│   ├── pnpm-lock.yaml
+│   │   ├── main.py                # app factory, lifespan, entry points (matchbraid-api, matchbraid-openapi)
+│   │   ├── config.py              # environment validation (synthetic only, AI disabled, loopback, DB location)
+│   │   ├── db.py                  # SQLite engine and Alembic upgrade/readiness
+│   │   ├── observability.py       # structured JSON logging (allowlisted fields)
+│   │   ├── registries.py          # games, capabilities, metrics, components, filters, interactions
+│   │   ├── api/                   # /api/v1 routes, envelopes/typed errors, request-ID and size-limit middleware
+│   │   ├── migrations/            # Alembic environment and versioned migrations
+│   │   └── workspaces/            # WorkspaceSpec v1, validation, SQLite store, predefined_tools/*.json
+│   └── tests/                     # unit/, contract/, integration/, fixtures/synthetic/*.json
+├── frontend/                      # Vite + Vue 3 + TypeScript strict (package.json, pnpm-lock.yaml, Dockerfile, nginx.conf)
+│   ├── openapi.json               # exported backend contract (generated, committed)
 │   ├── src/
-│   │   ├── app/                  # shell, routing, providers
-│   │   ├── api/                  # generated OpenAPI client and types
-│   │   ├── renderer/             # WorkspaceCanvas, component registry
-│   │   ├── components/           # shared analytical components
-│   │   ├── components/ui/        # reviewed shadcn-vue source
-│   │   ├── stores/               # Pinia stores (UI/session state only)
-│   │   └── games/                # game-specific registered components
-│   └── tests/                    # Vitest unit/component tests
-├── e2e/                          # Playwright journeys in synthetic mode
-├── tools/grid_validation/        # existing isolated discovery utility
-├── docs/
-├── compose.yaml                  # local synthetic-mode stack (M1)
-└── .github/workflows/ci.yml      # synthetic-only CI (M1)
+│   │   ├── api/                   # schema.d.ts generated from openapi.json; typed client and error normalization
+│   │   ├── components/            # shell, headers, state components, DataQualityIndicator; ui/ = shadcn-vue source
+│   │   ├── renderer/              # WorkspaceCanvas, ComponentContainer, renderer registry
+│   │   ├── stores/                # Pinia: transient UI state and API connection status only
+│   │   ├── composables/           # per-view async server data
+│   │   └── views/                 # Command Center, workspace view, not-found
+│   └── tests/                     # Vitest component, client, renderer, and state tests
+├── e2e/                           # Playwright journeys against the real backend and production build
+├── tools/grid_validation/         # existing discovery utility (unchanged in M1)
+├── compose.yaml                   # synthetic stack, host ports on 127.0.0.1 only
+└── .github/workflows/ci.yml       # synthetic-only CI
 ```
 
-Synthetic fixture files must use `.json` or generated in-test data: the repository ignores `*.jsonl`, `*.zst`, `*.parquet`, `*.sqlite`, and `*.duckdb` as restricted-data safeguards. Do not add Git exceptions for those formats.
+Planned, not created yet: `sources`, `ingestion`, `adapters/{lol,valorant}`, `reconciliation`, `analytics`, `evidence` (M2–M3), `draft_rules/lol` (M4), `ai/providers` (M5), `coaching` (M7), and frontend `games/`.
+
+Synthetic fixture files must use `.json` or in-test data: the repository ignores `*.jsonl`, `*.zst`, `*.parquet`, `*.sqlite`, and `*.duckdb` as restricted-data safeguards. Do not add Git exceptions for those formats.
 
 ## 2. Local configuration and data locations
 
-Proposed configuration names (to be confirmed in M1):
+All settings are non-secret and documented with defaults in [`.env.example`](../.env.example). The backend validates them at startup and refuses to start with a category-only message (exit code 2) on any rejected value.
 
-| Setting | Default | Purpose and rule |
+| Setting | Default | Rule |
 |---|---|---|
-| `STL_DATA_DIR` | `../stl-hackathon-2026-grid-starter` | Existing external GRID checkout; read-only and outside the repository. |
-| `MATCHBRAID_DATA_MODE` | `synthetic` | `synthetic` or `grid`. `grid` stays disabled until the real-data gate in §6 passes. |
-| `MATCHBRAID_ANALYTICS_DIR` | `../matchbraid-analytics` | External derived DuckDB/Parquet store; never inside the repository or AI context. |
-| `MATCHBRAID_APP_DB` | `.local/app/matchbraid.sqlite` | Development application state in the ignored `.local/` directory; no source records. |
-| `MATCHBRAID_AI_PROVIDER` | `disabled` | Runtime AI is off unless a provider and model are explicitly configured. Credentials come only from the environment or a secret manager. |
+| `MATCHBRAID_DATA_MODE` | `synthetic` | `grid` is rejected (`GRID_MODE_DISABLED`) until the real-data gate in §6 passes. |
+| `MATCHBRAID_AI_PROVIDER` | `disabled` | Any other value is rejected; no provider exists in M1. |
+| `MATCHBRAID_API_HOST` / `MATCHBRAID_API_PORT` | `127.0.0.1` / `8000` | Loopback only. Containers may bind `0.0.0.0` only with `MATCHBRAID_BIND_ALL_INTERFACES=true`, behind a loopback-only host port. |
+| `MATCHBRAID_APP_DB` | `.local/app/matchbraid.sqlite` | Relative paths resolve from the repository root. Inside the repository the file must be under the ignored `.local/`; directory `0700`, file `0600`. |
+| `MATCHBRAID_CORS_ORIGINS` | `http://127.0.0.1:5173,http://localhost:5173` | Loopback `http` origins only. |
+| `MATCHBRAID_WEB_PORT` / `MATCHBRAID_API_URL` | `5173` / `http://127.0.0.1:8000` | Vite dev/preview port and `/api` proxy target. |
+| `STL_DATA_DIR` | `../stl-hackathon-2026-grid-starter` | Used only by `tools/grid_validation`; never read by the application or mounted in Docker. |
+| `MATCHBRAID_ANALYTICS_DIR` | planned (M2+) | External derived DuckDB/Parquet store, never inside the repository or AI context. |
 
-Extend `.env.example` with non-secret names and defaults during M1. Never commit `.env` files, credentials, restricted reports, or derived analytical stores.
+## 3. Running the application
 
-## 3. Application initialization plan (M1, not executed)
-
-Use the installed Python `3.13.5`, Node.js `26.13.1`, `uv` `0.13.9`, and `pnpm` `11.22.0`; do not upgrade global tools. Pins match the proposed baseline in [`ARCHITECTURE.md`](ARCHITECTURE.md#8-proposed-runtime-and-stable-dependency-baseline).
-
-Backend:
-
-```sh
-uv init --package --name matchbraid --python 3.13 backend
-cd backend
-uv add fastapi==0.166.0 pydantic==2.14.4 "uvicorn[standard]==0.56.0" \
-  sqlalchemy==2.1.10 alembic==1.20.1 duckdb==2.0.1 pyarrow==26.0.1 zstandard==0.26.0
-uv add --dev pytest==9.2.0 httpx==0.29.0 ruff==0.17.6 mypy==2.4.1
-uv run alembic init migrations
-```
-
-Frontend (create the scaffold without its default sample code, then pin dependencies):
+Prerequisites (already installed locally; do not upgrade globally): Python 3.13, `uv` 0.13.9, Node.js ≥ 22.12 (26 used), `pnpm` 11.22.0, and Docker for the container stack.
 
 ```sh
-pnpm create vite@8.4.2 frontend --template vue-ts
-cd frontend
-pnpm add vue@3.5.47 pinia@4.1.0 echarts@6.1.0 vue-echarts@8.3.2 grid-layout-plus@1.1.1
-pnpm add -D vite@8.4.2 @vitejs/plugin-vue@6.0.9 typescript@6.0.3 vue-tsc@3.3.11 \
-  tailwindcss@4.3.5 @tailwindcss/vite@4.3.5 vitest@5.1.2 @playwright/test@1.65.2
-pnpm dlx shadcn-vue@2.9.0 init
+# Backend: http://127.0.0.1:8000 (OpenAPI docs at /api/docs)
+cd backend && uv sync --frozen && uv run --frozen matchbraid-api
+
+# Frontend dev server: http://127.0.0.1:5173 (proxies /api to the backend)
+cd frontend && pnpm install --frozen-lockfile && pnpm dev
+
+# Whole stack in containers: http://127.0.0.1:8080 (API also on 127.0.0.1:8000)
+docker compose up -d --build --wait
+docker compose down        # keeps the app-state volume; add -v to delete saved workspaces
 ```
 
-Pin TypeScript to the 6.0 line (`~6.0.3`) because `vue-tsc` 3.3 does not support TypeScript 7. Review every generated shadcn-vue component as project source and record its Reka UI dependency version in the lockfile.
-
-M1 initialization acceptance:
-
-1. `uv lock` and `pnpm install --frozen-lockfile` succeed on the local Apple Silicon machine and in CI.
-2. Strict type checks pass: `uv run mypy --strict src` and `pnpm vue-tsc --noEmit` with `strict: true`.
-3. Lint passes: `uv run ruff check` and the agreed frontend linter.
-4. `uv run pytest`, `pnpm vitest run`, and one Playwright smoke test pass against synthetic mode.
-5. `docker compose up` starts the synthetic-mode stack without mounting GRID data.
-6. A third-party license inventory is produced and reviewed before distribution.
+After any API model change, regenerate the frontend contract with `pnpm gen:api:backend` in `frontend/`. CI fails if `openapi.json` or `src/api/schema.d.ts` is stale.
 
 ## 4. Testing and CI
 
-| Layer | Tooling | Scope |
+| Layer | Command | Scope |
 |---|---|---|
-| Domain/unit | pytest | Spec parsing, registries, validation, rules, metric calculations, eligibility/exclusion logic, error mapping. |
-| Contract | pytest + HTTPX | API envelopes, typed errors, pagination bounds, OpenAPI stability, no raw-data endpoints. |
-| Frontend unit/component | Vitest | Renderer registry, component states, filters, Evidence DNA drawer, accessibility attributes. |
-| End-to-end | Playwright | Core journeys in synthetic mode, keyboard paths, AI-disabled operation. |
-| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Existing synthetic-only utility tests (currently 37). |
+| Backend | `cd backend && uv run --frozen pytest -q` | Config/security, registries, WorkspaceSpec validation, API contract, persistence, migrations, restart reopen. |
+| Backend quality | `uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy` | Lint, format, strict typing. |
+| Frontend | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | ESLint, `vue-tsc` strict, Vitest (components, client, renderer, stores, Command Center), production build. |
+| End-to-end | `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm test` | Starts the real backend (throwaway DB in `.local/e2e/`) and the production build; synthetic status, AI-disabled operation, create/save/reopen, invalid-spec rejection, loopback-only requests. |
+| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Existing synthetic-only utility tests (37). |
 
-CI (GitHub Actions, M1) runs lint, strict type checks, unit/contract/component tests, the discovery-utility tests, a synthetic Playwright smoke test, and a secret/restricted-format path check on changed files. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
+M1 local results (2026-12-10): backend 120 passed; Ruff, format, and strict mypy clean; frontend 20 passed, with lint, type-check, and production build passing; Playwright 2 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, ports bound to `127.0.0.1`, a workspace survived an API restart, and `MATCHBRAID_DATA_MODE=grid` exited with code 2.
+
+[`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. It has not run on GitHub yet because nothing is pushed. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 
 ## 5. Milestones
 
