@@ -2,11 +2,11 @@
 
 **Build your advantage.**
 
-MatchBraid is an early-stage concept for an esports intelligence and coaching platform. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. The product is not yet implemented, and detailed product requirements remain pending approval.
+MatchBraid is an early-stage esports intelligence and coaching platform concept. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. The product is not yet implemented; Phase 1 product, requirements, and design specifications are drafts awaiting owner approval.
 
 ## Product direction
 
-League of Legends is the primary planned game, with VALORANT as a secondary planned game. Potential workflows described for future specification include:
+League of Legends is the primary planned game, with VALORANT as a secondary planned game. Draft specifications describe planned workflows including:
 
 - **League of Legends:** opponent draft tendencies and champion pools, Fearless Draft scenario planning, supporting macro/objective context, and reusable coaching workspaces.
 - **VALORANT:** historical tactical scouting, operator tendencies, and analysis of ability cast locations.
@@ -23,9 +23,12 @@ These are plans, not implemented capabilities or validated findings. Evidence, l
 
 ## Project status and guidance
 
-This repository contains project instructions and documentation only. No application code, dependencies, approved detailed product specifications, or selected framework are present. GRID data has not been accessed or processed for this foundation.
+This repository contains project instructions and documentation only. No application code or dependencies are present, and no framework has been selected. Phase 1 specifications are drafts and are not yet approved for implementation. GRID data has not been accessed or processed for this foundation.
 
 - [`AGENTS.md`](AGENTS.md) and [`.junie/`](.junie/) define the project workflow and approved agent guidance.
+- [`docs/PRODUCT.md`](docs/PRODUCT.md) describes the product direction, users, workflows, and MVP boundaries.
+- [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) defines draft functional/non-functional requirements, acceptance criteria, dependencies, and open decisions.
+- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) describes the reusable design system, component catalog, screen inventory, and interaction states.
 - [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md) documents data authorization, provenance, and GRID restrictions.
 - [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) describes a proposed analytical workflow, not an implemented system.
 - [`AI_SHOWCASE.md`](AI_SHOWCASE.md) records verified JetBrains-assisted work and development evidence.
