@@ -1,0 +1,1 @@
+"""Synthetic-only tests for the GRID discovery utility."""

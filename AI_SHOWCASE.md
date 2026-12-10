@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** Phase 1 specifications passed independent engineering review; owner approval of final implementation requirements and data access remains pending. The Phase 2A GRID assessment is preliminary and documentation-based; no match payloads were accessed.
+- **Current phase:** Phase 2B local validation utility prepared; owner-run GRID validation and data-access authorization remain pending. No real GRID metadata or event records have been inspected.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-10 — Phase 2B synthetic validation utility
+
+- **Work:** Implemented an isolated metadata-first, bounded LoL pick/ban discovery utility with safe diagnostics, external restricted reports, and independently authored synthetic fixtures.
+- **Verification:** 31 synthetic tests passed, including end-to-end report modes and a zstd CLI streaming round trip; no GRID files were read, no dependencies installed, and no metric was validated on actual records.
+- **Status:** Data compatibility remains unverified. The utility refuses the GRID-named directory shown inside the project checkout and requires an authorized external data path plus owner confirmation.
 
 ### 2026-12-10 — Phase 2A GRID documentation discovery
 

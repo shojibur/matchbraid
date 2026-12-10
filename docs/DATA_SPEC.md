@@ -1,6 +1,6 @@
 # GRID Data Discovery and Capability Assessment
 
-**Status:** Preliminary, documentation-based assessment prepared for Phase 2A. It is not approval to access or process GRID data, final product approval, a finalized architecture, or evidence that any metric works on actual records. No restricted event payloads were inspected. All proposed capabilities remain unvalidated until a separately approved, local Phase 2B sample assessment is completed.
+**Status:** Preliminary documentation-based Phase 2A assessment, with a Phase 2B local validation utility prepared and synthetically tested. This is not approval to access or process GRID data, final product approval, a finalized architecture, or evidence that any metric works on actual records. No restricted event payloads were inspected by the utility-development work; real-data compatibility and all analytical capabilities remain unverified until the owner completes an authorized local assessment.
 
 This document maps source documentation to existing requirements in [`REQUIREMENTS.md`](REQUIREMENTS.md). The GRID data is proprietary; the current license, MatchBraid's stricter handling policy, and required access approval are described in [`DATA_GOVERNANCE.md`](DATA_GOVERNANCE.md). Published counts below describe the source inventory only, not eligible analytical sample sizes.
 
@@ -15,7 +15,7 @@ This document maps source documentation to existing requirements in [`REQUIREMEN
 | S5 | [Official GRID repository tree](https://api.github.com/repos/cloud9esports/stl-hackathon-2026-grid-starter/git/trees/main?recursive=1) | Documentation-only inventory snapshot, commit `af2355877299e99b27e247951415e6fb5a40fc82`; this is not a data processing or validation result. |
 | S6 | [Hackathon submission specifics](https://cloud9.devpost.com/details/submission-specifics) | Competition context only: Category 2 accepts relevant draft-tendency or draft-organization approaches; this does not establish product data support or make GRID mandatory. |
 
-The official GRID README, agent instructions, license, supplement documentation, and repository tree metadata were accessible during this review. Official links are provided rather than copying the GRID documentation or any restricted files into MatchBraid. The source branch can change; confirm the current revision and license before Phase 2B.
+The current public README and agent instructions, plus the official license URL, were fetched during this utility-preparation pass; official links are used rather than copying source files into MatchBraid. The complete license was reviewed in the earlier foundation work, but the current fetch output was truncated, so re-read the complete current license and verify the source revision before any owner-run data access. The repository-tree commit in S5 remains an earlier documentation-only snapshot.
 
 ## 2. Source inventory and documented format
 
@@ -203,19 +203,79 @@ This recommendation does not approve data access, define a GRID parser/schema, o
 1. Obtain explicit owner/task approval for the intended local purpose and period; reread the current GRID README, `AGENTS.md`, complete license, and applicable official rules. Confirm that use is still within the license period and terms.
 2. Keep the GRID repository outside MatchBraid, referenced by `STL_DATA_DIR` (default `../stl-hackathon-2026-grid-starter`). Keep raw feeds, metadata copies, derived records, logs containing restricted details and analytical databases outside agent-accessible/project paths wherever practical.
 3. Start with metadata-only inventory and record its source commit/digest, counts and limitations. Select the smallest relevant series sample by documented identity, valid session status, patch/period and completeness indicators; do not select by feed count alone.
-4. **Disk estimate:** current free space is 5.0 GiB. Official documentation reports about 1.4 GB compressed for the corpus and about 160 GB expanded VALORANT data; a full expanded scan is not feasible on this machine. The docs do not provide a guaranteed per-series minimum or working-database size, so an exact sample-space minimum cannot yet be derived. After metadata selection, measure the chosen compressed feed(s) locally and proceed only with a documented free-space budget for those files, metadata, temporary/index/output storage and safety headroom. As an initial operational guard, reserve at least twice the selected compressed sample size in free space; treat this as a proposed safety margin, not an official requirement. The available 5.0 GiB is sufficient only if the measured sample plan fits that budget; full-corpus decompression is explicitly out of scope.
-5. Python 3.13.5 is installed; the GRID instructions' standard-library zstd option requires Python 3.14+. The docs also describe `zstandard` as an alternative. Dependency choice and installation require a separately approved implementation decision; install nothing during Phase 2A.
+4. **Historical storage estimate:** Phase 2A observed 5.0 GiB free. Official documentation reports about 1.4 GB compressed for the corpus and about 160 GB expanded VALORANT data; full-corpus expansion remains out of scope. The documentation provides no guaranteed per-series minimum or working-database size. The current utility uses a configurable default 20 GiB free-space reserve and a 2 GiB total compressed-source limit; these are conservative operational defaults, not GRID requirements. Recheck storage before every owner-run validation.
+5. Python 3.13.5 is installed. The GRID instructions' standard-library `compression.zstd` option requires Python 3.14+, while `zstandard` is an alternative. No Python zstd package was installed for this spike; a local `zstd` executable was available. The utility prefers the Python package/standard-library reader when present and falls back to the `zstd` executable.
+
+### Phase 2B local validation utility
+
+The isolated discovery utility is [`tools/grid_validation/`](../tools/grid_validation/). It is not production ingestion or a metric implementation. It inventories only the LoL series index and the documented games/characters metadata first, then deterministically selects a bounded series sample and streams selected compressed feeds. It checks documented envelope identity/correlation/timestamp/series/sequence fields and event identity/type/full-state markers, detects session/game boundaries and duplicates, and checks champion/team attribution. It counts only explicit team pick/ban events; it does not calculate rates, proficiency, win probabilities, or other analytics.
+
+Before use, the owner must re-read the current official GRID README, `AGENTS.md`, and complete license, confirm the applicable license period and authorization, and run the utility in a normal local terminal. `--confirm-data-authorization` is an operator attestation, not a license check. The utility refuses data paths inside the MatchBraid checkout and rejects report paths inside/overlapping the checkout, data repository, `.junie/`, or `.air/`. The project-root listing supplied for this task includes a directory named `stl-hackathon-2026-grid-starter` inside the checkout; its contents were not accessed. Do not use it as `STL_DATA_DIR`: point to an authorized GRID checkout outside MatchBraid (normally the sibling path below) before running.
+
+#### Isolated setup (not executed)
+
+The current environment has Python 3.13.5 and `uv` 0.13.9. The available `zstd` executable is sufficient to run without a Python dependency. If the owner prefers the Python reader, the only additional package needed is `zstandard` 0.26.0, compatible with the existing Python 3.13 environment; isolate it rather than changing global Python:
+
+```sh
+uv venv --python "$(command -v python3)" .venv
+uv pip install --python .venv/bin/python zstandard==0.26.0
+. .venv/bin/activate
+```
+
+These commands are provided for a future owner-approved run; no environment or dependency was changed in this task.
+
+#### Owner-run sequence
+
+From the MatchBraid project root, after placing the authorized GRID checkout outside the project:
+
+```sh
+RUN_TAG="$(date +%Y%m%d-%H%M%S)"
+export STL_DATA_DIR="../stl-hackathon-2026-grid-starter"
+python3 -m tools.grid_validation inventory \
+  --data-dir "$STL_DATA_DIR" \
+  --confirm-data-authorization \
+  --report-mode restricted \
+  --report-dir "../matchbraid-grid-inventory-$RUN_TAG"
+```
+
+The inventory report is restricted: inspect it only locally to choose three to five completed, valid LoL series and an opponent team ID. Do not paste IDs, report contents, or derived counts into an AI session. A bounded validation invocation uses the owner-selected values locally:
+
+```sh
+python3 -m tools.grid_validation validate \
+  --data-dir "$STL_DATA_DIR" \
+  --confirm-data-authorization \
+  --report-mode restricted \
+  --report-dir "../matchbraid-grid-validation-$RUN_TAG" \
+  --max-series 3 \
+  --max-files 3 \
+  --series-id "$SERIES_ID_1" \
+  --series-id "$SERIES_ID_2" \
+  --series-id "$SERIES_ID_3" \
+  --team-id "$TEAM_ID"
+```
+
+Replace the shell variables locally with values reviewed from the restricted inventory; do not share them. Use a new report directory for each run. To include one invalid or multi-session edge case, set `--edge-case invalid` or `--edge-case multi-session` and allow one additional file (`--max-files 4`). Default limits are at most five feeds, 500,000 envelopes and events per feed, 1 MiB per line, 1,100 MiB decompressed per feed, 2 GiB compressed source bytes total, a 20 GiB free-space reserve, 64 MiB per metadata file, and a 10 MiB report. Each limit can be adjusted explicitly; keep the sample bounded and retain substantial storage headroom. The selected series are processed in metadata-selected or command-line order, not by reading the corpus.
+
+`--report-mode restricted` writes a mode-`0700` directory and mode-`0600` `restricted-report.json` outside the project and dataset; it can contain team/champion/series/event references and restricted counts. The command's standard output is always a source-safe JSON diagnostic summary containing status/check categories only. `--report-mode safe-summary-only` suppresses the restricted report entirely. The summary includes schema compatibility, per-check pass/fail/review status, missing-field and unsupported-semantic categories, reconciliation, storage, processing, and outstanding issue categories; it contains no source IDs, payloads, champion/team names, or analytical counts. Review it locally before sharing even this summary externally.
+
+Expected pick/ban counts are deliberately not assumed. Optional `--expected-picks-per-game` and `--expected-bans-per-game` require both values plus an owner-reviewed `--draft-rules-reference`; those values are applied to total per-game observed events and are not enabled in the example command. Without them, the utility reports `draft_completeness_unverified`. Likewise, a single feed session and a single metadata session are not treated as an identity join; `feed_to_metadata_session_identity_unverified` remains explicit. Partial state is counted as partial but never reduced (`partial_state_not_reduced`); non-draft event semantics are reported as unassessed and not calculated. Draft reversals are flagged and affected games excluded rather than reduced; `draftActions` elements are not interpreted because their element schema is undocumented. This tool is intentionally fail-safe, not evidence that these semantics are supported.
+
+#### Synthetic validation and actual-data status
+
+The independently authored test fixtures are generated by `tools/grid_validation/tests/synthetic.py`; they do not contain or derive from GRID records. They exercise valid observed draft actions, missing envelope fields, duplicate envelope/event IDs, invalid sessions, partial updates, reversed actions, multiple sessions, incomplete drafts, unknown champion/team references, rollbacks, envelope/event/line/output limits, metadata selection, external-path restrictions, safe-summary leakage, report permissions, end-to-end report modes, out-of-scope event semantics, last-full-state tracking, and a zstd CLI round trip. Command run: `python3 -m unittest discover -s tools/grid_validation/tests -t .` — **31 tests passed**. This verifies utility behavior on synthetic contracts only.
+
+**Actual GRID compatibility: UNVERIFIED.** No real metadata, feed, or record was opened by this implementation/test work; no GRID report was generated. The owner must run the bounded local procedure, inspect the restricted report locally, manually reconcile selected records under authorization, and share only a reviewed safe diagnostic summary before any actual-data compatibility claim.
 
 ### Validation sequence
 
 1. **Metadata first:** inspect only approved local indexes and headers; verify source IDs, game/series/session validity, identity joins, patch/map/side/roster coverage, and candidate sample size. Do not copy restricted indexes into this repository.
 2. **Choose a bounded sample:** start with the smallest number of series that can exercise valid and known negative/edge conditions; include an invalid/restarted/multi-session case only if present and authorized. Limit file count and output size before opening any event feed.
-3. **Stream locally:** line-stream a selected compressed feed; do not decompress whole directories or print raw events. Use deterministic local inspection utilities with outputs that summarize counts/reasons, not restricted payloads. Keep source references locally.
-4. **Build synthetic fixtures separately:** create public test fixtures from original hand-authored contracts, not copied or transformed GRID records. Cover partial state, reversal, multiple sessions, restart, invalidity, gaps, missing fields, identity failures, joins and idempotent reruns.
+3. **Stream locally:** use the bounded utility on selected compressed feeds; do not decompress whole directories or print raw events. Keep its detailed output local and external to the checkout; stdout is limited to the safe diagnostic format.
+4. **Build synthetic fixtures separately:** the spike's independent synthetic fixtures cover valid draft actions, partial state, reversals, multiple sessions, restart/rollback, invalidity, duplicates, missing fields/references, limits, and report safety. Extend them only with independently authored contracts, never copied or transformed GRID records.
 5. **Validate metric eligibility:** specify the unit, filters, denominator (if any), valid-session policy and exclusions before calculating. Reconcile a small set manually against authorized local records; compare parser events, final state and metadata results where available.
 6. **Verify Evidence DNA:** ensure each test result resolves locally to its source version/reference, eligible/excluded records and reasons, filter/metric version and limitations. Check that public UI/logs/exports contain no raw or reconstructable data.
 7. **Security/license review:** confirm no GRID files, raw-derived fixtures, credentials, or restricted outputs enter Git staging, project/AI context, screenshots or provider requests. Do not send raw or reconstructable data to external AI providers. Stop and report any licensing, provenance, disk, or data-integrity blocker.
-8. **Report only verified findings:** distinguish source-documented facts, records inspected locally, exclusions, unresolved semantics, synthetic test outcomes, and metrics validated on the authorized sample. Phase 2B results must not be inferred from this Phase 2A document.
+8. **Report only verified findings:** distinguish source-documented facts, records inspected locally, exclusions, unresolved semantics, synthetic test outcomes, and metrics validated on the authorized sample. The current utility and its synthetic tests do not establish actual-data compatibility or validate a metric.
 
 ## 13. Environment and outstanding questions
 
@@ -223,13 +283,25 @@ Read-only environment check on 2026-12-10:
 
 | Check | Observation |
 |---|---|
-| Available disk | 5.0 GiB free on the project volume (98% capacity used). |
+| Available disk | 5.0 GiB free on the project volume (98% capacity used), as observed during Phase 2A. |
 | Python | `python3` 3.13.5. |
 | Node.js | 26.13.1. |
 | `uv` | 0.13.9. |
 | `pnpm` | 11.22.0. |
 | Docker | Daemon reachable; server 29.8.2. |
-| Git origin | `https://github.com/shojibur/matchbird.git`; differs from canonical `https://github.com/shojibur/matchbraid`. No remote change made. |
+| Git origin | `https://github.com/shojibur/matchbird.git`; differed from canonical `https://github.com/shojibur/matchbraid` at that historical check. |
+
+Read-only recheck on 2026-12-10:
+
+| Check | Current observation |
+|---|---|
+| Available disk | 49 GiB free of 228 GiB (74% used). |
+| Python | `python3` 3.13.5; `zstandard` is not installed. |
+| `uv` | 0.13.9. |
+| `zstd` | CLI 1.6.0 available; no Python package installation performed. |
+| Docker | Daemon reachable; server 29.8.2. |
+| Git origin | `https://github.com/shojibur/matchbraid.git` (canonical URL); not changed during this task. |
+| Data path safety | The supplied root listing includes a same-named GRID directory inside the checkout; contents were not inspected. The utility will reject that location. |
 
 Outstanding before implementation or real-data validation:
 
@@ -240,8 +312,8 @@ Outstanding before implementation or real-data validation:
 - Verify objective, economy, weapon, elimination, round, spatial and supplement quality semantics before adding capabilities.
 - Obtain an authoritative target-tournament draft rules profile and champion catalog/version; do not use a generic Fearless assumption.
 - Approve storage, retention, dependency/runtime, data versioning and evidence-reference contracts after sample and architecture review.
-- Decide with the owner whether/when to correct the local Git origin mismatch; do not rename or change it automatically.
+- Owner-run local validation and review of the restricted report remain outstanding; the utility's safe summary alone is not data approval or metric validation.
 
 ### Recommended next phase
 
-Proceed to Phase 2B only after explicit data-access approval and current license/rules review. Start with metadata indexes and a tightly bounded opponent LoL sample for pick/ban eligibility; keep any VALORANT sample optional and separately bounded. Use findings to approve the first vertical slice and then finalize the technical architecture. No framework, database schema, data access, or implementation is approved by this discovery document.
+The Phase 2B discovery utility and synthetic tests are prepared. The next step is for the owner to place an authorized GRID checkout outside MatchBraid, recheck current terms, perform metadata-first bounded validation locally, and review results without transferring restricted outputs to AI. Actual data access, metric validation, production ingestion, database schema, and final architecture remain unapproved or unverified by this utility.
