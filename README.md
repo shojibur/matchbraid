@@ -30,6 +30,7 @@ This repository contains project instructions and documentation only. No applica
 - [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) defines draft functional/non-functional requirements, acceptance criteria, dependencies, and open decisions.
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) describes the reusable design system, component catalog, screen inventory, and interaction states.
 - [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md) documents data authorization, provenance, and GRID restrictions.
+- [`docs/DATA_SPEC.md`](docs/DATA_SPEC.md) records preliminary, documentation-based GRID capabilities and the planned controlled validation process; it does not claim that metrics have been validated on match records.
 - [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) describes a proposed analytical workflow, not an implemented system.
 - [`AI_SHOWCASE.md`](AI_SHOWCASE.md) records verified JetBrains-assisted work and development evidence.
 

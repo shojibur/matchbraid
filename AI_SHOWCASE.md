@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** Phase 1 product, requirements, and design specification drafts are prepared for owner approval; application implementation is pending.
+- **Current phase:** Phase 1 specifications passed independent engineering review; owner approval of final implementation requirements and data access remains pending. The Phase 2A GRID assessment is preliminary and documentation-based; no match payloads were accessed.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-10 — Phase 2A GRID documentation discovery
+
+- **Work:** Reviewed official GRID README/agent and VALORANT supplement documentation, repository tree metadata, and hackathon submission specifics; created `docs/DATA_SPEC.md` and linked it from the README. Mapped 43 candidate capability rows to existing Phase 1 requirement IDs.
+- **Outcome:** Recorded documented feed/session limitations, proposed reconstruction needs, unverified capabilities, a rules-dependent Fearless assessment, and bounded Phase 2B validation plan. No match payloads or datasets were accessed; no dependencies were installed and no application code was added.
+- **Validation:** Requirement references, unique capability IDs, allowed status labels, local Markdown links, and whitespace checks passed. Current environment check observed 5.0 GiB free, Python 3.13.5, Node.js 26.13.1, `uv` 0.13.9, `pnpm` 11.22.0, Docker daemon 29.8.2 reachable, and the unchanged `matchbird` Git origin. No application tests apply.
 
 ### 2026-12-10 — Phase 1 product and design specification draft
 

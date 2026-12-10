@@ -1,0 +1,247 @@
+# GRID Data Discovery and Capability Assessment
+
+**Status:** Preliminary, documentation-based assessment prepared for Phase 2A. It is not approval to access or process GRID data, final product approval, a finalized architecture, or evidence that any metric works on actual records. No restricted event payloads were inspected. All proposed capabilities remain unvalidated until a separately approved, local Phase 2B sample assessment is completed.
+
+This document maps source documentation to existing requirements in [`REQUIREMENTS.md`](REQUIREMENTS.md). The GRID data is proprietary; the current license, MatchBraid's stricter handling policy, and required access approval are described in [`DATA_GOVERNANCE.md`](DATA_GOVERNANCE.md). Published counts below describe the source inventory only, not eligible analytical sample sizes.
+
+## 1. Official sources reviewed
+
+| Ref. | Official source | Use in this assessment |
+|---|---|---|
+| S1 | [GRID starter README](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/README.md) | Published inventory, metadata purpose, event-feed overview, documented event categories, dataset limitations, and data handling. |
+| S2 | [GRID agent instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md) | File/encoding contract, metadata-first workflow, session and validity handling, partial state, reversals, streaming, and joins. |
+| S3 | [VALORANT ability supplement README](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/val-ability-supplements/README.md) | Supplement purpose, recorded spatial context, quality information, and relationship to series feeds. |
+| S4 | [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) | Authorization limits and the conditions for any future local sample work. The complete license was previously retrieved and reviewed; recheck it before access. |
+| S5 | [Official GRID repository tree](https://api.github.com/repos/cloud9esports/stl-hackathon-2026-grid-starter/git/trees/main?recursive=1) | Documentation-only inventory snapshot, commit `af2355877299e99b27e247951415e6fb5a40fc82`; this is not a data processing or validation result. |
+| S6 | [Hackathon submission specifics](https://cloud9.devpost.com/details/submission-specifics) | Competition context only: Category 2 accepts relevant draft-tendency or draft-organization approaches; this does not establish product data support or make GRID mandatory. |
+
+The official GRID README, agent instructions, license, supplement documentation, and repository tree metadata were accessible during this review. Official links are provided rather than copying the GRID documentation or any restricted files into MatchBraid. The source branch can change; confirm the current revision and license before Phase 2B.
+
+## 2. Source inventory and documented format
+
+### Inventory described by the source documentation
+
+- The repository documents one compressed JSON Lines event feed per GRID series under `lol/` and `val/`, with series indexes at `lol/series.csv` and `val/series.csv`. The documented filename pattern is `events_{seriesId}_grid.jsonl.zst` [S1, S2].
+- The reviewed inventory reports 745 LoL event feeds (about 371 MB), 857 VALORANT event feeds (about 852.5 MB), and 856 VALORANT ability supplements (about 169 MB), plus metadata indexes. These are repository file counts and approximate compressed storage, **not** counts of valid games, eligible records, or independent samples [S1, S5].
+- The source documents six CSV indexes under `meta/` for cross-game reference and game information, including games, rosters, and characters. It describes `games.csv` information such as map, patch, start time, completion, winner, team sides/scores, session, and session validity; `rosters.csv` describes team/side/player/character/participation relationships. The documentation does not establish a validated player-role field [S1, S2]. Use the live documentation and CSV headers in an approved Phase 2B review before relying on any field or catalog completeness.
+- The source describes unstable display names for some teams; use documented IDs for joins and keep display names as source labels, not durable identity keys [S1, S2].
+- The compressed corpus is approximately 1.4 GB by the published inventory. The source warns that uncompressed content can be 50–150 times larger, describes about 160 GB for VALORANT and up to about 1 GB per match [S1, S2]. Neither figure means that an individual selected feed will fit a particular machine or that decompression is necessary.
+
+### Event feeds and supplements
+
+- Each `.jsonl.zst` feed is a zstd-compressed UTF-8 JSON Lines file; each line is an event envelope. The documented feeds have a standard zstd frame, no dictionary, and default decoder settings. The source recommends streaming rather than expanding the corpus [S2].
+- Events are ordered by `sequenceNumber` within a feed session. The documented envelope/event references include `occurredAt`, `seriesState`, `includesFullState`, and event IDs; supplement joins use the documented `grid_event_id`, `occurred_at`, `player_id`, and `game_id` relationships [S2, S3]. IDs are strings. Do not infer fields beyond the currently documented contract.
+- `seriesState` is partial unless `includesFullState` is true. Missing keys in a partial state are not deletions. The source documents explicit `!` reversal events; a consumer must reconcile the corresponding prior state/event rather than count both the original and its reversal [S2].
+- A feed can contain multiple sessions. The source identifies three feeds with two sessions, including LoL series `2885343`; sequence ordering must therefore be interpreted within the session, not as one unqualified series-wide sequence [S2].
+- The source identifies 58 series ending with an invalid session status (18 LoL and 40 VALORANT). It directs users to validity metadata before counting outcomes. A documented VALORANT restart case rolls back a prior map/session; a result must not be double-counted or combined across restarted sessions without reconciliation [S1, S2].
+- The source notes feed gaps and a lower, approximately 1 Hz event cadence in VCT Americas 2025. This can limit event-level timing and spatial conclusions; do not interpolate missing events or generalize that cadence to every competition or feed [S1].
+- LoL documentation describes pick/ban activity (including `draftActions`), tower/fortifier/base events, dragon slays by dragon type, Baron, Void Grub, Rift Herald, kills, purchases, and level events [S1]. This establishes that event categories are documented, not that every feed includes complete records or that a metric is valid. The documentation reviewed here does not establish ward-event coverage [S1, S2].
+- The VALORANT supplement adds event-time caster spatial information such as position, view, and velocity, quality flags, an `in_grid` indicator, and join references to the series feed [S3]. It describes a snapshot at ability use, not a validated final ability landing/effect location. It is a separate series-linked source; missing, unjoinable, out-of-grid, or poor-quality supplement entries must not be silently treated as valid points.
+
+### Dataset version identification
+
+The documentation does not specify a stable semantic dataset release/version contract. For a future authorized local run, record the GRID repository revision (commit SHA), relevant source-file path and cryptographic digest, metadata snapshot, ingestion adapter/calculation versions, and processing timestamp. A commit SHA identifies a repository snapshot; file digests detect content changes. Neither alone proves license authorization, record validity, or analytical equivalence. Preserve these as provenance fields in an external/ignored local location; do not copy source indexes or event data into the public repository.
+
+## 3. Capability status vocabulary
+
+Every row below is a candidate registry entry, not a runtime-ready capability:
+
+- **DOCUMENTED** — official documentation describes the necessary source information; actual records and coverage have not been validated.
+- **RECONSTRUCTION_REQUIRED** — useful calculation depends on session/state reconciliation, event processing, joins, or derived aggregation.
+- **RULE_BASED** — deterministic behavior depends on an independently verified game/tournament rule profile rather than match-history evidence.
+- **UNVERIFIED** — available authoritative documentation is insufficient to establish the required source semantics or coverage.
+- **UNSUPPORTED** — authoritative source information establishes that the capability cannot be provided as proposed from the documented source.
+
+These statuses describe discovery evidence only. None means tested on actual records, production-ready, or authorized for use. A documented source concept can still need extensive reconstruction and record-level validation.
+
+## 4. League of Legends capability matrix
+
+Existing requirement references: `FR-LOL-001`–`FR-LOL-004`, `FR-LOL-008`, `FR-DATA-001`–`FR-DATA-002`, and `FR-EVIDENCE-001`–`FR-EVIDENCE-004` [see requirements](REQUIREMENTS.md#3-functional-requirements).
+
+| Capability / requirement | Coaching purpose; required source information | Official documentation | Proposed calculation; eligibility and quality concerns | Missing-data behavior; required validation | Status |
+|---|---|---|---|---|---|
+| `CAP-LOL-001` team/opponent identity; `FR-LOL-001`, `FR-LOL-003` | Select an opponent and distinguish teams across series; team IDs, series/game references, display labels. | Team references and metadata indexes [S1, S2]. | Resolve using stable source IDs; never merge records by display name alone. Check aliases/name changes and opponent identity at game/session scope. | Mark unresolved identities unavailable; test joins, name changes, and ambiguous team mappings against approved metadata. | DOCUMENTED |
+| `CAP-LOL-002` series/game outcomes; `FR-LOL-003`, `FR-DATA-001`–`002` | Establish eligible historical results; game/session, winner/result and validity references. | `games.csv` result/session fields and invalid-session guidance [S1, S2]. | Reconcile sessions/restarts and apply validity before aggregation; published invalid-series counts are not analytical exclusions until matched to the chosen unit. | Exclude or quarantine unresolved/invalid sessions with reasons; reconcile feed and metadata results on an approved sample. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-003` champion picks; `FR-LOL-001` | Inspect which champions an opponent selected; team, champion, game and draft-event references. | Pick events and `draftActions` are documented [S1]. | Reconstruct final eligible selections; account for reversed events and duplicate/replayed event risks. | Report incomplete draft records as unavailable; reconcile event stream to final state and metadata identities. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-004` champion bans; `FR-LOL-001` | Inspect opponent ban behavior; team, champion, game and ban-event references. | Ban events and `draftActions` are documented [S1]. | Reconstruct bans by team and game, retaining order only when validated. | Missing/ambiguous ban records remain unavailable; test reversals and counts against an independently inspected authorized sample. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-005` pick/ban order; `FR-LOL-001` | Understand draft sequencing and order tendencies; ordered events and session identity. | Event ordering and session semantics [S1, S2]. | Order by documented session sequence and reconcile reversals; do not compare sequence numbers across sessions without a validated rule. | Mark broken order/session joins unavailable; test order against source states and restart boundaries. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-006` champion selection frequency; `FR-LOL-001` | Prioritize opponent-specific scouting; eligible pick/ban observations, champion/team IDs, patch/side context where available. | Pick/ban events and metadata context [S1, S2]. | Count observed picks and bans separately; if showing rates, define the eligible game/series denominator and treatment of repeats. Do not call use proficiency. | Show counts and sample scope; suppress rates when denominator or filter attribution is incomplete; test aggregation and exclusions. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-007` observed player champion pool; `FR-LOL-002`, `FR-LOL-008` | Review recorded picks for a player; validated roster/player/champion/game linkage. | Roster and character references plus draft events [S1, S2]. | Aggregate observed usage only after player-to-team/game attribution is verified; role-specific pools depend on `CAP-LOL-008`. | Do not assign a player when attribution is missing; validate roster joins, substitutions, and participation status. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-008` role attribution; `FR-LOL-002`, `FR-LOL-008` | Compare champion usage by lane/role; a validated role for player, game and pick. | Reviewed documentation describes roster relationships but does not establish a role field [S1, S2]. | Do not infer role from champion, position, or common convention without a validated source/algorithm and approved definition. | Role-filtered views remain unavailable; validate any future role source against labeled records and ambiguity cases. | UNVERIFIED |
+| `CAP-LOL-009` champion-pool overlap; `FR-LOL-002`, `FR-LOL-008` | Identify observed champion options shared across selected players/teams; eligible player/champion/role samples. | Requires documented pick, roster and character references [S1, S2]. | Intersect explicitly defined observed champion sets over the same period; distinguish coach-entered pools from historical pools; usage is not proficiency. | Show no overlap result when attribution or period comparability is absent; test set membership and sample boundaries. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-010` side-specific tendencies; `FR-LOL-001`, `FR-LOL-003` | Compare draft/results by side; team side and game context. | Game/roster side context is documented [S1]. | Group eligible games by recorded side; validate side meaning and consistency across metadata/session joins. | Do not infer missing side; expose unavailable side filters and test all supported side labels. | DOCUMENTED |
+| `CAP-LOL-011` historical win rate; `FR-LOL-003` | Contextualize historical performance; valid game winner and team identity. | Winner/result and session validity metadata [S1, S2]. | Wins divided by explicitly eligible completed games; never count invalid/restarted records twice; association is not causal strength. | No rate for missing denominator/outcome; test invalid sessions, ties/unknowns if present, and independent result reconciliation. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-012` patch-specific tendencies; `FR-LOL-003` | Compare observations within comparable game versions; patch, game and draft/event attribution. | Patch context is documented in game metadata [S1]. | Filter/group only by validated patch labels; do not infer a patch from dates. | Missing patch means the patch-filtered result is unavailable; test patch joins, formatting and period boundaries. | DOCUMENTED |
+| `CAP-LOL-013` observed composition patterns; `FR-LOL-003` | Discuss repeated champion combinations; complete eligible team drafts and game IDs. | Draft choices and game references are documented [S1, S2]. | Derive observed sets from completed team drafts; a role-labeled composition requires validated role attribution. Do not assert composition causes outcomes. | Incomplete drafts are excluded with reasons; show no composition result if coverage is insufficient; test duplicate/reversal and grouping rules. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-014` dragon control / first dragon; `FR-LOL-004` | Review objective acquisition patterns; dragon events/types, team, game and event time. | Dragon slay events and timestamps are documented [S1, S2]. | Reconstruct the surviving event sequence; define control/first-acquisition precisely and distinguish dragon type. | Missing/reversed/ambiguous events are not imputed; compare event result to validated final state and manual approved sample. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-015` turret events; `FR-LOL-004` | Review structure-taking context; tower/fortifier/base events and team/game/time. | Relevant event categories are documented [S1]. | Count only validated surviving event semantics; clarify whether an event denotes damage, destruction, or another state before defining a metric. | Unsupported event meaning stays unavailable; test event semantics, reversals, duplicate processing and team attribution. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-016` Rift Herald events; `FR-LOL-004` | Review Herald acquisition/use context; Herald events and team/game/time. | Rift Herald events are documented [S1]. | Derive only the event meaning explicitly validated; avoid treating spawn/kill/use as interchangeable. | Missing or ambiguous transitions stay unavailable; inspect synthetic edge cases and approved source examples. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-017` Baron events; `FR-LOL-004` | Review Baron acquisition and timing; Baron event/team/game/time. | Baron events are documented [S1]. | Reconstruct validated acquisition events; define the numerator and eligible-game denominator before rate reporting. | No inferred Baron event from absence; validate reversals, timestamps, duplicate events and attribution. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-018` objective timing; `FR-LOL-004` | Compare objective/event timing; event timestamps, game/session, objective identity. | Event timestamps and objective event categories are documented [S1, S2]. | Derive elapsed times only from a validated time origin/time unit and reconstructed event chronology; no interpolation across gaps. | Hide timing when origin, timestamp, or event state is missing; test UTC conversion, session restart, ordering and outliers. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-019` game duration; `FR-LOL-004` | Provide match-length context; validated start/end or equivalent game-time semantics. | Start/completion metadata and event times are documented [S1, S2]. | Calculate only from validated timestamps or an explicitly documented game clock; do not equate file end with match end without checking. | Duration unavailable for incomplete/restarted records; reconcile with documented completion and manual source inspection. | RECONSTRUCTION_REQUIRED |
+| `CAP-LOL-020` gold-difference progression; `FR-LOL-004` | Assess resource progression; time-aligned team/player gold values and side/team mapping. | The reviewed documentation does not establish complete gold samples or a validated progression field [S1, S2]. | No interpolation or proxy from kills/purchases; define time alignment and missing-state rules only after source validation. | Capability stays unavailable until field coverage, semantics and partial-state behavior are verified. | UNVERIFIED |
+| `CAP-LOL-021` historical event timeline; `FR-LOL-004`, `FR-COACH-003` | Inspect relevant events chronologically; ordered session events, timestamps, game links, reversals. | Event order, timestamps, partial states and reversals are documented [S1, S2]. | Build a session-aware reconciled timeline and support a future cutoff without exposing future events in Decision Drills. | Gaps and uncertain order are visible; validate no reversal duplication, restart leakage, or events after a drill cutoff. | RECONSTRUCTION_REQUIRED |
+
+## 5. Smallest useful LoL opponent-preparation set
+
+The narrowest coach-useful historical workflow supported by documentation is opponent identity + eligible series/game selection + champion picks/bans and their observed frequency, with patch and side context only where validated (`CAP-LOL-001`–`006`, `010`, `012`). This directly supports the question “what has this opponent repeatedly picked or banned in the available sample?” and can be inspected without claiming player proficiency. It requires valid session/outcome handling, draft reconstruction, a defined denominator for any rate, and Evidence DNA. Role-based pools, compositions, macro statistics and win rates are not prerequisites for this first scouting slice and remain separately gated.
+
+## 6. Fearless Draft rule dependencies
+
+Historical scouting and the deterministic draft simulator are separate capabilities. The simulator can remain useful without GRID champion-pool observations: coaches can enter their own candidate pools and draft plans, while a versioned, authoritative champion catalog and explicit rules profile drive legality. Such inputs must be labeled coach-authored; absent historical pool data must not block rule checks.
+
+| Capability / requirement | Dependency and proposed behavior | Eligibility, uncertainty and validation | Status |
+|---|---|---|---|
+| `CAP-RULE-001` configurable series; `FR-LOL-005` | Explicit best-of length and versioned rules profile; validate each game slot under that profile. | Source must be the applicable tournament rulebook for the target event/season; reject unknown or conflicting variants. Test supported lengths and invalid profiles. | RULE_BASED |
+| `CAP-RULE-002` champion catalog; `FR-LOL-006`–`007` | Versioned champion identity/catalog and any applicable availability/disable list. | `characters.csv` is a documented reference, not proof of a complete current patch/tournament-legal catalog. Verify source, aliases, patch and update process. | UNVERIFIED |
+| `CAP-RULE-003` standard pick/ban legality; `FR-LOL-006`–`007` | Apply an explicitly sourced pick/ban sequence, uniqueness and availability constraints. | Require official game/tournament rules for exact turn/order semantics, champion eligibility, side, and exceptions; do not assume a universal format. | RULE_BASED |
+| `CAP-RULE-004` Fearless restrictions; `FR-LOL-005`–`007` | Apply the selected tournament's cross-game restriction profile to series choices. | Verify whether restrictions apply to a team, both teams, picks only, bans, or other dimensions from the event's authoritative rulebook; version and cite the profile. No one universal Fearless ruleset is assumed. | RULE_BASED |
+| `CAP-RULE-005` role/player pool depletion; `FR-LOL-008` | Compare remaining legal choices with an explicitly attributed observed or coach-entered pool. | Historical input requires validated player/role attribution and a declared window; coach-entered pools are a distinct evidence class. Missing pools do not invalidate legal rules checking. | RULE_BASED |
+| `CAP-RULE-006` branch/compare/stress test; `FR-LOL-009` | Duplicate independent scenarios and recompute legality/availability under the same or explicitly changed profile. | Validate that changes do not mutate the baseline; display rule effects only, not strategic quality or win probability. | RULE_BASED |
+| `CAP-RULE-007` save and explain validation; `FR-LOL-010`–`011`, `FR-EVIDENCE-002` | Record selections, profile/version/source, validation result, and coach notes separately from historical evidence. | Test reproducibility, rule-source traceability, invalid selection handling, and correct labeling as deterministic rule validation. | RULE_BASED |
+
+Authoritative sources required before configuring a real competition include the target tournament's current official rulebook/format, official Riot/game rules where applicable, the applicable versioned champion catalog and disable rules, and any organizer clarification that changes draft constraints. Record source URL, title, version/effective date, retrieval date, and an owner-approved profile. If rules are ambiguous, block validation and ask for clarification. No tournament rule profile is selected in this discovery.
+
+## 7. VALORANT capability matrix
+
+Existing requirement references: `FR-VAL-001`–`FR-VAL-004`, `FR-DATA-001`–`FR-DATA-002`, and `FR-EVIDENCE-001`–`FR-EVIDENCE-004` [see requirements](REQUIREMENTS.md#3-functional-requirements).
+
+| Capability / requirement | Coaching purpose; required source information | Official documentation | Proposed calculation; eligibility and quality concerns | Missing-data behavior; required validation | Status |
+|---|---|---|---|---|---|
+| `CAP-VAL-001` team/player identity; `FR-VAL-001`–`004` | Select a team/player and join roster, map and event context. | Team/player references and roster metadata are documented [S1, S2]. | Join by source IDs; test roster substitutions, duplicate names and session scope. | Unresolved IDs remain unavailable; verify joins on approved metadata. | DOCUMENTED |
+| `CAP-VAL-002` map/game result; `FR-VAL-001` | Provide opponent map and game-level outcome context; map, winner, side/score and game/session. | `games.csv` documents map, winner and team side/score context [S1]. | Aggregate map/game outcomes only from eligible reconciled games; report sample counts and not infer causal map strength. | Hide unsupported map/outcome fields; reconcile result and session validity before reporting. | RECONSTRUCTION_REQUIRED |
+| `CAP-VAL-003` round outcomes/timelines; `FR-VAL-001` | Inspect round-by-round patterns; round identity, winner, side, timestamp/order and session. | Event-by-event feed and ordering are documented, but actual round-level coverage/semantics have not been validated [S1, S2]. | Reconstruct rounds by game/session and validated round/event boundaries; do not equate feed order alone with a complete round record. | Partial/gapped rounds remain unavailable; validate round boundaries, score transitions, restart and reversal behavior. | RECONSTRUCTION_REQUIRED |
+| `CAP-VAL-004` attack/defense context; `FR-VAL-001`–`002` | Compare results/events by recorded side; side assignment and game/round. | Roster/game side context is documented [S1, S2]. | Use recorded sides only after confirming when side is assigned and how it changes between halves/rounds. | Do not infer attack/defense from map or team name; validate side transitions against an authorized sample. | DOCUMENTED |
+| `CAP-VAL-005` agent compositions; `FR-VAL-001` | Review agents selected for a team/map/period; roster, character, game and player joins. | Roster and character metadata is documented [S1]. | Aggregate observed composition by a validated game/round unit; call it observed use, not proficiency or causal performance. | Incomplete roster/participation data yields partial coverage; reconcile substitutions, agent IDs and game links. | RECONSTRUCTION_REQUIRED |
+| `CAP-VAL-006` elimination / first elimination; `FR-VAL-001` | Analyze recorded elimination sequences and first elimination; event identity, actor/target/team, game, round and order. | Event feeds are documented, but complete elimination semantics and coverage must be verified [S1, S2]. | Derive first elimination only after validating the elimination definition, ordering, reversals and side attribution. | Ambiguous or missing events do not become zero; compare reconstructed sample with final state and manually reviewed cases. | RECONSTRUCTION_REQUIRED |
+| `CAP-VAL-007` ability casts and recorded cast locations; `FR-VAL-002`–`003` | Inspect where documented ability-cast events were recorded; supplement/series join, actor, ability, game/map and spatial quality. | Supplement describes caster position/view/velocity at ability use, quality indicators, `in_grid`, and feed joins [S2, S3]. | Display only validated joined cast snapshots; filter low-quality/out-of-grid observations transparently; require approved map coordinate transforms. | Unmatched/poor-quality points are excluded with reasons; validate joins, coordinate orientation/scale, missingness and semantic labels. | DOCUMENTED |
+| `CAP-VAL-008` spatial regions/density; `FR-VAL-002` | Compare observed cast snapshots in map regions; validated cast points, map geometry and context filters. | Source documents spatial cast information but does not validate MatchBraid's geometry or aggregation [S3]. | Aggregate recorded event-time positions only; define region/binning, normalization and sample threshold. | No map/transform or insufficient sample means no heatmap; test coordinate transforms with synthetic fixtures and authorized source checks. | RECONSTRUCTION_REQUIRED |
+| `CAP-VAL-009` operator-related events; `FR-VAL-004` | Investigate supported operator-specific events by map/player/side/phase. | Documentation reviewed does not establish a complete operator event contract [S1–S3]. | Define event classification only after source semantics and attribution are verified; no inference from unrelated events. | Keep the profiler unavailable until event coverage/meaning is validated; test false-positive classifications. | UNVERIFIED |
+| `CAP-VAL-010` weapon context; `FR-VAL-001`, `FR-VAL-004` | Contextualize events by weapon only if a validated event/source provides it. | The reviewed documentation is insufficient to establish complete weapon event/purchase semantics [S1, S2]. | Do not infer purchase from eliminations, operator use or loadout assumptions. | Omit weapon filters/context when absent; validate event meaning and coverage first. | UNVERIFIED |
+| `CAP-VAL-011` economy; `FR-VAL-001` | Compare supported round economy; validated buy/spend/inventory values at defined round points. | The reviewed documentation does not establish complete economy fields or semantics [S1, S2]. | Calculate only from validated values and explicit round timing; no inferred purchases or missing-value imputation. | Feature stays unavailable until field/coverage validation; test partial states, resets and reconciliation. | UNVERIFIED |
+| `CAP-VAL-012` equipment; `FR-VAL-001` | Assess supported equipment state; item/ownership/time/round and player identity. | Equipment coverage and state semantics are not established by reviewed documentation [S1, S2]. | Avoid interpreting incomplete snapshots as purchase behavior or full loadouts. | Mark absent coverage unavailable; validate item/owner/time semantics before any aggregate. | UNVERIFIED |
+| `CAP-VAL-013` round event timeline; `FR-VAL-001`, `FR-COACH-003` | Review event chronology and support leakage-safe drills; ordered events, timestamps, game/round/session. | Session ordering, timestamps, partial state and reversals are documented [S1, S2]. | Reconstruct chronology within sessions and preserve cutoff semantics; feed gaps and cadence constrain claims. | Surface gaps/uncertainty; test ordering, reversals, restart and future-event exclusion. | RECONSTRUCTION_REQUIRED |
+| `CAP-VAL-014` final landing/effect location; `FR-VAL-003` | Would depict ability endpoint/effect rather than caster event position. | Supplement documents caster position/view/velocity at use, not a validated final landing/effect position [S3]. | Do not calculate or label the cast snapshot as a landing/effect point. | Keep such visualization unavailable unless a separately authorized authoritative source supports the exact semantics. | UNSUPPORTED |
+| `CAP-VAL-015` continuous movement/exact sightlines; `FR-VAL-002`–`004` | Would infer trajectories or precise vision from sparse spatial events. | The supplement provides use-time spatial snapshots and documented cadence limitations, not a validated continuous trajectory/sightline contract [S1–S3]. | Do not interpolate motion or infer line-of-sight. | Exclude these interpretations; revisit only with authoritative source data and a separately validated model. | UNVERIFIED |
+
+### Recommended initial VALORANT workspace
+
+After authorized validation, a compact **map and starting-side result summary** is a useful first shared-architecture demonstration: compare an opponent's eligible game-level results by documented map and team-side context, with counts and Evidence DNA (`CAP-VAL-001`–`004`, `FR-VAL-001`). Keep round outcomes, economy, ability spatial plots, operator profiling and causal claims out of this slice unless independently validated. If the required metadata is incomplete or the sample too small, show the limitation and do not manufacture a result.
+
+## 8. Data integrity and analytical risks
+
+1. **Session identity:** sequence numbers are session-scoped. Partition by feed/session and keep restart boundaries; never merge solely by series ID.
+2. **Partial state:** absence from a partial state is not deletion. Apply documented explicit reversals and preserve before/after provenance.
+3. **Invalidity and finality:** use session validity and completion semantics before outcome calculations. Distinguish discovery, parsed, eligible, excluded and unresolved records.
+4. **Restart/reversal double counts:** a restarted VALORANT map and `!` events can invalidate naive event totals. Ingestion must be replay-safe and recompute affected derived state deterministically.
+5. **Gaps and cadence:** missing events and 1 Hz samples in a documented competition reduce temporal/spatial resolution; do not interpolate or generalize cadence across the corpus.
+6. **Metadata joins:** IDs are authoritative join keys where documented; team display names can change. Player participation, substitutes and role attribution need explicit validation.
+7. **Incomplete semantics:** an event name or position snapshot is not enough to assign a business meaning. Confirm what tower, objective, elimination, ability, weapon or round event states represent before metric design.
+8. **Selection bias/denominators:** file counts are not valid game counts. Every rate needs an explicit eligibility rule, unit of analysis, denominator and exclusion trail; sample sizes and filters must be visible.
+9. **Patch/catalog changes:** patch labels and character references require version/context validation; historical use does not establish current availability or skill.
+10. **Restricted outputs:** metadata, raw feeds, extracts, local databases and reconstructable derivatives remain governed data. Keep them outside the MatchBraid checkout and AI context; synthetic public fixtures must be independently authored and checked for provenance.
+
+## 9. Preliminary reusable processing design
+
+This is a conceptual responsibility flow, not a final storage or schema decision:
+
+```text
+Source discovery → Metadata inventory → Streaming event reader → Game adapter
+                 → State reconciliation → Integrity validation
+                 → Analytical storage → Metric registry → Evidence DNA
+```
+
+| Responsibility | Shared platform behavior | Game/source-specific behavior |
+|---|---|---|
+| Source discovery and versioning | Require an approved external `STL_DATA_DIR`; record repository revision, source-file digest, metadata snapshot and processing versions. | Recognize LoL/VAL paths, series indexes and VAL ability supplement. |
+| Metadata inventory | Inventory before event feeds; record discovered counts separately from validated/eligible counts. | Interpret game, tournament, team, roster, character, map, patch and session context only where documented and validated. |
+| Streaming reader | Read one compressed JSONL feed incrementally; preserve line/event references and bounded memory. | Zstd reader and supplement join; source docs indicate Python 3.14 `compression.zstd` or the `zstandard` package. Current Python is 3.13.5, so the standard-library path is not available in this environment; no package is installed or selected here. |
+| Adapter and reconciliation | Keep source semantics, record lineage, parser errors and deterministic replay contracts explicit. | Game-specific event reducers for LoL draft/objectives and VAL rounds/eliminations/spatial supplement; merge partial states and process session-local sequence/reversals. |
+| Integrity and eligibility | Maintain per-record status and exclusion reason; validate identity, chronology, duplicates, missing fields, references, and deterministic outcomes. | Apply session validity, restart handling, game-specific event rules and supplement quality/join validation. |
+| Analytical storage and metric registry | Store only validated derived structures required by registered queries; retain calculation/version/filter contracts and source references. | Separate game-specific metrics and semantics; choose storage format, retention, migrations and query engine only after approved architecture review. All data-bearing artifacts remain external/ignored. |
+| Evidence DNA | Attach source version, eligible/excluded references, parameters, metric/calculation version, sample, numerator/denominator and limitations. | Expose game-aware source references; keep rule validation provenance separate from historical record evidence. |
+
+**Incremental/idempotent processing proposal:** identify each source input by repository revision + file digest + series/session identity; key normalized events by documented source identity and session context; rerunning the same adapter/version must not duplicate records. A changed source digest or adapter version creates a traceable new processing snapshot. Reversals retract or revise the affected derived facts, not merely append a second count. Restarted sessions are isolated until a source-validated reconciliation rule says how to treat them. Missing fields are represented as missing/unknown, not zero or inferred values. These are design proposals to validate; no ingestion implementation or database schema is selected.
+
+## 10. Evidence DNA feasibility
+
+The required trace appears feasible as a product contract, but source completeness and practical disclosure limits remain to be tested. For each result, retain locally:
+
+- dataset/repository snapshot, relevant file digest and metadata version;
+- game, series, game/session identity and source event references (including event/sequence references only where the source documents them);
+- eligibility policy, eligible unit count, excluded/unresolved records and explicit reasons;
+- user filters/parameters, metric definition, calculation/adapter version and deterministic query version;
+- numerator and denominator for rates, or count/unit for non-rate results;
+- source time scope, known feed gaps/partial-state/restart caveats and limitations;
+- for rules: rules profile/version, authoritative source, configured inputs and validation result, stored separately from historical evidence.
+
+The UI can expose a human-readable lineage summary and local, authorized source references without exposing unrestricted raw GRID records or offering raw-feed downloads. Public/demo surfaces must use only human-reviewed, permitted summaries; MatchBraid's policy is stricter than the narrow license demo provisions and bars raw/reconstructable GRID data from external AI providers. If a lineage field cannot be established, mark it unavailable and prevent the result from being called fully verified.
+
+## 11. First League of Legends vertical slice
+
+Recommend **opponent pick/ban frequency by champion**, with patch and side context only when those metadata fields validate. It directly supports opponent preparation and stays independent of uncertain role attribution, gold progression or predictive claims. The initial result should prefer observed counts; any normalized rate requires an explicitly documented eligible-game denominator.
+
+After data access is approved and Phase 2B confirms support, the slice should include:
+
+1. Local, external GRID path and metadata-first selection of a small set of completed, valid LoL series for one opponent/period.
+2. Streaming event ingestion with source revision/digests, feed/session boundaries, pick/ban reconciliation and record exclusion reasons.
+3. One registered deterministic metric: observed pick or ban count per champion for the selected opponent and eligible games (with a rate deferred until its denominator policy is approved).
+4. One deterministic query grouped by champion and filtered by opponent plus validated patch/side context.
+5. One declarative reusable workspace specification referencing the registered metric and component.
+6. One reusable analytical component rendering the observed champion counts, eligible sample size and unavailable/partial state.
+7. A context filter that changes the query and the evidence scope consistently.
+8. Evidence DNA with dataset/file version, eligible games, exclusions, filters, calculation version, source references and limitations.
+9. Synthetic automated fixtures for valid/reversed/invalid sessions, missing identity/context, duplicate processing and expected deterministic counts; fixtures must contain no GRID-derived records.
+10. A local validation procedure comparing the result and exclusions with manually reviewed, authorized source records, without transferring raw or reconstructable data to AI providers or public outputs.
+
+This recommendation does not approve data access, define a GRID parser/schema, or claim that the metric is already supported. If pick/ban coverage or identity joins fail sample validation, stop and revise the slice rather than substitute fabricated data.
+
+## 12. Controlled Phase 2B sample validation plan
+
+### Preconditions and storage
+
+1. Obtain explicit owner/task approval for the intended local purpose and period; reread the current GRID README, `AGENTS.md`, complete license, and applicable official rules. Confirm that use is still within the license period and terms.
+2. Keep the GRID repository outside MatchBraid, referenced by `STL_DATA_DIR` (default `../stl-hackathon-2026-grid-starter`). Keep raw feeds, metadata copies, derived records, logs containing restricted details and analytical databases outside agent-accessible/project paths wherever practical.
+3. Start with metadata-only inventory and record its source commit/digest, counts and limitations. Select the smallest relevant series sample by documented identity, valid session status, patch/period and completeness indicators; do not select by feed count alone.
+4. **Disk estimate:** current free space is 5.0 GiB. Official documentation reports about 1.4 GB compressed for the corpus and about 160 GB expanded VALORANT data; a full expanded scan is not feasible on this machine. The docs do not provide a guaranteed per-series minimum or working-database size, so an exact sample-space minimum cannot yet be derived. After metadata selection, measure the chosen compressed feed(s) locally and proceed only with a documented free-space budget for those files, metadata, temporary/index/output storage and safety headroom. As an initial operational guard, reserve at least twice the selected compressed sample size in free space; treat this as a proposed safety margin, not an official requirement. The available 5.0 GiB is sufficient only if the measured sample plan fits that budget; full-corpus decompression is explicitly out of scope.
+5. Python 3.13.5 is installed; the GRID instructions' standard-library zstd option requires Python 3.14+. The docs also describe `zstandard` as an alternative. Dependency choice and installation require a separately approved implementation decision; install nothing during Phase 2A.
+
+### Validation sequence
+
+1. **Metadata first:** inspect only approved local indexes and headers; verify source IDs, game/series/session validity, identity joins, patch/map/side/roster coverage, and candidate sample size. Do not copy restricted indexes into this repository.
+2. **Choose a bounded sample:** start with the smallest number of series that can exercise valid and known negative/edge conditions; include an invalid/restarted/multi-session case only if present and authorized. Limit file count and output size before opening any event feed.
+3. **Stream locally:** line-stream a selected compressed feed; do not decompress whole directories or print raw events. Use deterministic local inspection utilities with outputs that summarize counts/reasons, not restricted payloads. Keep source references locally.
+4. **Build synthetic fixtures separately:** create public test fixtures from original hand-authored contracts, not copied or transformed GRID records. Cover partial state, reversal, multiple sessions, restart, invalidity, gaps, missing fields, identity failures, joins and idempotent reruns.
+5. **Validate metric eligibility:** specify the unit, filters, denominator (if any), valid-session policy and exclusions before calculating. Reconcile a small set manually against authorized local records; compare parser events, final state and metadata results where available.
+6. **Verify Evidence DNA:** ensure each test result resolves locally to its source version/reference, eligible/excluded records and reasons, filter/metric version and limitations. Check that public UI/logs/exports contain no raw or reconstructable data.
+7. **Security/license review:** confirm no GRID files, raw-derived fixtures, credentials, or restricted outputs enter Git staging, project/AI context, screenshots or provider requests. Do not send raw or reconstructable data to external AI providers. Stop and report any licensing, provenance, disk, or data-integrity blocker.
+8. **Report only verified findings:** distinguish source-documented facts, records inspected locally, exclusions, unresolved semantics, synthetic test outcomes, and metrics validated on the authorized sample. Phase 2B results must not be inferred from this Phase 2A document.
+
+## 13. Environment and outstanding questions
+
+Read-only environment check on 2026-12-10:
+
+| Check | Observation |
+|---|---|
+| Available disk | 5.0 GiB free on the project volume (98% capacity used). |
+| Python | `python3` 3.13.5. |
+| Node.js | 26.13.1. |
+| `uv` | 0.13.9. |
+| `pnpm` | 11.22.0. |
+| Docker | Daemon reachable; server 29.8.2. |
+| Git origin | `https://github.com/shojibur/matchbird.git`; differs from canonical `https://github.com/shojibur/matchbraid`. No remote change made. |
+
+Outstanding before implementation or real-data validation:
+
+- Owner approval for data access, local processing purpose, sample limits, retention and current license period.
+- Recheck official source revision/license and inspect metadata headers locally only after authorization; reconcile exact current field coverage with the documentation snapshot.
+- Confirm whether metadata/series counts and identities are complete and what session validity means for each game.
+- Establish event-level schemas/semantics, team/player/role attribution, patch/catalog coverage, event gaps, and restart/reversal reconciliation with a bounded authorized sample.
+- Verify objective, economy, weapon, elimination, round, spatial and supplement quality semantics before adding capabilities.
+- Obtain an authoritative target-tournament draft rules profile and champion catalog/version; do not use a generic Fearless assumption.
+- Approve storage, retention, dependency/runtime, data versioning and evidence-reference contracts after sample and architecture review.
+- Decide with the owner whether/when to correct the local Git origin mismatch; do not rename or change it automatically.
+
+### Recommended next phase
+
+Proceed to Phase 2B only after explicit data-access approval and current license/rules review. Start with metadata indexes and a tightly bounded opponent LoL sample for pick/ban eligibility; keep any VALORANT sample optional and separately bounded. Use findings to approve the first vertical slice and then finalize the technical architecture. No framework, database schema, data access, or implementation is approved by this discovery document.
