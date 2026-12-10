@@ -5,30 +5,56 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 ## Project identity
 
 - **Project:** MatchBraid
+- **Tagline:** Build your advantage.
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
+- **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
 - **Current phase:** Phase 0.1 — repository foundation. Detailed product specifications and application implementation are pending.
 
-## JetBrains tools
+## JetBrains tools and configuration
 
-- **Junie, AI coding agent:** Used during the 2026-12-10 repository foundation work to inspect project configuration and official guidance, draft the requested project documentation, and prepare repository exclusion rules.
-- **JetBrains IDE project configuration:** Existing `.idea` project/module and inspection-profile files were inspected and preserved. This records the presence of configuration, not a claim that an IDE session or application run occurred during this phase.
-- **JetBrains Air:** No `.air` project configuration or Air workflow was present or used in this phase.
+- **Junie:** Used for repository and documentation work, including reviewing project files and official guidance, drafting governance and workflow material, and validating repository changes. No application feature has been implemented by Junie.
+- **PyCharm Pro:** Intended primary IDE for project navigation, editing, and development. Existing shareable `.idea` module and inspection-profile configuration was inspected and preserved; this configuration alone does not establish an application development session.
+- **JetBrains Air:** Intended agent workflow/interface for coordinating coding agents and reviewing changes. No `.air` project configuration or Air development workflow has been verified.
+
+The root `AGENTS.md` is the shared project guidance. The approved Junie structure uses it with `.junie/playbook.md` and `.junie/rules/*.md`; the project intentionally has no `.junie/AGENTS.md`, which would take precedence under the documented discovery order. Existing `.idea` configuration is preserved, while machine-specific workspace state is excluded. No `.air` configuration has been created.
+
+Junie IDE documentation describes `.aiignore` as using Git-ignore-style patterns. Enforcement by the installed Junie/Air configuration has not been verified. Ignore patterns do not prevent terminal or external-file access and are not security controls; keep credentials and restricted data out of agent-accessible locations and prompts.
+
+Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [Junie in Air](https://junie.jetbrains.com/docs/junie-in-air.html), and the [Junie IDE plugin](https://junie.jetbrains.com/docs/junie-ide-plugin.html). These documents describe product capabilities and configuration; they do not prove that a particular local workflow or ignore enforcement has been exercised.
 
 ## Development methodology
 
 - Follow specification-driven development; do not implement features until requirements are approved.
 - Inspect existing project files and official hackathon/JetBrains guidance before making foundation decisions.
 - Preserve project provenance, exclude local or restricted data, and report only verifiable validation outcomes.
-- Keep the initial setup small and defer stack, category, and application architecture choices until specifications are available.
+- Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-10 — Final repository configuration audit
+
+- **Task:** Verify Git and AI-context exclusions, Junie instruction discovery, JetBrains project configuration, local planning placement, and publicly visible project files before product specification development.
+- **AI assistance:** Junie inspected the existing ignore rules and repository path status, checked the existing JetBrains configuration, and consulted official Junie discovery documentation.
+- **Outcome:** The root `.local/` directory is excluded from Git and `.aiignore`; the hackathon documents remain under `.local/planning/`. The tracked `.idea` project/module files remain shareable, `.idea/workspace.xml` is excluded as local workspace state, and no `.air/` directory exists. No IDE configuration folders were manufactured.
+- **Junie discovery:** Official Junie CLI guidance confirms that, when `.junie/AGENTS.md` is absent, the root `AGENTS.md` is combined with `.junie/playbook.md` and `.junie/rules/*.md`. This verifies the documented configuration; runtime behavior in a separately installed IDE or Air session was not tested.
+- **Validation:** Passed 13 representative local/sensitive-path exclusions and 18 expected-visible paths against both Git ignore rules and Git-compatible `.aiignore` patterns. This confirms pattern matching only, not enforcement by an AI product. No application tests apply.
+- **Scope:** No application code, IDE configuration, GRID data access, staging, commit, or push was performed.
+
+### 2026-12-10 — Product-focused documentation refinement
+
+- **Task:** Reduce competition-specific public documentation, keep product guidance centered on planned workflows and engineering principles, and consolidate JetBrains tooling documentation into this journal.
+- **AI assistance:** Junie reviewed the existing README, governance/methodology documents, agent guidance, tooling notes, and event-planning documents; updated public documentation and moved the event requirements and checklist to ignored local planning.
+- **Outcome:** The public README now emphasizes product direction, evidence/provenance, reusable components, and testing. `docs/DATA_GOVERNANCE.md`, `docs/METHODOLOGY.md`, and the approved Junie configuration remain; standalone event and tooling documents are no longer in public `docs/`.
+- **Scope:** No application code, dependencies, GRID data access, framework selection, commit, or push was part of this refinement.
+- **Validation:** Passed required/removed-path checks, 20 representative Git and `.aiignore` pattern checks, Markdown local-link and whitespace checks, stale-reference scan, `.idea` preservation check, and `git diff --check`. The `.aiignore` test verifies Git-compatible pattern syntax only, not product enforcement. Application tests do not apply.
 
 ### 2026-12-10 — Phase 0 development environment assessment
 
 - **Task:** Read-only inspection of installed development tools, operating system, available storage, project structure, Git status, and dependency/configuration files.
 - **AI assistance:** The environment findings were collected and summarized for the project team.
-- **Outcome:** The project was not in a Git working tree; no tools were installed and no files were changed. The Docker CLI was present, but its configured daemon socket was unavailable.
+- **Observed environment:** macOS 26.2 on Apple M1 (`arm64`), approximately 5.8 GiB available on the project volume. Python 3.13.5 (`python3`), pip 25.1.1 (`pip3`), uv 0.13.9, Node.js 26.13.1, npm 11.20.0, pnpm 11.22.0, Git 2.50.0, Docker 29.8.2, and Docker Compose 5.5.0 were available. The `python` and `pip` aliases were absent, and the Docker CLI could not reach its configured OrbStack daemon.
+- **Outcome:** The project was not in a Git working tree; no software was installed and no files were changed. The Docker CLI was present, but its configured daemon socket was unavailable.
 - **Validation:** Command output was used to report observed versions and system state. No application tests were applicable or run.
 
 ### 2026-12-10 — Phase 0.1 repository foundation
@@ -39,13 +65,22 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Validation:** In isolated temporary Git repositories, 13 representative Git-ignore cases and 12 AI-context exclusion cases passed using Git's ignore matcher. The checks covered secrets, local workspace/session state, raw and derived data, databases, dependencies, and expected visible documentation/project configuration. This checks pattern behavior only; it does not establish that any particular AI tool honors `.aiignore`. No application tests are applicable because no application functionality exists.
 - **Outcome boundaries:** No dependencies were installed, no GRID data was accessed or downloaded, no framework or category was selected, and no commit or push was made.
 
+### 2026-12-10 — Phase 0.1 hackathon-compliant foundation documentation
+
+- **Task:** Review official event, GRID, Junie/Air, and Riot policy sources; align the foundation with the intended Category 2 entry; add governance and submission documents, modular agent rules, and data/context exclusions.
+- **AI assistance:** Junie reviewed the source material and existing repository configuration, then drafted and updated documentation and repository policies.
+- **Human review:** Owner approval of the product specifications, project license/copyright holder, and data-access choices remains pending.
+- **Scope:** No application code, dependencies, GRID data access, framework selection, commit, or push was part of this work.
+- **Source limitation:** The GRID README and AGENTS.md were accessible, but the full GRID LICENSE.md text could not be retrieved because direct requests were rate-limited; its exact terms remain to be confirmed before any data access.
+- **Validation:** All requested paths were verified; 24 Git-ignore paths and 21 `.aiignore` gitignore-syntax cases passed in isolated temporary repositories. Sensitive paths were excluded while `.env.example`, shareable configuration, synthetic CSV, and documentation remained visible. This verifies pattern behavior only, not installed Junie/Air enforcement. No application tests apply because no application functionality exists.
+
 ## Human review and validation
 
-Human review of implementation requirements, data access, category choice, and this foundation is pending. Record the reviewer, date, decisions, and any changes here only after that review takes place.
+Human review of detailed implementation requirements, data access, the project license, and this foundation is pending. The intended primary entry is Category 2; record the reviewer, date, decisions, and any changes here only after review takes place.
 
 ## Technical challenges
 
-- The project directory was not a Git working tree, so this phase intentionally did not initialize one.
+- During the initial Phase 0 assessment, the project directory was not a Git working tree; that assessment did not initialize one.
 - Existing `.idea/workspace.xml` contains local workspace state, while module and inspection-profile files are project configuration. The workspace state is excluded; existing configuration files are preserved unchanged.
 - The local Docker engine was unreachable during the environment assessment. No container build or application run was attempted.
 
@@ -54,8 +89,10 @@ Human review of implementation requirements, data access, category choice, and t
 - Keep root `AGENTS.md` as the shared instruction source. Junie CLI combines it with `.junie/playbook.md` and `.junie/rules/*.md`; `.junie/AGENTS.md` is intentionally absent.
 - Preserve existing shareable `.idea` project configuration without treating local workspace state as a team-wide setting. No `.air` files existed to preserve.
 - Keep `docs/` and `.junie/rules/` available for future approved specifications and focused instructions; do not add empty placeholder documents.
-- Defer implementation architecture, frameworks, category, license, and GRID access decisions.
+- Keep the intended primary category at Category 2; defer implementation architecture, frameworks, license, and GRID access decisions pending approval.
 - Keep raw/restricted data and local analytical databases out of version control and compatible AI context tools, while recognizing that ignore patterns do not enforce security.
+- Distinguish the submission’s one primary category from secondary planned game support; planned features and anticipated tool usage are not evidence of implemented functionality.
+- Keep competition checklists and administrative planning in the ignored local `.local/planning/` directory rather than the public product documentation.
 
 ## Testing outcomes
 
@@ -63,6 +100,8 @@ No application code or functionality has been implemented, so application tests 
 
 - **Git ignore checks:** Passed, 13 representative ignored/visible paths checked with `git check-ignore --no-index` in a temporary Git repository; the project repository itself was not initialized.
 - **AI context exclusion pattern checks:** Passed, 12 representative paths checked with Git's ignore matcher against `.aiignore` copied into a temporary test repository. This verifies compatible pattern syntax only, not support in any AI product.
+- **Documentation refinement checks:** Passed. The local planning documents were excluded by Git and `.aiignore` pattern matching while public guidance remained visible; required/removed paths, local Markdown links, stale references, whitespace, and unchanged `.idea` configuration were verified. `git diff --check` passed.
+- **Environment assessment evidence:** The observed tools, versions, operating system, architecture, disk space, and Docker daemon limitation are recorded in the Phase 0 environment assessment above.
 - **Application tests:** Not applicable in this phase.
 
 ## Lessons learned
@@ -74,6 +113,10 @@ No application code or functionality has been implemented, so application tests 
 ## Evidence and screenshot references
 
 - **Screenshots or demo recordings:** None captured for these foundation tasks.
-- **Environment assessment evidence:** The read-only command findings are summarized in the environment section of `README.md`; no separate artifact was created.
-- **Official references reviewed:** [Hackathon home](https://cloud9.devpost.com/), [official rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), and [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html).
+- **Environment assessment evidence:** Read-only command findings are recorded in the Phase 0 environment assessment above; no separate artifact was created.
+- **Official references reviewed:** [Hackathon home](https://cloud9.devpost.com/), [official rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [Junie in Air](https://junie.jetbrains.com/docs/junie-in-air.html), and the [Junie IDE plugin](https://junie.jetbrains.com/docs/junie-ide-plugin.html).
 - Add direct links to actual future screenshots, demos, or public workflow write-ups here when available; do not use placeholder links.
+
+## Final engineering case study
+
+**Status: Pending.** Prepare this section only after the application workflow has been implemented and verified. It should explain the actual problem and technical challenges, which JetBrains tools and AI contributed, human review decisions, architecture tradeoffs, validation evidence, and lessons learned. Do not claim time savings, productivity gains, or outcomes without recorded evidence.

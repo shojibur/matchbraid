@@ -1,54 +1,37 @@
 # MatchBraid
 
-MatchBraid is a generative esports intelligence and coaching platform being developed for the Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
+**Build your advantage.**
 
-## Current status
+MatchBraid is an early-stage concept for an esports intelligence and coaching platform. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. The product is not yet implemented, and detailed product requirements remain pending approval.
 
-This repository is at the Phase 0.1 foundation stage. It contains project guidance, repository hygiene rules, and an AI workflow journal; it does not yet contain application implementation or approved detailed product specifications. No framework has been selected, no dependencies have been installed, no GRID datasets have been downloaded, and this directory has not been initialized as a Git repository.
+## Product direction
 
-The existing `.idea` module and inspection-profile configuration have been preserved. Machine-specific workspace state is excluded from version control. No `.air` configuration existed when this foundation was prepared.
+League of Legends is the primary planned game, with VALORANT as a secondary planned game. Potential workflows described for future specification include:
 
-## Project guidance
+- **League of Legends:** opponent draft tendencies and champion pools, Fearless Draft scenario planning, supporting macro/objective context, and reusable coaching workspaces.
+- **VALORANT:** historical tactical scouting, operator tendencies, and analysis of ability cast locations.
 
-- `AGENTS.md` contains shared, permanent project instructions.
-- Junie CLI discovers the root `AGENTS.md` together with `.junie/playbook.md` and each `.junie/rules/*.md` file. `.junie/AGENTS.md` is intentionally not used.
-- `AI_SHOWCASE.md` is the factual engineering journal for the optional Best AI-Powered Workflow Story bonus entry.
-- `docs/` is reserved for approved specifications and project documentation; no specification has been supplied yet.
+These are plans, not implemented capabilities or validated findings. Evidence, limitations, and source provenance must remain inspectable. An ability cast location must not be presented as a final landing location without validation; unsupported predictions and counterfactual win probabilities must not be presented as fact.
 
-## Data handling
+## Engineering principles
 
-GRID data is optional under the published hackathon requirements. Do not download or commit GRID data, restricted data, or sensitive/reconstructable derived datasets without confirming authorization and approved handling requirements. Keep any authorized local raw or restricted data in the ignored data directories defined in `.gitignore`, and preserve provenance and calculation transparency for future analysis.
+- Use approved specifications as the source of product behavior; defer framework and contract decisions until requirements justify them.
+- Favor shared, reusable components and configurable workflows over duplicate game-specific implementations.
+- Keep game-specific rules and analytics separate from shared infrastructure.
+- Use authorized, validated data and deterministic calculations for verified metrics; surface missing data, assumptions, and limitations.
+- Test business logic, analytical calculations, invalid inputs, missing-data behavior, and reusable component contracts with synthetic public fixtures.
 
-The `.aiignore` file helps compatible AI context tools avoid sensitive files and restricted data. Support varies by tool, and it is not an access-control boundary; do not place secrets or restricted data in a repository or prompt based only on these exclusions.
+## Project status and guidance
 
-## Environment assessment
+This repository contains project instructions and documentation only. No application code, dependencies, approved detailed product specifications, or selected framework are present. GRID data has not been accessed or processed for this foundation.
 
-Read-only assessment recorded on 2026-12-10:
+- [`AGENTS.md`](AGENTS.md) and [`.junie/`](.junie/) define the project workflow and approved agent guidance.
+- [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md) documents data authorization, provenance, and GRID restrictions.
+- [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) describes a proposed analytical workflow, not an implemented system.
+- [`AI_SHOWCASE.md`](AI_SHOWCASE.md) records verified JetBrains-assisted work and development evidence.
 
-- macOS 26.2 on Apple M1 (`arm64`), running natively; approximately 5.8 GiB disk space was available on the project volume.
-- Available tools: Python 3.13.5 (`python3`), pip 25.1.1 (`pip3`), uv 0.13.9, Node.js 26.13.1, npm 11.20.0, pnpm 11.22.0, Git 2.50.0, Docker 29.8.2, and Docker Compose 5.5.0.
-- The `python` and `pip` command aliases were unavailable; use `python3` and `pip3` if suitable for future approved requirements.
-- Docker CLI was installed, but its configured OrbStack daemon socket was unavailable during the assessment.
-- No Git working tree or application dependency configuration was found during the assessment.
+## Data and licensing
 
-Recheck versions, available storage, and Docker engine connectivity when implementation requirements are approved; these are a point-in-time findings, not setup instructions.
+The official [GRID starter repository](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) is a separate, proprietary source. Do not copy, commit, redistribute, publish, or commercially use its data. Any future data work requires approval and review of the current GRID README, agent instructions, and complete license; see [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md). The MatchBraid project license has not been selected. No MatchBraid license would grant rights to GRID data or third-party assets.
 
-## Hackathon readiness
-
-Based on the published rules and submission specifics, remaining items include:
-
-- Approve detailed product specifications and select the competition category.
-- Decide which eligible JetBrains tool will be used in the project and document its actual contribution; the submission must demonstrate use of at least one JetBrains tool. GRID is optional.
-- Build and validate the project, then provide a public source repository with run instructions and an open-source license file.
-- Prepare the required project description and category methodology write-up, and a public YouTube demo video of no more than three minutes.
-- If entering the Best AI-Powered Workflow Story bonus, provide a direct link to an actual workflow write-up or video. This repository's `AI_SHOWCASE.md` is intended to become that evidence only as real work is recorded.
-- Confirm current deadlines and all rules on the official event pages before submitting. The rules page currently lists the submission period ending January 12, 2027 at 11:00 a.m. Pacific Time.
-
-No category, framework, license, application behavior, or dataset access decision is made by this foundation.
-
-## Official references
-
-- [Hackathon home](https://cloud9.devpost.com/)
-- [Official rules](https://cloud9.devpost.com/rules)
-- [Submission specifics](https://cloud9.devpost.com/details/submission-specifics)
-- [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html)
+Ignore rules are not security boundaries. Keep credentials and restricted data out of the repository, prompts, and logs regardless of `.gitignore` or `.aiignore` behavior.
