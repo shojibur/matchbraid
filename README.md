@@ -32,6 +32,8 @@ This repository contains project instructions and documentation only. No applica
 
 ## Data and licensing
 
-The official [GRID starter repository](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) is a separate, proprietary source. Do not copy, commit, redistribute, publish, or commercially use its data. Any future data work requires approval and review of the current GRID README, agent instructions, and complete license; see [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md). The MatchBraid project license has not been selected. No MatchBraid license would grant rights to GRID data or third-party assets.
+No license has been selected or added for original MatchBraid application code; therefore, the code is not yet published under an open-source license. Any future license for MatchBraid code will apply only to original project work and will not grant rights to GRID data or other third-party intellectual property.
+
+The official [GRID starter repository](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) and its contents are proprietary, all rights reserved, and not open source or open data. Its [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) permits limited use for the hackathon project and narrowly scoped judge demonstrations and submission excerpts, subject to its terms and expiration. It does not authorize general redistribution or commercial use. See [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md) for the verified terms and MatchBraid's stricter handling policy. GRID data has not been accessed for this repository foundation.
 
 Ignore rules are not security boundaries. Keep credentials and restricted data out of the repository, prompts, and logs regardless of `.gitignore` or `.aiignore` behavior.

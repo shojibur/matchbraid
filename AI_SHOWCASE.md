@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** Phase 0.1 — repository foundation. Detailed product specifications and application implementation are pending.
+- **Current phase:** Repository foundation review is approved to proceed toward product specification development; detailed product specifications and application implementation are pending.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-10 — GRID license verification and documentation correction
+
+- **Work:** Retrieved and reviewed the complete official GRID `LICENSE.md`, including §§3, 4, 6, and 7; clarified the distinction between original MatchBraid code licensing and proprietary GRID data in the README and data-governance guide.
+- **Verified outcome:** Documented the limited judge/demo and submission-excerpt permissions, provider conditions, license end/revocation terms, ownership and trademark limits, and MatchBraid's stricter policy against sending raw GRID data to external AI providers. No GRID data was accessed or processed.
+- **Validation:** The updated documentation, local links, product naming, configuration preservation, and diff whitespace were checked; no application tests apply.
 
 ### 2026-12-10 — Final repository configuration audit
 
@@ -61,7 +67,7 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 
 - **Task:** Establish project instructions, Junie guidance, README, AI workflow journal, and Git/AI context exclusions without initializing Git or adding application code.
 - **AI assistance:** Junie inspected the existing `.idea` configuration and the official hackathon and Junie guidance, then prepared this foundation documentation and ignore policy.
-- **Human review:** Review of this foundation's content and policy decisions remains pending; no independent review outcome is recorded yet.
+- **Human review (at the time):** Independent review had not yet been recorded; the foundation was later reported approved to proceed toward product specification development.
 - **Validation:** In isolated temporary Git repositories, 13 representative Git-ignore cases and 12 AI-context exclusion cases passed using Git's ignore matcher. The checks covered secrets, local workspace/session state, raw and derived data, databases, dependencies, and expected visible documentation/project configuration. This checks pattern behavior only; it does not establish that any particular AI tool honors `.aiignore`. No application tests are applicable because no application functionality exists.
 - **Outcome boundaries:** No dependencies were installed, no GRID data was accessed or downloaded, no framework or category was selected, and no commit or push was made.
 
@@ -71,12 +77,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - **AI assistance:** Junie reviewed the source material and existing repository configuration, then drafted and updated documentation and repository policies.
 - **Human review:** Owner approval of the product specifications, project license/copyright holder, and data-access choices remains pending.
 - **Scope:** No application code, dependencies, GRID data access, framework selection, commit, or push was part of this work.
-- **Source limitation:** The GRID README and AGENTS.md were accessible, but the full GRID LICENSE.md text could not be retrieved because direct requests were rate-limited; its exact terms remain to be confirmed before any data access.
+- **Historical source limitation (resolved 2026-12-10):** The complete GRID `LICENSE.md` was unavailable during the original foundation review because requests were rate-limited. It has since been retrieved and reviewed; the current summary is in `docs/DATA_GOVERNANCE.md`. Recheck the live source before any future data access.
 - **Validation:** All requested paths were verified; 24 Git-ignore paths and 21 `.aiignore` gitignore-syntax cases passed in isolated temporary repositories. Sensitive paths were excluded while `.env.example`, shareable configuration, synthetic CSV, and documentation remained visible. This verifies pattern behavior only, not installed Junie/Air enforcement. No application tests apply because no application functionality exists.
 
 ## Human review and validation
 
-Human review of detailed implementation requirements, data access, the project license, and this foundation is pending. The intended primary entry is Category 2; record the reviewer, date, decisions, and any changes here only after review takes place.
+The repository foundation is reported approved to proceed toward product specification development. Detailed implementation requirements, data access, and the MatchBraid code license/copyright decision remain pending. The intended primary entry is Category 2.
 
 ## Technical challenges
 
@@ -114,7 +120,7 @@ No application code or functionality has been implemented, so application tests 
 
 - **Screenshots or demo recordings:** None captured for these foundation tasks.
 - **Environment assessment evidence:** Read-only command findings are recorded in the Phase 0 environment assessment above; no separate artifact was created.
-- **Official references reviewed:** [Hackathon home](https://cloud9.devpost.com/), [official rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [Junie in Air](https://junie.jetbrains.com/docs/junie-in-air.html), and the [Junie IDE plugin](https://junie.jetbrains.com/docs/junie-ide-plugin.html).
+- **Official references reviewed:** [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [Hackathon home](https://cloud9.devpost.com/), [official rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [Junie in Air](https://junie.jetbrains.com/docs/junie-in-air.html), and the [Junie IDE plugin](https://junie.jetbrains.com/docs/junie-ide-plugin.html).
 - Add direct links to actual future screenshots, demos, or public workflow write-ups here when available; do not use placeholder links.
 
 ## Final engineering case study
