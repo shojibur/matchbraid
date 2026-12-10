@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** Phase 2B local validation utility prepared; owner-run GRID validation and data-access authorization remain pending. No real GRID metadata or event records have been inspected.
+- **Current phase:** Phase 3 architecture baseline proposed. Bounded, owner-authorized GRID validation ran in safe-summary-only mode: metadata inventory passed, but the first feed check failed. No metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,13 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-10 — Phase 2B bounded validation and Phase 3 architecture baseline
+
+- **Work:** Junie added an allowlisted safe-summary boundary to the validation utility. It ran metadata inventory and one automatically selected series through a wrapper that printed only allowlisted statuses and categories. stderr was discarded and no restricted report was written. Junie then drafted `docs/ARCHITECTURE.md`, `docs/WORKSPACE_SPEC.md`, and `docs/DEVELOPMENT.md`.
+- **Defects fixed:** In the first real metadata run, two confirmed adapter defects blocked selection: repository-relative feed paths, and `games.csv` rows from both games. Reviewing the official documentation revealed a third: character IDs are scoped by game title. All three were reproduced with synthetic regression tests before being fixed.
+- **Verification:** 37 synthetic tests passed. Metadata inventory reported `compatible`/`passed`. The single-feed validation reported `incompatible`/`failed` with unresolved full-state, sequence, draft-attribution, and session-identity categories. The three-series expansion was not run. Python dependency pins were resolved for Python 3.13 without installing anything, and npm versions and peer requirements were checked in registry metadata.
+- **Status:** The real-data pick/ban metric is still unverified and needs owner-local reconciliation. Synthetic implementation can proceed behind the documented gate.
 
 ### 2026-12-10 — Phase 2B synthetic validation utility
 

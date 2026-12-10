@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +28,71 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual({"series", "games", "characters"}, set(inventory.row_counts))
         team_selected = select_candidates(inventory, max_series=2, team_id="synthetic-team-a")
         self.assertEqual(["synthetic-valid-a", "synthetic-valid-b"], [item.series_id for item in team_selected])
+
+    def test_inventory_accepts_repo_relative_feed_paths_and_ignores_other_game_rows(self) -> None:
+        series_path = self.root / "lol" / "series.csv"
+        with series_path.open("r", encoding="utf-8", newline="") as source:
+            series_rows = list(csv.DictReader(source))
+        with series_path.open("w", encoding="utf-8", newline="") as destination:
+            writer = csv.DictWriter(destination, fieldnames=("series_id", "file"))
+            writer.writeheader()
+            for row in series_rows:
+                row["file"] = f"lol/{row['file']}"
+                writer.writerow(row)
+
+        games_path = self.root / "meta" / "games.csv"
+        with games_path.open("r", encoding="utf-8", newline="") as source:
+            reader = csv.DictReader(source)
+            fields = list(reader.fieldnames or [])
+            game_rows = list(reader)
+        with games_path.open("w", encoding="utf-8", newline="") as destination:
+            writer = csv.DictWriter(destination, fieldnames=fields)
+            writer.writeheader()
+            for row in game_rows:
+                row["title"] = "lol"
+                writer.writerow(row)
+            writer.writerow(
+                {
+                    "series_id": "synthetic-val-only",
+                    "game_id": "synthetic-val-game",
+                    "game_number": "1",
+                    "finished": "true",
+                    "session": "synthetic-val-session",
+                    "session_valid": "true",
+                    "team1_id": "synthetic-val-team-a",
+                    "team2_id": "synthetic-val-team-b",
+                    "title": "val",
+                }
+            )
+
+        inventory = load_inventory(self.paths, max_metadata_bytes=1024 * 1024)
+
+        self.assertEqual([], inventory.issues)
+        self.assertEqual(
+            "events_synthetic-valid-a_grid.jsonl.zst",
+            inventory.candidates["synthetic-valid-a"].filename,
+        )
+        self.assertEqual(
+            ["synthetic-valid-a"],
+            [item.series_id for item in select_candidates(inventory, max_series=1)],
+        )
+
+    def test_character_ids_are_scoped_to_the_lol_title(self) -> None:
+        characters_path = self.root / "meta" / "characters.csv"
+        with characters_path.open("a", encoding="utf-8", newline="") as destination:
+            writer = csv.DictWriter(destination, fieldnames=("title", "character_id", "name"))
+            writer.writerow(
+                {
+                    "title": "val",
+                    "character_id": "synthetic-champion-a",
+                    "name": "Synthetic VALORANT Agent",
+                }
+            )
+
+        inventory = load_inventory(self.paths, max_metadata_bytes=1024 * 1024)
+
+        self.assertEqual([], inventory.issues)
+        self.assertEqual("Synthetic Alpha", inventory.character_names["synthetic-champion-a"])
 
     def test_explicit_invalid_and_multisession_edge_cases_are_selectable(self) -> None:
         inventory = load_inventory(self.paths, max_metadata_bytes=1024 * 1024)

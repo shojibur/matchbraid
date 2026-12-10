@@ -94,7 +94,7 @@ def write_metadata_fixture(root: Path) -> None:
             writer.writerow({"series_id": series_id, "file": f"events_{series_id}_grid.jsonl.zst"})
             (root / "lol" / f"events_{series_id}_grid.jsonl.zst").write_bytes(b"synthetic-placeholder-not-a-feed")
     games_path = root / "meta" / "games.csv"
-    fields = ("series_id", "game_id", "game_number", "finished", "session", "session_valid", "team1_id", "team2_id", "team1_side", "team2_side", "patch")
+    fields = ("title", "series_id", "game_id", "game_number", "finished", "session", "session_valid", "team1_id", "team2_id", "team1_side", "team2_side", "patch")
     with games_path.open("w", encoding="utf-8", newline="") as destination:
         writer = csv.DictWriter(destination, fieldnames=fields)
         writer.writeheader()
@@ -107,6 +107,7 @@ def write_metadata_fixture(root: Path) -> None:
         ):
             writer.writerow(
                 {
+                    "title": "lol",
                     "series_id": series_id,
                     "game_id": f"{series_id}-game-{session}",
                     "game_number": "1",
@@ -122,7 +123,7 @@ def write_metadata_fixture(root: Path) -> None:
             )
     characters_path = root / "meta" / "characters.csv"
     with characters_path.open("w", encoding="utf-8", newline="") as destination:
-        writer = csv.DictWriter(destination, fieldnames=("character_id", "name"))
+        writer = csv.DictWriter(destination, fieldnames=("title", "character_id", "name"))
         writer.writeheader()
-        writer.writerow({"character_id": CHAMPION_A, "name": "Synthetic Alpha"})
-        writer.writerow({"character_id": CHAMPION_B, "name": "Synthetic Beta"})
+        writer.writerow({"title": "lol", "character_id": CHAMPION_A, "name": "Synthetic Alpha"})
+        writer.writerow({"title": "lol", "character_id": CHAMPION_B, "name": "Synthetic Beta"})

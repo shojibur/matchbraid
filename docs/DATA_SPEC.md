@@ -1,6 +1,6 @@
 # GRID Data Discovery and Capability Assessment
 
-**Status:** Preliminary documentation-based Phase 2A assessment, with a Phase 2B local validation utility prepared and synthetically tested. This is not approval to access or process GRID data, final product approval, a finalized architecture, or evidence that any metric works on actual records. No restricted event payloads were inspected by the utility-development work; real-data compatibility and all analytical capabilities remain unverified until the owner completes an authorized local assessment.
+**Status:** Preliminary data assessment. The owner has authorized bounded, local Phase 2B validation for the hackathon under the current GRID license and MatchBraid policy. A safe-summary-only metadata inventory passed; a bounded feed validation completed but failed schema/reconciliation checks, so no analytical metric is validated. This is not general data authorization, final product approval, or a production-ingestion decision.
 
 This document maps source documentation to existing requirements in [`REQUIREMENTS.md`](REQUIREMENTS.md). The GRID data is proprietary; the current license, MatchBraid's stricter handling policy, and required access approval are described in [`DATA_GOVERNANCE.md`](DATA_GOVERNANCE.md). Published counts below describe the source inventory only, not eligible analytical sample sizes.
 
@@ -11,11 +11,11 @@ This document maps source documentation to existing requirements in [`REQUIREMEN
 | S1 | [GRID starter README](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/README.md) | Published inventory, metadata purpose, event-feed overview, documented event categories, dataset limitations, and data handling. |
 | S2 | [GRID agent instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md) | File/encoding contract, metadata-first workflow, session and validity handling, partial state, reversals, streaming, and joins. |
 | S3 | [VALORANT ability supplement README](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/val-ability-supplements/README.md) | Supplement purpose, recorded spatial context, quality information, and relationship to series feeds. |
-| S4 | [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) | Authorization limits and the conditions for any future local sample work. The complete license was previously retrieved and reviewed; recheck it before access. |
+| S4 | [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) | Full current license reviewed before the authorized bounded sample. Access remains limited to the hackathon purpose and license period. |
 | S5 | [Official GRID repository tree](https://api.github.com/repos/cloud9esports/stl-hackathon-2026-grid-starter/git/trees/main?recursive=1) | Documentation-only inventory snapshot, commit `af2355877299e99b27e247951415e6fb5a40fc82`; this is not a data processing or validation result. |
 | S6 | [Hackathon submission specifics](https://cloud9.devpost.com/details/submission-specifics) | Competition context only: Category 2 accepts relevant draft-tendency or draft-organization approaches; this does not establish product data support or make GRID mandatory. |
 
-The current public README and agent instructions, plus the official license URL, were fetched during this utility-preparation pass; official links are used rather than copying source files into MatchBraid. The complete license was reviewed in the earlier foundation work, but the current fetch output was truncated, so re-read the complete current license and verify the source revision before any owner-run data access. The repository-tree commit in S5 remains an earlier documentation-only snapshot.
+The official README, agent instructions, and complete current license were reviewed before the bounded validation. The owner authorized this local hackathon use; MatchBraid's stricter prohibition on sending raw or reconstructable GRID data to external AI providers remains in force. The repository-tree commit in S5 remains an earlier documentation-only snapshot, not a record-level validation source.
 
 ## 2. Source inventory and documented format
 
@@ -210,7 +210,7 @@ This recommendation does not approve data access, define a GRID parser/schema, o
 
 The isolated discovery utility is [`tools/grid_validation/`](../tools/grid_validation/). It is not production ingestion or a metric implementation. It inventories only the LoL series index and the documented games/characters metadata first, then deterministically selects a bounded series sample and streams selected compressed feeds. It checks documented envelope identity/correlation/timestamp/series/sequence fields and event identity/type/full-state markers, detects session/game boundaries and duplicates, and checks champion/team attribution. It counts only explicit team pick/ban events; it does not calculate rates, proficiency, win probabilities, or other analytics.
 
-Before use, the owner must re-read the current official GRID README, `AGENTS.md`, and complete license, confirm the applicable license period and authorization, and run the utility in a normal local terminal. `--confirm-data-authorization` is an operator attestation, not a license check. The utility refuses data paths inside the MatchBraid checkout and rejects report paths inside/overlapping the checkout, data repository, `.junie/`, or `.air/`. The project-root listing supplied for this task includes a directory named `stl-hackathon-2026-grid-starter` inside the checkout; its contents were not accessed. Do not use it as `STL_DATA_DIR`: point to an authorized GRID checkout outside MatchBraid (normally the sibling path below) before running.
+The owner authorized this bounded local run after review of the current official README, `AGENTS.md`, and complete license. `--confirm-data-authorization` is an operator attestation, not a license check. The utility refuses data paths inside the MatchBraid checkout and rejects report paths inside/overlapping the checkout, data repository, `.junie/`, or `.air/`. The configured GRID checkout was confirmed at the expected sibling path outside MatchBraid; only the presence of its root, `lol/`, and `meta/` directories was checked before execution, and restricted contents were not displayed. The obsolete in-checkout-path warning has been removed.
 
 #### Isolated setup (not executed)
 
@@ -262,9 +262,9 @@ Expected pick/ban counts are deliberately not assumed. Optional `--expected-pick
 
 #### Synthetic validation and actual-data status
 
-The independently authored test fixtures are generated by `tools/grid_validation/tests/synthetic.py`; they do not contain or derive from GRID records. They exercise valid observed draft actions, missing envelope fields, duplicate envelope/event IDs, invalid sessions, partial updates, reversed actions, multiple sessions, incomplete drafts, unknown champion/team references, rollbacks, envelope/event/line/output limits, metadata selection, external-path restrictions, safe-summary leakage, report permissions, end-to-end report modes, out-of-scope event semantics, last-full-state tracking, and a zstd CLI round trip. Command run: `python3 -m unittest discover -s tools/grid_validation/tests -t .` — **31 tests passed**. This verifies utility behavior on synthetic contracts only.
+The independently authored test fixtures are generated by `tools/grid_validation/tests/synthetic.py`; they do not contain or derive from GRID records. In addition to the prior cases, tests cover repository-relative LoL feed paths, filtering the cross-game `games.csv` index by `title`, title-scoped champion IDs, safe-summary category allowlisting, and rejection of unexpected summary fields. Command run: `python3 -m unittest discover -s tools/grid_validation/tests -t .` — **37 tests passed**. This verifies utility behavior on synthetic contracts only.
 
-**Actual GRID compatibility: UNVERIFIED.** No real metadata, feed, or record was opened by this implementation/test work; no GRID report was generated. The owner must run the bounded local procedure, inspect the restricted report locally, manually reconcile selected records under authorization, and share only a reviewed safe diagnostic summary before any actual-data compatibility claim.
+**Bounded actual-data result (safe summary only):** The metadata inventory completed with `schema_compatibility=compatible`, `validation_status=passed`, and no diagnostic categories. One automatically selected validation attempt completed within storage limits but returned `schema_compatibility=incompatible`, `validation_status=failed`, and `reconciliation_status=unresolved`. Safe diagnostics included `full_state_payload_missing`, `sequence_gap_or_regression`, `draft_without_game_context`, `feed_to_metadata_session_identity_unverified`, `draft_actions_element_schema_unresolved`, `draft_event_state_reconciliation_unresolved`, `partial_state_not_reduced`, `non_draft_reversal_not_reduced`, `non_draft_event_semantics_not_assessed`, and `draft_completeness_unverified`. No restricted report was written or viewed, and no raw identifiers, event payloads, counts, or champion/team names were emitted to the agent session. Because blocking diagnostics remain, the requested expansion to three series was not run. Actual record compatibility and the pick/ban metric remain **UNVERIFIED**; owner-local manual reconciliation is required.
 
 ### Validation sequence
 
@@ -301,12 +301,12 @@ Read-only recheck on 2026-12-10:
 | `zstd` | CLI 1.6.0 available; no Python package installation performed. |
 | Docker | Daemon reachable; server 29.8.2. |
 | Git origin | `https://github.com/shojibur/matchbraid.git` (canonical URL); not changed during this task. |
-| Data path safety | The supplied root listing includes a same-named GRID directory inside the checkout; contents were not inspected. The utility will reject that location. |
+| Data path safety | The GRID checkout is at the expected sibling path outside MatchBraid; only directory presence was checked before the authorized run. |
 
-Outstanding before implementation or real-data validation:
+Outstanding before production ingestion or a real-data metric claim:
 
-- Owner approval for data access, local processing purpose, sample limits, retention and current license period.
-- Recheck official source revision/license and inspect metadata headers locally only after authorization; reconcile exact current field coverage with the documentation snapshot.
+- Owner authorization and the current official license were reviewed for this bounded hackathon run; any broader, continued, or post-period data use needs fresh authorization and license review.
+- The safe metadata inventory passed; reconcile exact current source mappings and the failed feed diagnostics locally against official semantics and authorized records.
 - Confirm whether metadata/series counts and identities are complete and what session validity means for each game.
 - Establish event-level schemas/semantics, team/player/role attribution, patch/catalog coverage, event gaps, and restart/reversal reconciliation with a bounded authorized sample.
 - Verify objective, economy, weapon, elimination, round, spatial and supplement quality semantics before adding capabilities.
@@ -316,4 +316,4 @@ Outstanding before implementation or real-data validation:
 
 ### Recommended next phase
 
-The Phase 2B discovery utility and synthetic tests are prepared. The next step is for the owner to place an authorized GRID checkout outside MatchBraid, recheck current terms, perform metadata-first bounded validation locally, and review results without transferring restricted outputs to AI. Actual data access, metric validation, production ingestion, database schema, and final architecture remain unapproved or unverified by this utility.
+Proceed with the independent Phase 3 architecture baseline and synthetic implementation scaffolding. Keep the real-data adapter and metric behind an explicit validation gate until the owner locally reconciles the unresolved feed diagnostics and confirms eligibility, completeness, and evidence references. Do not increase the data sample merely to make the utility pass.

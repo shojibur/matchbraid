@@ -11,7 +11,6 @@ from .paths import DataPaths, UtilityError, checked_source_file, sha256_file
 
 
 SERIES_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
-EXPECTED_FEED_PATTERN = re.compile(r"^events_[A-Za-z0-9._-]{1,128}_grid\.jsonl\.zst$")
 
 
 @dataclass(frozen=True)
@@ -98,12 +97,12 @@ def load_inventory(paths: DataPaths, *, max_metadata_bytes: int) -> MetadataInve
     series_rows, series_digest = _safe_csv_rows(series_path, {"series_id", "file"}, max_metadata_bytes)
     game_rows, games_digest = _safe_csv_rows(
         games_path,
-        {"series_id", "game_id", "finished", "session", "session_valid", "team1_id", "team2_id"},
+        {"title", "series_id", "game_id", "finished", "session", "session_valid", "team1_id", "team2_id"},
         max_metadata_bytes,
     )
     character_rows, characters_digest = _safe_csv_rows(
         characters_path,
-        {"character_id", "name"},
+        {"title", "character_id", "name"},
         max_metadata_bytes,
     )
 
@@ -119,13 +118,29 @@ def load_inventory(paths: DataPaths, *, max_metadata_bytes: int) -> MetadataInve
             candidates[series_id].reasons.append("duplicate_series_index_row")
             issues.append("duplicate_series_index_row")
             continue
-        if not filename or not EXPECTED_FEED_PATTERN.fullmatch(filename) or filename != f"events_{series_id}_grid.jsonl.zst":
+        expected_filename = f"events_{series_id}_grid.jsonl.zst"
+        if filename not in {expected_filename, f"lol/{expected_filename}"}:
             issues.append("feed_filename_unresolved")
             filename = None
+        else:
+            filename = expected_filename
         candidates[series_id] = SeriesCandidate(series_id=series_id, filename=filename)
 
-    row_counts: dict[str, int] = {"series": len(series_rows), "games": len(game_rows), "characters": len(character_rows)}
+    lol_game_rows: list[dict[str, str]] = []
     for row in game_rows:
+        title = _text(row.get("title"))
+        if title == "val":
+            continue
+        if title != "lol":
+            issues.append("game_title_unresolved")
+            continue
+        lol_game_rows.append(row)
+
+    row_counts: dict[str, int] = {
+        "series": len(series_rows),
+        "games": len(lol_game_rows),
+    }
+    for row in lol_game_rows:
         series_id = _text(row.get("series_id"))
         game_id = _text(row.get("game_id"))
         candidate = candidates.get(series_id or "")
@@ -183,8 +198,19 @@ def load_inventory(paths: DataPaths, *, max_metadata_bytes: int) -> MetadataInve
         else:
             candidate.source_status = "unresolved"
 
-    character_names: dict[str, str] = {}
+    lol_character_rows: list[dict[str, str]] = []
     for row in character_rows:
+        title = _text(row.get("title"))
+        if title == "val":
+            continue
+        if title != "lol":
+            issues.append("character_title_unresolved")
+            continue
+        lol_character_rows.append(row)
+
+    row_counts["characters"] = len(lol_character_rows)
+    character_names: dict[str, str] = {}
+    for row in lol_character_rows:
         character_id = _text(row.get("character_id"))
         name = _text(row.get("name"))
         if not character_id or not name:

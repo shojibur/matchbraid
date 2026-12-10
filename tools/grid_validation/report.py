@@ -4,10 +4,136 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 from .paths import UtilityError
+
+
+_SAFE_TOKEN = re.compile(r"^[a-z0-9_:-]{1,80}$")
+_ALLOWED_CATEGORIES = frozenset(
+    """
+    authorization_confirmation_required candidate_limit_reached character_reference_incomplete
+    data_directory_unavailable data_path_inside_project decompression_failed decompressor_unavailable
+    draft_actions_element_schema_unresolved draft_character_reference_unresolved draft_completeness_unverified
+    draft_count_configuration_incomplete draft_event_state_reconciliation_unresolved draft_expected_count_mismatch
+    draft_game_not_eligible draft_reversal_unresolved draft_rules_reference_required draft_team_attribution_unresolved
+    draft_without_game_context duplicate_character_reference duplicate_draft_action duplicate_envelope_conflicting
+    duplicate_envelope_identical duplicate_event_conflicting duplicate_event_identical duplicate_series_index_row
+    edge_case_exceeds_limit edge_case_unavailable envelope_correlation_identity_invalid envelope_events_invalid
+    envelope_identity_invalid envelope_json_invalid envelope_limit_reached envelope_not_object
+    envelope_required_field_missing envelope_series_mismatch envelope_timestamp_invalid event_actor_or_target_identity_invalid
+    event_actor_or_target_invalid event_identity_invalid event_not_object event_required_field_missing
+    event_limit_reached event_type_invariant_failed event_type_or_action_invalid events_outside_session feed_close_failed
+    feed_filename_unresolved feed_read_failed feed_to_metadata_session_identity_unverified file_limit_reached
+    game_end_window_mismatch game_metadata_missing game_series_join_unresolved game_start_reference_unresolved
+    incomplete_feed_session incomplete_game_window invalid_decompressor invalid_edge_case invalid_file_limit
+    invalid_limit invalid_series_identity invalid_series_limit invalid_series_selection invalid_session_metadata
+    metadata_encoding_unresolved metadata_parse_failed metadata_read_failed metadata_schema_unresolved
+    metadata_session_count_unresolved metadata_session_not_eligible game_title_unresolved character_title_unresolved
+    missing_or_duplicate_game_identity
+    missing_session_metadata multiple_feed_sessions multiple_metadata_sessions nested_game_window no_series_selected
+    non_draft_event_semantics_not_assessed non_draft_reversal_not_reduced output_size_limit_reached
+    partial_state_delta_invalid partial_state_not_reduced plain_jsonl_not_allowed report_directory_exists
+    report_location_required report_parent_unavailable report_path_in_ai_context report_path_inside_project
+    report_path_overlaps_data restarted_game_rolled_back rollback_game_reference_unresolved safe_summary_boundary_violation
+    unexpected_utility_failure
+    sequence_duplicate sequence_gap_or_regression sequence_not_starting_at_one sequence_number_invalid
+    series_not_in_metadata session_boundary_count_unresolved session_boundary_duplicate session_boundary_order_unresolved
+    session_end_without_start session_full_state_missing session_restarted_without_end session_start_missing
+    session_validity_unresolved source_byte_limit source_file_unavailable source_path_escape source_read_failed
+    source_symlink_rejected storage_reserve_not_met storage_unavailable team_filter_no_draft_events
+    team_filter_not_in_metadata team_identity_unresolved unsupported_feed_format
+    event_schema_unresolved full_state_flag_invalid full_state_payload_missing
+    """.split()
+)
+_SUMMARY_KEYS = frozenset(
+    {
+        "format",
+        "utility_status",
+        "schema_compatibility",
+        "validation_status",
+        "validation_checks",
+        "validation_check_categories",
+        "missing_field_categories",
+        "unsupported_semantic_categories",
+        "reconciliation_status",
+        "storage_status",
+        "processing_status",
+        "outstanding_issue_categories",
+        "restricted_report_written",
+    }
+)
+
+
+def _boundary_violation_summary() -> dict[str, Any]:
+    category = "safe_summary_boundary_violation"
+    return {
+        "format": "matchbraid-safe-diagnostic-v1",
+        "utility_status": "blocked",
+        "schema_compatibility": "unverified",
+        "validation_status": "failed",
+        "validation_checks": [{"check": f"diagnostic:{category}", "status": "failed"}],
+        "validation_check_categories": [category],
+        "missing_field_categories": [],
+        "unsupported_semantic_categories": [],
+        "reconciliation_status": "unresolved",
+        "storage_status": "unverified",
+        "processing_status": "blocked",
+        "outstanding_issue_categories": [category],
+        "restricted_report_written": False,
+    }
+
+
+def _is_safe_summary(summary: dict[str, Any]) -> bool:
+    if set(summary) != _SUMMARY_KEYS or summary.get("format") != "matchbraid-safe-diagnostic-v1":
+        return False
+    allowed_values = {
+        "utility_status": {"completed", "completed_with_issues", "blocked"},
+        "schema_compatibility": {"compatible", "partial", "incompatible", "unverified"},
+        "validation_status": {"passed", "failed", "needs_review"},
+        "reconciliation_status": {"passed", "unresolved", "not_applicable"},
+        "storage_status": {"within_limits", "limit_reached", "reserve_not_met", "unverified"},
+        "processing_status": {"completed", "blocked", "limit_reached", "unverified"},
+    }
+    for key, values in allowed_values.items():
+        value = summary.get(key)
+        if not isinstance(value, str) or value not in values:
+            return False
+    if type(summary.get("restricted_report_written")) is not bool:
+        return False
+    for key in (
+        "validation_check_categories",
+        "missing_field_categories",
+        "unsupported_semantic_categories",
+        "outstanding_issue_categories",
+    ):
+        categories = summary.get(key)
+        if not isinstance(categories, list) or any(
+            not isinstance(category, str)
+            or not _SAFE_TOKEN.fullmatch(category)
+            or category not in _ALLOWED_CATEGORIES
+            for category in categories
+        ):
+            return False
+    checks = summary.get("validation_checks")
+    if not isinstance(checks, list):
+        return False
+    allowed_checks = {"schema_compatibility", "record_validation", "reconciliation", "storage", "processing"}
+    allowed_check_statuses = {"passed", "failed", "needs_review", "unresolved", "unverified"}
+    for check in checks:
+        if not isinstance(check, dict) or set(check) != {"check", "status"}:
+            return False
+        name = check.get("check")
+        status = check.get("status")
+        if not isinstance(name, str) or not _SAFE_TOKEN.fullmatch(name) or not isinstance(status, str) or status not in allowed_check_statuses:
+            return False
+        if name not in allowed_checks:
+            prefix, separator, category = name.partition(":")
+            if prefix != "diagnostic" or not separator or category not in _ALLOWED_CATEGORIES:
+                return False
+    return True
 
 
 def _issue_categories(report: dict[str, Any]) -> list[str]:
@@ -103,6 +229,8 @@ def safe_summary(report: dict[str, Any], *, restricted_report_written: bool) -> 
 
 
 def print_safe_summary(summary: dict[str, Any]) -> None:
+    if not _is_safe_summary(summary):
+        summary = _boundary_violation_summary()
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
 
 
