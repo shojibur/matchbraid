@@ -69,7 +69,10 @@ def candidate(*, session_valid: bool = True, session_id: str = "synthetic-sessio
         finished=True,
         team_ids=frozenset({TEAM_A, TEAM_B}),
         patch="synthetic-patch",
-        team_sides={TEAM_A: "synthetic-side-a", TEAM_B: "synthetic-side-b"},
+        team_sides={TEAM_A: "blue", TEAM_B: "red"},
+        game_number=1,
+        started_at="2026-01-01T00:00:00Z",
+        team_names={TEAM_A: "Synthetic Team A", TEAM_B: "Synthetic Team B"},
     )
     status = "valid_single_session" if session_valid else "invalid_session"
     return SeriesCandidate(SERIES_ID, f"events_{SERIES_ID}_grid.jsonl.zst", [game], [], status)

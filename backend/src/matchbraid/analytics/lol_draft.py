@@ -9,6 +9,8 @@ Metric `lol.draft.observed-counts.v1`
   eligible game. Picks and bans are counted and reported separately.
 - Game scope: games matching the patch filter and, when an opponent is selected, games that team
   played. Counted actions are that team's own picks and bans (all teams when no opponent is set).
+- Dataset integrity: game, team, and champion catalog identifiers are unique, a game names two
+  distinct participants, and every action type is pick or ban; violations reject the whole load.
 - Eligibility: a game counts only when its session is valid, it finished, both participants are
   catalogued, its action records have no conflicting duplicates, every action names a catalogued
   champion and a participating team, no champion appears twice, and each team has exactly five
@@ -175,8 +177,18 @@ def assess_dataset(dataset: DraftDataset) -> list[GameAssessment]:
     known_games = set(game_ids)
     if any(action.game_id not in known_games for action in dataset.actions):
         raise DatasetIntegrityError("action_without_game")
-    teams = {team.team_id for team in dataset.teams}
-    champions = {champion.champion_id for champion in dataset.champions}
+    team_ids = [team.team_id for team in dataset.teams]
+    if len(set(team_ids)) != len(team_ids):
+        raise DatasetIntegrityError("duplicate_team_identifier")
+    champion_ids = [champion.champion_id for champion in dataset.champions]
+    if len(set(champion_ids)) != len(champion_ids):
+        raise DatasetIntegrityError("duplicate_champion_identifier")
+    if any(game.blue_team_id == game.red_team_id for game in dataset.games):
+        raise DatasetIntegrityError("identical_game_participants")
+    if any(action.action_type not in ("pick", "ban") for action in dataset.actions):
+        raise DatasetIntegrityError("invalid_action_type")
+    teams = set(team_ids)
+    champions = set(champion_ids)
     grouped: dict[str, list[DraftAction]] = defaultdict(list)
     for action in dataset.actions:
         grouped[action.game_id].append(action)

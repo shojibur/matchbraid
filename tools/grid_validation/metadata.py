@@ -22,6 +22,9 @@ class GameMetadata:
     team_ids: frozenset[str]
     patch: str | None
     team_sides: dict[str, str]
+    game_number: int | None = None
+    started_at: str | None = None
+    team_names: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -88,6 +91,14 @@ def _parse_bool(value: str | None) -> bool | None:
 def _text(value: str | None) -> str | None:
     normalized = (value or "").strip()
     return normalized or None
+
+
+def _positive_int(value: str | None) -> int | None:
+    normalized = _text(value)
+    if normalized is None or not normalized.isdigit():
+        return None
+    parsed = int(normalized)
+    return parsed if parsed >= 1 else None
 
 
 def load_inventory(paths: DataPaths, *, max_metadata_bytes: int) -> MetadataInventory:
@@ -167,6 +178,14 @@ def load_inventory(paths: DataPaths, *, max_metadata_bytes: int) -> MetadataInve
             )
             if team_id and side
         }
+        team_names = {
+            team_id: name
+            for team_id, name in (
+                (_text(row.get("team1_id")), _text(row.get("team1_name"))),
+                (_text(row.get("team2_id")), _text(row.get("team2_name"))),
+            )
+            if team_id and name
+        }
         game = GameMetadata(
             game_id=game_id,
             session_id=session_id,
@@ -175,6 +194,9 @@ def load_inventory(paths: DataPaths, *, max_metadata_bytes: int) -> MetadataInve
             team_ids=team_ids,
             patch=_text(row.get("patch")),
             team_sides=team_sides,
+            game_number=_positive_int(row.get("game_number")),
+            started_at=_text(row.get("started_at")),
+            team_names=team_names,
         )
         candidate.games.append(game)
         if not session_id:

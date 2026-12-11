@@ -41,6 +41,7 @@ class FeedValidation:
     session_boundary_full_state_without_payload_total: int = 0
     full_state_draft_actions_seen: bool = False
     last_full_state_draft_actions_present: bool | None = None
+    draft_rules_reference: str | None = None
     session_identity_status: str = "unverified"
     session_reconciliation: list[dict[str, Any]] = field(default_factory=list)
     sequence_forward_gap_total: int = 0
@@ -169,6 +170,7 @@ def validate_feed(
     max_report_bytes: int = 10 * 1024 * 1024,
     expected_picks_per_game: int | None = None,
     expected_bans_per_game: int | None = None,
+    draft_rules_reference: str | None = None,
     team_filter: str | None = None,
     decompressor: str = "auto",
     allow_plain_jsonl: bool = False,
@@ -221,12 +223,17 @@ def validate_feed(
         else:
             warning_categories.add(category)
 
-    def state_game_context(event: dict[str, Any]) -> tuple[str | None, str | None]:
+    def state_context_references(event: dict[str, Any]) -> tuple[set[str], bool]:
         state_ids = _state_game_ids(event.get("seriesState"))
         delta_ids = _state_game_ids(event.get("seriesStateDelta"))
         if state_ids and delta_ids and state_ids != delta_ids:
+            return state_ids | delta_ids, True
+        return state_ids or delta_ids, False
+
+    def state_game_context(event: dict[str, Any]) -> tuple[str | None, str | None]:
+        context_ids, conflict = state_context_references(event)
+        if conflict:
             return None, "draft_game_context_unresolved"
-        context_ids = state_ids or delta_ids
         if not context_ids:
             return None, "draft_without_game_context"
         if len(context_ids) != 1:
@@ -235,6 +242,10 @@ def validate_feed(
         if game_id not in game_lookup:
             return None, "draft_game_reference_unresolved"
         return game_id, None
+
+    def context_conflicts_with_active_game(event: dict[str, Any], game_id: str) -> tuple[set[str], bool]:
+        context_ids, conflict = state_context_references(event)
+        return context_ids, conflict or (bool(context_ids) and game_id not in context_ids)
 
     def remember_game(game_id: str | None) -> None:
         if current_session is not None and game_id is not None:
@@ -444,6 +455,17 @@ def validate_feed(
                         reversal_game = active_game
                         if reversal_game is None:
                             reversal_game, _context_issue = state_game_context(event)
+                        else:
+                            context_ids, conflict = context_conflicts_with_active_game(event, reversal_game)
+                            if conflict:
+                                invalid_games.add(reversal_game)
+                                invalid_games.update(context_ids & set(game_lookup))
+                                add_issue(
+                                    "draft_game_context_conflict",
+                                    line=line_number,
+                                    sequence=sequence,
+                                    reference=event_id,
+                                )
                         if reversal_game is not None:
                             invalid_games.add(reversal_game)
                             remember_game(reversal_game)
@@ -491,6 +513,18 @@ def validate_feed(
                         )
                         continue
                     draft_game = context_game
+                else:
+                    context_ids, conflict = context_conflicts_with_active_game(event, draft_game)
+                    if conflict:
+                        invalid_games.add(draft_game)
+                        invalid_games.update(context_ids & set(game_lookup))
+                        add_issue(
+                            "draft_game_context_conflict",
+                            line=line_number,
+                            sequence=sequence,
+                            reference=event_id,
+                        )
+                        continue
                 contextual_action_counts[draft_game] += 1
                 metadata = game_lookup.get(draft_game)
                 if metadata is None or metadata.finished is not True or metadata.session_valid is not True:
@@ -607,6 +641,8 @@ def validate_feed(
             "state_draft_action_count": state_count,
             "event_draft_action_count": event_count,
             "count_matches": state_count is not None and state_count == event_count,
+            "identity_reconciled": False,
+            "identity_status": "unresolved_element_schema",
         }
         if shape is not None:
             check["element_shape"] = shape
@@ -614,15 +650,19 @@ def validate_feed(
     if expected_picks_per_game is None or expected_bans_per_game is None:
         add_issue("draft_completeness_unverified", severity="warning")
     else:
-        per_game: dict[str, Counter[str]] = defaultdict(Counter)
-        for game_id in game_lookup:
-            per_game[game_id]
-        for observation in observations:
-            per_game[observation["game_id"]][observation["action"]] += 1
-        for game_id, counts in per_game.items():
-            if counts["pick"] != expected_picks_per_game or counts["ban"] != expected_bans_per_game:
-                invalid_games.add(game_id)
-                add_issue("draft_expected_count_mismatch", reference=game_id)
+        result.draft_rules_reference = draft_rules_reference
+        if not draft_rules_reference:
+            add_issue("draft_rules_reference_required", line=None, sequence=None)
+        else:
+            per_game: dict[str, Counter[str]] = defaultdict(Counter)
+            for game_id in game_lookup:
+                per_game[game_id]
+            for observation in observations:
+                per_game[observation["game_id"]][observation["action"]] += 1
+            for game_id, counts in per_game.items():
+                if counts["pick"] != expected_picks_per_game or counts["ban"] != expected_bans_per_game:
+                    invalid_games.add(game_id)
+                    add_issue("draft_expected_count_mismatch", reference=game_id)
 
     action_keys = Counter(
         (

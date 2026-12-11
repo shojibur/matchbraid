@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M2 (first end-to-end analytical workspace, LoL Opponent Champion Pick & Ban Explorer) is implemented and verified locally on independently authored synthetic data. M3 real-GRID compatibility investigation has corrected parser assumptions on one bounded feed, but semantic reconciliation and the real-data gate remain open. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M2 (first end-to-end analytical workspace, LoL Opponent Champion Pick & Ban Explorer) is implemented and verified locally on independently authored synthetic data. M3/M3B corrected parser assumptions and prepared an offline normalized draft adapter on one bounded feed, but semantic reconciliation and the real-data gate remain open. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-11 — M3B draft-specific GRID validation and offline adapter
+
+- **Work:** Added conservative active-game/partial-state conflict handling, fail-closed authoritative rules references for completeness checks, and normalized-dataset integrity rejection for duplicate catalog IDs, identical participants, and invalid action types. Added a minimal owner-local export path: `tools/grid_validation/adapter.py` produces normalized records only when the existing gate passes, and `backend/src/matchbraid/analytics/grid_draft.py` loads them into the existing DuckDB metric engine. Neither module is wired into the registry, API, Evidence DNA, or renderer.
+- **Validation:** Discovery utility **59 tests passed**; backend **189 passed**, with Ruff, format, and strict mypy clean. Synthetic exporter-to-engine integration loaded normalized records and computed counts without enabling GRID mode. The bounded safe summary still reports the same six semantic diagnostics and no active/state context conflict. Metadata shape is sufficient for normalized game construction; the adapter remains blocked solely by `existing_validation_gate_not_passed` and produced no records.
+- **Status:** `draftActions` element identity/team/champion/action-type reconciliation and authoritative tournament completeness remain unresolved. Count agreement was not treated as identity proof, and no field semantics were guessed. One-series reconciliation has not passed, so three-series/edge validation was not run. A precise GRID support question and owner-local inspection procedure are recorded in `DATA_SPEC.md`. A pick/ban-specific gate is proposed in `DEVELOPMENT.md` but requires owner approval. Frontend/E2E were not rerun; no restricted values entered AI context; nothing was committed or pushed.
 
 ### 2026-12-11 — M3 real GRID compatibility investigation
 

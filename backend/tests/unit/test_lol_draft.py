@@ -228,8 +228,30 @@ def test_session_validity_is_checked_before_draft_content() -> None:
 
 def test_structurally_broken_datasets_are_rejected_entirely() -> None:
     dataset = synthetic.load()
-    with pytest.raises(DatasetIntegrityError):
+    with pytest.raises(DatasetIntegrityError, match="duplicate_game_identifier"):
         assess_dataset(dataclasses.replace(dataset, games=(*dataset.games, dataset.games[0])))
     orphan = dataclasses.replace(dataset.actions[0], game_id="syn-missing")
-    with pytest.raises(DatasetIntegrityError):
+    with pytest.raises(DatasetIntegrityError, match="action_without_game"):
         assess_dataset(dataclasses.replace(dataset, actions=(*dataset.actions, orphan)))
+
+
+def test_duplicate_catalog_identifiers_are_rejected() -> None:
+    dataset = synthetic.load()
+    with pytest.raises(DatasetIntegrityError, match="duplicate_team_identifier"):
+        assess_dataset(dataclasses.replace(dataset, teams=(*dataset.teams, dataset.teams[0])))
+    with pytest.raises(DatasetIntegrityError, match="duplicate_champion_identifier"):
+        assess_dataset(dataclasses.replace(dataset, champions=(*dataset.champions, dataset.champions[0])))
+
+
+def test_identical_game_participants_are_rejected() -> None:
+    dataset = synthetic.load()
+    game = dataclasses.replace(dataset.games[0], red_team_id=dataset.games[0].blue_team_id)
+    with pytest.raises(DatasetIntegrityError, match="identical_game_participants"):
+        assess_dataset(dataclasses.replace(dataset, games=(game, *dataset.games[1:])))
+
+
+def test_invalid_action_types_are_rejected() -> None:
+    dataset = synthetic.load()
+    action = dataclasses.replace(dataset.actions[0], action_type="assist")  # type: ignore[arg-type]
+    with pytest.raises(DatasetIntegrityError, match="invalid_action_type"):
+        assess_dataset(dataclasses.replace(dataset, actions=(action, *dataset.actions[1:])))

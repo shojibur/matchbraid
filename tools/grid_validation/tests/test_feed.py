@@ -40,6 +40,7 @@ class FeedValidationTests(unittest.TestCase):
         *,
         expected_picks: int | None = 1,
         expected_bans: int | None = 1,
+        rules_reference: str | None = "synthetic-test-rules",
         series_candidate=None,
         max_events: int = 100,
         max_envelopes: int = 100,
@@ -66,6 +67,7 @@ class FeedValidationTests(unittest.TestCase):
             max_envelopes=max_envelopes,
             expected_picks_per_game=expected_picks,
             expected_bans_per_game=expected_bans,
+            draft_rules_reference=rules_reference,
             allow_plain_jsonl=True,
         )
 
@@ -96,6 +98,7 @@ class FeedValidationTests(unittest.TestCase):
             max_events=20,
             expected_picks_per_game=1,
             expected_bans_per_game=1,
+            draft_rules_reference="synthetic-test-rules",
             allow_plain_jsonl=True,
         )
         self.assertIn("envelope_required_field_missing", {issue["category"] for issue in result.issues})
@@ -163,6 +166,26 @@ class FeedValidationTests(unittest.TestCase):
         self.assertIn("draft_actions_element_schema_unresolved", {issue["category"] for issue in result.issues})
         self.assertEqual(2, len(result.counts))
 
+    def test_matching_draft_action_counts_do_not_establish_element_identity(self) -> None:
+        events = valid_events()
+        events[2]["seriesState"] = {
+            "games": [
+                {
+                    "id": GAME_ID,
+                    "draftActions": [
+                        {"id": "synthetic-state-a", "type": "pick"},
+                        {"id": "synthetic-state-b", "type": "ban"},
+                    ],
+                }
+            ]
+        }
+        result = self.run_feed(events)
+        check = result.draft_action_state_checks[0]
+        self.assertTrue(check["count_matches"])
+        self.assertFalse(check["identity_reconciled"])
+        self.assertEqual("unresolved_element_schema", check["identity_status"])
+        self.assertIn("draft_event_state_reconciliation_unresolved", {issue["category"] for issue in result.issues})
+
     def test_last_full_state_marker_is_tracked_without_retaining_state(self) -> None:
         events = valid_events()
         events[2] = event(
@@ -223,9 +246,15 @@ class FeedValidationTests(unittest.TestCase):
             max_events=100,
             expected_picks_per_game=1,
             expected_bans_per_game=1,
+            draft_rules_reference="synthetic-test-rules",
             allow_plain_jsonl=True,
         )
         self.assertIn("session_boundary_order_unresolved", {issue["category"] for issue in result.issues})
+        self.assertEqual([], result.counts)
+
+    def test_expected_counts_without_authoritative_reference_fail_closed(self) -> None:
+        result = self.run_feed(valid_events(), rules_reference=None)
+        self.assertIn("draft_rules_reference_required", {issue["category"] for issue in result.issues})
         self.assertEqual([], result.counts)
 
     def test_incomplete_draft_counts_are_explicitly_failed_when_rules_are_supplied(self) -> None:
@@ -273,6 +302,7 @@ class FeedValidationTests(unittest.TestCase):
             max_events=100,
             expected_picks_per_game=1,
             expected_bans_per_game=1,
+            draft_rules_reference="synthetic-test-rules",
             allow_plain_jsonl=True,
         )
         self.assertIn("duplicate_envelope_conflicting", {issue["category"] for issue in result.issues})
@@ -359,6 +389,49 @@ class FeedValidationTests(unittest.TestCase):
         result = self.run_feed(valid_events(), sequences=[1, 2, 4, 3, 5, 6])
         self.assertIn("sequence_regression", {issue["category"] for issue in result.issues})
         self.assertEqual(1, result.sequence_regression_total)
+        self.assertEqual([], result.counts)
+
+    def test_active_game_context_conflict_excludes_all_referenced_games(self) -> None:
+        events = valid_events()
+        events[2]["seriesState"] = {"games": [{"id": "synthetic-other-game"}]}
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertIn("draft_game_context_conflict", categories)
+        self.assertEqual([], result.counts)
+
+    def test_active_game_context_allows_snapshot_containing_the_active_game(self) -> None:
+        events = valid_events()
+        events[2]["seriesState"] = {"games": [{"id": GAME_ID}, {"id": "synthetic-other-game"}]}
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertNotIn("draft_game_context_conflict", categories)
+        self.assertEqual(2, len(result.counts))
+
+    def test_active_game_context_conflict_between_state_and_delta_is_rejected(self) -> None:
+        events = valid_events()
+        events[2]["seriesState"] = {"games": [{"id": GAME_ID}]}
+        events[2]["seriesStateDelta"] = {"games": [{"id": "synthetic-other-game"}]}
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertIn("draft_game_context_conflict", categories)
+        self.assertEqual([], result.counts)
+
+    def test_reversal_context_conflict_excludes_games(self) -> None:
+        base = valid_events()
+        reversal = event(
+            "synthetic-reversal",
+            "team",
+            TEAM_A,
+            "!picked",
+            "character",
+            CHAMPION_A,
+            seriesState={"games": [{"id": "synthetic-other-game"}]},
+        )
+        events = [base[0], base[1], base[2], reversal, base[4], base[5]]
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertIn("draft_reversal_unresolved", categories)
+        self.assertIn("draft_game_context_conflict", categories)
         self.assertEqual([], result.counts)
 
     def test_pre_game_draft_uses_state_and_delta_game_references(self) -> None:

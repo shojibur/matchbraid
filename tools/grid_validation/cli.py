@@ -211,6 +211,7 @@ def _validate_report(
                 ),
                 "full_state_draft_actions_present": result.full_state_draft_actions_seen,
                 "last_full_state_draft_actions_present": result.last_full_state_draft_actions_present,
+                "draft_rules_reference": result.draft_rules_reference,
                 "session_identity_status": result.session_identity_status,
                 "session_reconciliation": result.session_reconciliation,
                 "sequence_forward_gap_count": result.sequence_forward_gap_total,
@@ -314,6 +315,7 @@ def _run_validation(args: argparse.Namespace) -> tuple[dict[str, Any], int, Path
             max_report_bytes=args.max_output_bytes // max(2, 2 * len(selected)),
             expected_picks_per_game=args.expected_picks_per_game,
             expected_bans_per_game=args.expected_bans_per_game,
+            draft_rules_reference=args.draft_rules_reference,
             team_filter=args.team_id,
             decompressor=args.decompressor,
         )

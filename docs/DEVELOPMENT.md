@@ -16,7 +16,7 @@ matchbraid/
 │   │   ├── observability.py       # structured JSON logging (allowlisted fields)
 │   │   ├── registries.py          # games, capabilities, metrics, components, filters, interactions
 │   │   ├── api/                   # /api/v1 routes (catalog/workspaces; query_routes: queries, evidence, filter options), envelopes, middleware
-│   │   ├── analytics/             # in-memory DuckDB store, LoL draft eligibility + metric, metric bindings, Evidence DNA store, synthetic fixture
+│   │   ├── analytics/             # in-memory DuckDB store, LoL draft eligibility + metric, metric bindings, Evidence DNA store, synthetic fixture, offline GRID record loader
 │   │   ├── migrations/            # Alembic environment and versioned migrations
 │   │   └── workspaces/            # WorkspaceSpec v1, validation, SQLite store, predefined_tools/*.json
 │   └── tests/                     # unit/, contract/, integration/, fixtures/synthetic/*.json
@@ -32,7 +32,7 @@ matchbraid/
 │   │   └── views/                 # Command Center, workspace view, not-found
 │   └── tests/                     # Vitest component, client, renderer, and state tests
 ├── e2e/                           # Playwright journeys against the real backend and production build
-├── tools/grid_validation/         # existing discovery utility (unchanged in M1)
+├── tools/grid_validation/         # owner-local discovery, gated normalized draft export; never imported by the application
 ├── compose.yaml                   # synthetic stack, host ports on 127.0.0.1 only
 └── .github/workflows/ci.yml       # synthetic-only CI
 ```
@@ -82,11 +82,13 @@ After any API model change, regenerate the frontend contract with `pnpm gen:api:
 | Backend quality | `uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy` | Lint, format, strict typing. |
 | Frontend | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | ESLint, `vue-tsc` strict, Vitest (components, client, renderer, stores, Command Center), production build. |
 | End-to-end | `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm test` | Starts the real backend (throwaway DB in `.local/e2e/`) and the production build; synthetic status, AI-disabled operation, create/save/reopen, invalid-spec rejection, the pick/ban explorer (filters, Evidence DNA, save filters, reopen, reset), loopback-only requests. |
-| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Existing synthetic-only utility tests (37). |
+| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Existing synthetic-only utility and adapter tests (59). |
 
 M1 local results (2026-12-10): backend 120 passed; Ruff, format, and strict mypy clean; frontend 20 passed, with lint, type-check, and production build passing; Playwright 2 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, ports bound to `127.0.0.1`, a workspace survived an API restart, and `MATCHBRAID_DATA_MODE=grid` exited with code 2.
 
 M2 local results (2026-12-11): backend 183 passed; Ruff, format, and strict mypy clean; frontend 32 passed, with lint, type-check, and production build passing; Playwright 3 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, a query and its evidence resolved through the proxy, bad Host 400, cross-origin query 403.
+
+M3B local results (2026-12-11): backend 189 passed; Ruff, format, and strict mypy clean; discovery utility 59 passed. The offline normalized export was exercised into the existing DuckDB metric engine on synthetic records only. Frontend/E2E were not rerun because they were untouched.
 
 [`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. The owner reported that all five jobs passed on GitHub for M1 commit `4cb338a`; M2 changes have not run on GitHub. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 
@@ -115,6 +117,12 @@ Each milestone must ship independently testable working functionality in synthet
 4. The current GRID license period and authorization are rechecked.
 
 Never weaken validation, enlarge the sample, or relabel synthetic output to bypass the gate.
+
+### Proposed pick/ban-specific gate (owner approval required)
+
+This proposal does **not** replace the gate above. For `lol.draft.observed-counts.v1`, the draft-relevant conditions are: normalized dataset integrity; metadata/session identity; no sequence regression, conflicting duplicates, unresolved draft game context, or unresolved draft reversals; a full-state payload where required; per-game event-to-final-state identity reconciliation for team, champion, and action type; and an owner-supplied authoritative rules reference for each distinct rules profile. Three eligible series and one authorized edge case are required only after one-series reconciliation passes.
+
+`non_draft_event_semantics_not_assessed` and `non_draft_reversal_not_reduced` may be classified as informational for this metric only when the draft-specific checks above pass and the reversal is not a game rollback (which remains separately blocking). `partial_state_not_reduced`, `draft_actions_element_schema_unresolved`, `draft_event_state_reconciliation_unresolved`, and `draft_completeness_unverified` remain blocking for the current adapter because it relies on partial-state game context and does not yet establish element identity. The owner must approve this classification before the adapter can use it.
 
 ## 7. Working rules
 
