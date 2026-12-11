@@ -52,8 +52,14 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
   - Browser: 2 Playwright journeys passed (synthetic status, AI disabled, create/save/reopen, invalid-spec rejection, loopback-only requests).
   - Discovery utility: 37 tests passed.
   - Docker Compose smoke: both services healthy on `127.0.0.1`, a workspace survived an API restart, and GRID mode exited with code 2.
-  - The workflow passed `actionlint`, but GitHub CI has not run because nothing is pushed.
+  - The workflow passed `actionlint`; GitHub CI had not yet run at the time of this entry.
 - **Status:** M1 acceptance criteria were met locally. No real GRID data was processed and no statistic is displayed. M2 (Opponent Pick & Ban Explorer, synthetic) is next.
+
+### 2026-12-11 — M1 final review corrections
+
+- **Work:** Added server-computed component execution authorization so `require_all` blocks all components when the workspace is unavailable and `allow_partial` authorizes only individually available components. Added loopback Host and unsafe cross-origin request guards; made E2E database and screenshot outputs per-run to preserve existing local artifacts. Full immutable workspace revision history remains deferred.
+- **Verification:** An independent GitHub review confirmed all five CI jobs passed for commit `4cb338a50fd26d853ac4221ab7ce105e0fc1e1cb`. Local checks passed: backend 134 tests, Ruff lint/format and mypy; frontend 22 tests, lint, type-check and production build; two Playwright journeys; 37 GRID utility tests; and Docker Compose health, Host/Origin rejection, no-persistence and same-origin checks. No real GRID records were accessed.
+- **Status:** M1 review corrections are verified; M2 has not started. Real GRID mode remains disabled pending the separate validation gate.
 
 ### 2026-12-10 — Phase 2B bounded validation and Phase 3 architecture baseline
 
@@ -166,7 +172,7 @@ No application code or functionality has been implemented, so application tests 
 
 ## Evidence and screenshot references
 
-- **Screenshots or demo recordings:** The M1 Playwright journey captures the synthetic-mode Command Center to `.local/e2e/command-center.png`. This is local and ignored, not committed; it shows no data values, only statuses. Earlier foundation tasks captured none.
+- **Screenshots or demo recordings:** The M1 Playwright journey writes a synthetic-mode Command Center capture into its per-run ignored `.local/e2e/test-results-*` directory. The earlier `.local/e2e/command-center.png` is preserved; these local images show statuses, not data values. Earlier foundation tasks captured none.
 - **Environment assessment evidence:** Read-only command findings are recorded in the Phase 0 environment assessment above; no separate artifact was created.
 - **Official references reviewed:** [GRID Data License](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [Hackathon home](https://cloud9.devpost.com/), [official rules](https://cloud9.devpost.com/rules), [submission specifics](https://cloud9.devpost.com/details/submission-specifics), [Junie guidelines and memory](https://junie.jetbrains.com/docs/guidelines-and-memory.html), [Junie in Air](https://junie.jetbrains.com/docs/junie-in-air.html), and the [Junie IDE plugin](https://junie.jetbrains.com/docs/junie-ide-plugin.html).
 - Add direct links to actual future screenshots, demos, or public workflow write-ups here when available; do not use placeholder links.

@@ -11,7 +11,12 @@ import pytest
 
 from matchbraid.registries import Availability, Registry, default_registry
 from matchbraid.workspaces.spec import WorkspaceSpec, spec_digest
-from matchbraid.workspaces.validation import IssueCode, WorkspaceValidation, validate_workspace
+from matchbraid.workspaces.validation import (
+    IssueCode,
+    WorkspaceValidation,
+    executable_instance_ids,
+    validate_workspace,
+)
 from tests.conftest import EXAMPLE_NAMES, load_example
 
 Example = Callable[[str], dict[str, Any]]
@@ -77,6 +82,8 @@ def test_ready_when_everything_required_is_available(example: Example) -> None:
     validation = validate(example("lol_pick_ban_explorer"), registry)
     assert validation.status == "ready"
     assert validation.issues == []
+    assert all(state.executable for state in validation.components)
+    assert executable_instance_ids(validation) == {state.instance_id for state in validation.components}
 
 
 def test_partial_only_under_allow_partial_with_some_available_components(example: Example) -> None:
@@ -88,6 +95,8 @@ def test_partial_only_under_allow_partial_with_some_available_components(example
     validation = validate(example("valorant_map_performance"), registry)
     assert validation.status == "partial"
     assert [state.status for state in validation.components] == ["available", "unavailable"]
+    assert [state.executable for state in validation.components] == [True, False]
+    assert executable_instance_ids(validation) == {"map-comparison"}
 
 
 def test_require_all_never_degrades_to_partial(example: Example) -> None:
@@ -96,7 +105,20 @@ def test_require_all_never_degrades_to_partial(example: Example) -> None:
         metrics={"lol.draft.observed-counts.v1"},
         capabilities={"CAP-LOL-001", "CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"},
     )
-    assert validate(example("lol_pick_ban_explorer"), registry).status == "unavailable"
+    validation = validate(example("lol_pick_ban_explorer"), registry)
+    assert validation.status == "unavailable"
+    assert [state.status for state in validation.components] == ["available", "unavailable"]
+    assert not any(state.executable for state in validation.components)
+    assert executable_instance_ids(validation) == frozenset()
+
+
+def test_invalid_workspace_has_no_executable_components(example: Example) -> None:
+    spec = example("lol_pick_ban_explorer")
+    spec["components"][0]["component_id"] = "chart.unregistered"
+    validation = validate(spec)
+    assert validation.status == "invalid"
+    assert validation.components == []
+    assert executable_instance_ids(validation) == frozenset()
 
 
 def test_digest_is_reproducible_and_ignores_server_identity(example: Example) -> None:

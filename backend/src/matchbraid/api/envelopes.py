@@ -28,6 +28,8 @@ class Envelope[T](BaseModel):
 class ErrorCode(StrEnum):
     REQUEST_INVALID = "REQUEST_INVALID"
     REQUEST_TOO_LARGE = "REQUEST_TOO_LARGE"
+    HOST_NOT_ALLOWED = "HOST_NOT_ALLOWED"
+    ORIGIN_NOT_ALLOWED = "ORIGIN_NOT_ALLOWED"
     NOT_FOUND = "NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     WORKSPACE_NOT_FOUND = "WORKSPACE_NOT_FOUND"
@@ -102,7 +104,7 @@ def error_response(
 
 
 ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
-    status: {"model": ErrorEnvelope} for status in (400, 404, 409, 413, 422, 500, 503)
+    status: {"model": ErrorEnvelope} for status in (400, 403, 404, 409, 413, 422, 500, 503)
 }
 
 

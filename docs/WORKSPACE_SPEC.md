@@ -57,19 +57,28 @@ Validation is ordered and side-effect free:
 
 No query executes during validation. An unknown or unavailable capability produces an explicit issue and a disabled/unavailable component state. `require_all` prevents execution if any required data capability is missing; `allow_partial` may render supported components but must label missing components and must not replace their metrics. Invalid configuration is not a partial success.
 
+The validation response separates overall `status` from each component's readiness `status` and server-computed `executable` authorization. `ready` permits individually available components; `partial` permits only individually available components under `allow_partial`; `unavailable` permits none, including ready components blocked by `require_all`; `invalid` has no component entries and permits none. A future query endpoint must recompute validation for the persisted spec and enforce authorization server-side rather than trust the frontend or client-supplied validation.
+
 Common v1 runtime states are `loading`, `ready`, `partial`, `empty`, `no_matches`, `insufficient_sample`, `unavailable`, `invalid`, and `error`. They must be distinct in the renderer; zero is a valid metric only when it is calculated from eligible records, not a substitute for missing data.
 
 ### Validation response (not embedded in the spec)
 
+This illustrative mixed-readiness response shows `require_all` policy: the first component is ready but not authorized because another required component is unavailable. The current M1 registry reports its analytical components unavailable.
+
 ```json
 {
   "status": "unavailable",
-  "spec_digest": "sha256:synthetic-spec-digest",
+  "spec_digest": "0000000000000000000000000000000000000000000000000000000000000000",
   "schema_version": 1,
-  "registry_versions": {"components": "synthetic-registry-v1", "metrics": "synthetic-registry-v1"},
+  "registry_version": "m1.1",
+  "data_mode": "synthetic",
   "dataset_status": "not_configured",
   "issues": [
-    {"code": "CAPABILITY_UNAVAILABLE", "field_path": "components[0].required_capabilities", "capability_id": "CAP-LOL-003"}
+    {"code": "CAPABILITY_UNAVAILABLE", "severity": "unavailable", "field_path": "data_requirements.capabilities[0]", "reference_id": "CAP-LOL-003", "message": "The capability is registered but not available in the active data mode."}
+  ],
+  "components": [
+    {"instance_id": "draft-counts", "status": "available", "executable": false},
+    {"instance_id": "draft-table", "status": "unavailable", "executable": false}
   ]
 }
 ```

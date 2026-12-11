@@ -5,7 +5,7 @@ import type { components } from '@/api/schema'
 export type ComponentInstance = components['schemas']['ComponentInstance']
 
 /** Render state of one component slot, derived from backend validation and renderer presence. */
-export type ContainerState = 'available' | 'unavailable' | 'renderer_missing'
+export type ContainerState = 'available' | 'unavailable' | 'blocked_by_policy' | 'renderer_missing'
 
 /**
  * Frontend renderers keyed by registered backend `component_id`. Registration here only says

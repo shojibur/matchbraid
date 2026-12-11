@@ -26,6 +26,8 @@ Coach intent ─> optional AI compiler ┘                         │
 
 The three entry paths converge before validation and share the same registries, query interface, evidence contract, filters, renderer, and persistence. The AI compiler can propose a candidate `WorkspaceSpec`; it cannot bypass validation, execute queries, or make an unsupported capability appear available. Predefined tools and templates require no AI service. A saved workspace is revalidated against current registry and data status when opened, and remains usable without the AI provider.
 
+`WorkspaceValidation.status` is the overall policy result; each component's `status` reports readiness, while its server-computed `executable` flag is the execution authorization. Under `require_all`, a workspace with any unsatisfied requirement is `unavailable` and no component is executable, even if some components are individually available. Under `allow_partial`, only individually available components are executable when the workspace is `partial`; `invalid` workspaces contain no executable components. A future query endpoint must revalidate the persisted spec against current server state and enforce the resulting authorization independently of the frontend or any client-supplied validation.
+
 | Entry path | Produces | Additional constraint |
 |---|---|---|
 | Predefined tool | Registered, versioned `WorkspaceSpec` | Ships with the application; capability status is checked before it opens. |
@@ -101,7 +103,7 @@ Error response envelope:
 }
 ```
 
-Do not include exception text, local filesystem paths, credentials, source payloads, or restricted identifiers in API errors/logs. Field paths and capability codes must come from validated contracts, not raw source values. Status codes: `400` malformed request, `401/403` only when an approved auth policy applies, `404` unknown app resource, `409` version/conflict, `422` schema/parameter validation, `503` unavailable provider/service, and `500` generic internal error with a request reference only.
+Do not include exception text, local filesystem paths, credentials, source payloads, or restricted identifiers in API errors/logs. Field paths and capability codes must come from validated contracts, not raw source values. Status codes: `400` malformed request or disallowed Host, `403` disallowed state-changing Origin in local mode or approved authorization policy, `404` unknown app resource, `409` version/conflict, `422` schema/parameter validation, `503` unavailable provider/service, and `500` generic internal error with a request reference only.
 
 | Contract | Request | Response and behavior |
 |---|---|---|
@@ -123,6 +125,7 @@ Only resource/catalog listing and evidence lists use pagination. Use opaque curs
 
 - `WorkspaceSpec.schema_version` identifies the authored contract. Each saved meaningful version has an application workspace ID, revision, created/updated timestamp, and content digest; exact ownership/sharing is pending approval.
 - `WorkspaceValidation` is a computed result bound to the spec digest, registry versions, and dataset version. Recompute on open or when any input version changes; stale validation cannot authorize execution.
+- M1 stores the current workspace revision and applies optimistic revision checks; immutable full revision history is deferred until a product workflow requires it.
 - `EvidenceRecord` is bound to an execution ID and stores the safe provenance needed to reproduce/audit an aggregate. Source locators remain protected local references, not embedded raw records.
 - SQLite stores app state, not the analytic corpus. Apply ordered migrations; migration failure must preserve a recoverable prior database or backup.
 - DuckDB is a local query engine over managed Parquet/normalized tables; no user SQL is accepted. Query plans are created only from registry operations and parameterized filters.
@@ -144,7 +147,7 @@ The provider interface accepts structured intent, the WorkspaceSpec schema, appr
 | AI disabled, timeout, malformed output, or unsupported request | Preserve existing workspace state; offer manual tool/template path or clarification. |
 | Component error/empty/no matches/insufficient sample | Render explicit non-color-only state and keep filters/evidence scope clear; never invent metrics. |
 
-Use least privilege for file access, local state permissions, provider credentials, and deployment. Keep CORS and HTTP access local/restricted by default in demo mode. No unrestricted shell, plugin code loading, generated SQL, or direct DB connection is exposed to a user or provider. Logs are structured and redact credentials, raw event values, source IDs, and restricted report details. `gitignore` and `.aiignore` are defense in depth, not security boundaries.
+Use least privilege for file access, local state permissions, provider credentials, and deployment. In unauthenticated local mode, reject Host headers that do not identify a loopback address and reject state-changing requests with an Origin outside the same origin or explicitly configured loopback origins; requests without Origin remain usable for non-browser clients unless Fetch Metadata identifies them as cross-site. CORS controls response visibility, not request authorization. Docker's reverse proxy must preserve the incoming Host and port. No unrestricted shell, plugin code loading, generated SQL, or direct DB connection is exposed to a user or provider. Logs are structured and redact credentials, raw event values, source IDs, and restricted report details. `gitignore` and `.aiignore` are defense in depth, not security boundaries.
 
 ## 8. Runtime and dependency baseline
 

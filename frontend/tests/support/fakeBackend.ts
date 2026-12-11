@@ -91,8 +91,8 @@ export function unavailableValidation(): WorkspaceValidation {
       },
     ],
     components: [
-      { instance_id: 'counts', status: 'unavailable' },
-      { instance_id: 'table', status: 'unavailable' },
+      { instance_id: 'counts', status: 'unavailable', executable: false },
+      { instance_id: 'table', status: 'unavailable', executable: false },
     ],
   }
 }

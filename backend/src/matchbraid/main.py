@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from matchbraid import __version__
 from matchbraid.api.envelopes import install_error_handlers
-from matchbraid.api.middleware import RequestContextMiddleware
+from matchbraid.api.middleware import LocalRequestGuardMiddleware, RequestContextMiddleware
 from matchbraid.api.routes import router
 from matchbraid.config import ConfigError, Settings
 from matchbraid.db import create_app_engine, upgrade_to_head
@@ -57,10 +57,11 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(active_settings.cors_origins),
-        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(LocalRequestGuardMiddleware, allowed_origins=active_settings.cors_origins)
     app.add_middleware(RequestContextMiddleware, max_request_bytes=active_settings.max_request_bytes)
     return app
 

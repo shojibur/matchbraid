@@ -8,6 +8,7 @@ import WorkspaceCanvas from '@/renderer/WorkspaceCanvas.vue'
 import { syntheticSpec, unavailableValidation } from './support/fakeBackend'
 
 const catalog = [{ component_id: 'chart.distribution', name: 'Distribution chart' }] as ComponentEntry[]
+const Probe = defineComponent({ props: { instance: { type: Object, required: true } }, setup: () => () => h('p', 'probe-rendered') })
 
 describe('WorkspaceCanvas', () => {
   it('renders every component slot from the spec with its validated unavailable state', () => {
@@ -43,23 +44,67 @@ describe('WorkspaceCanvas', () => {
   })
 
   it('uses a registered renderer only when the backend reports the component available', () => {
-    const Probe = defineComponent({ props: { instance: { type: Object, required: true } }, setup: () => () => h('p', 'probe-rendered') })
     const validation = {
       ...unavailableValidation(),
       status: 'partial' as const,
       issues: [],
       components: [
-        { instance_id: 'counts', status: 'available' as const },
-        { instance_id: 'table', status: 'available' as const },
+        { instance_id: 'counts', status: 'available' as const, executable: true },
+        { instance_id: 'table', status: 'available' as const, executable: true },
       ],
     }
+    const spec = {
+      ...syntheticSpec,
+      data_requirements: { ...syntheticSpec.data_requirements, coverage_policy: 'allow_partial' as const },
+    }
     const wrapper = mount(WorkspaceCanvas, {
-      props: { spec: syntheticSpec, validation, catalog, renderers: new Map([['chart.distribution', Probe]]) },
+      props: { spec, validation, catalog, renderers: new Map([['chart.distribution', Probe]]) },
     })
     const [counts, table] = wrapper.findAll('[data-instance-id]')
     expect(counts!.attributes('data-state')).toBe('available')
     expect(counts!.text()).toContain('probe-rendered')
     expect(table!.attributes('data-state')).toBe('renderer_missing')
+    expect(table!.text()).not.toContain('probe-rendered')
+  })
+
+  it('blocks every available component when require_all policy fails', () => {
+    const validation = {
+      ...unavailableValidation(),
+      status: 'unavailable' as const,
+      components: [
+        { instance_id: 'counts', status: 'available' as const, executable: false },
+        { instance_id: 'table', status: 'unavailable' as const, executable: false },
+      ],
+    }
+    const wrapper = mount(WorkspaceCanvas, {
+      props: { spec: syntheticSpec, validation, catalog, renderers: new Map([['chart.distribution', Probe]]) },
+    })
+    const [counts] = wrapper.findAll('[data-instance-id]')
+    expect(counts!.attributes('data-state')).toBe('blocked_by_policy')
+    expect(counts!.text()).toContain('workspace policy')
+    expect(wrapper.text()).not.toContain('probe-rendered')
+  })
+
+  it('executes only the available component under allow_partial policy', () => {
+    const spec = {
+      ...syntheticSpec,
+      data_requirements: { ...syntheticSpec.data_requirements, coverage_policy: 'allow_partial' as const },
+    }
+    const validation = {
+      ...unavailableValidation(),
+      status: 'partial' as const,
+      components: [
+        { instance_id: 'counts', status: 'available' as const, executable: true },
+        { instance_id: 'table', status: 'unavailable' as const, executable: false },
+      ],
+    }
+    const wrapper = mount(WorkspaceCanvas, {
+      props: { spec, validation, catalog, renderers: new Map([['chart.distribution', Probe]]) },
+    })
+    const [counts, table] = wrapper.findAll('[data-instance-id]')
+    expect(counts!.attributes('data-state')).toBe('available')
+    expect(counts!.text()).toContain('probe-rendered')
+    expect(table!.attributes('data-state')).toBe('unavailable')
     expect(table!.text()).not.toContain('probe-rendered')
   })
 })

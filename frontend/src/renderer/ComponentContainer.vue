@@ -20,6 +20,7 @@ const presentation = computed<StatusPresentation>(
     ({
       available: { tone: 'success', label: 'Available' },
       unavailable: { tone: 'neutral', label: 'Unavailable' },
+      blocked_by_policy: { tone: 'warning', label: 'Blocked by workspace policy' },
       renderer_missing: { tone: 'error', label: 'No registered renderer' },
     })[props.state] as StatusPresentation,
 )
@@ -44,6 +45,9 @@ const presentation = computed<StatusPresentation>(
       <div v-else class="flex flex-col gap-2 text-sm text-text-secondary">
         <p v-if="state === 'renderer_missing'">
           The backend reports this component as available, but this frontend has no renderer for it.
+        </p>
+        <p v-else-if="state === 'blocked_by_policy'">
+          This component is ready, but the workspace policy does not authorize its execution.
         </p>
         <p v-else>No data is shown because this component cannot run in the current data mode.</p>
         <ul v-if="issues.length" class="list-disc pl-5 text-xs">

@@ -19,12 +19,19 @@ const props = withDefaults(
 
 // The canvas renders only what the backend validated. An invalid spec is never partially drawn.
 const isInvalid = computed(() => props.validation.status === 'invalid')
+const workspaceAllowsExecution = computed(() => ['ready', 'partial'].includes(props.validation.status))
 
 const cells = computed(() =>
   props.spec.components.map((instance, index) => {
     const backendState = props.validation.components.find((item) => item.instance_id === instance.instance_id)
     const renderer = resolveRenderer(instance.component_id, props.renderers)
-    let state: ContainerState = backendState?.status === 'available' ? 'available' : 'unavailable'
+    const executionAuthorized =
+      workspaceAllowsExecution.value && backendState?.status === 'available' && backendState.executable
+    let state: ContainerState = backendState?.status === 'available' && !executionAuthorized
+      ? 'blocked_by_policy'
+      : executionAuthorized
+        ? 'available'
+        : 'unavailable'
     if (state === 'available' && !renderer) state = 'renderer_missing'
     const prefix = `components[${index}]`
     const issues: ValidationIssue[] = props.validation.issues.filter(

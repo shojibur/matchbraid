@@ -7,7 +7,7 @@ function trackRequests(page: Page): string[] {
   return hosts
 }
 
-test('synthetic-mode Command Center reports real API status with AI disabled', async ({ page, request }) => {
+test('synthetic-mode Command Center reports real API status with AI disabled', async ({ page, request }, testInfo) => {
   const hosts = trackRequests(page)
   await page.goto('/')
 
@@ -23,7 +23,7 @@ test('synthetic-mode Command Center reports real API status with AI disabled', a
   expect(status.data.runtime_ai.status).toBe('disabled')
   expect(status.data.grid_mode.status).toBe('disabled')
 
-  await page.screenshot({ path: '../.local/e2e/command-center.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('command-center.png'), fullPage: true })
   expect(new Set(hosts)).toEqual(new Set(['127.0.0.1']))
 })
 

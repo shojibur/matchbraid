@@ -134,6 +134,7 @@ class ValidationIssue(BaseModel):
 class ComponentState(BaseModel):
     instance_id: str
     status: Literal["available", "unavailable", "invalid"]
+    executable: bool
 
 
 class WorkspaceValidation(BaseModel):
@@ -145,6 +146,21 @@ class WorkspaceValidation(BaseModel):
     dataset_status: DatasetStatus
     issues: list[ValidationIssue]
     components: list[ComponentState]
+
+
+def executable_instance_ids(validation: WorkspaceValidation) -> frozenset[str]:
+    """Return authorized component IDs from a fresh backend validation result.
+
+    Query endpoints must recompute validation for the persisted spec and current registry/data
+    state, then use this helper; client-supplied validation is never authorization.
+    """
+    if validation.status not in {"ready", "partial"}:
+        return frozenset()
+    return frozenset(
+        component.instance_id
+        for component in validation.components
+        if component.status == "available" and component.executable
+    )
 
 
 _PYDANTIC_CODES: dict[str, IssueCode] = {
@@ -500,7 +516,7 @@ def _availability(
             )
             requirements_ok = False
 
-    states: list[ComponentState] = []
+    component_availability: list[tuple[str, bool]] = []
     for index, instance in enumerate(spec.components):
         base = f"components[{index}]"
         available = True
@@ -515,16 +531,23 @@ def _availability(
         for capability_id in instance.required_capabilities:
             if registry.capabilities[capability_id].availability.synthetic != "available":
                 available = False
-        states.append(
-            ComponentState(instance_id=instance.instance_id, status="available" if available else "unavailable")
-        )
+        component_availability.append((instance.instance_id, available))
 
-    available_count = sum(state.status == "available" for state in states)
+    available_count = sum(available for _, available in component_availability)
     status: ValidationStatus
-    if requirements_ok and available_count == len(states):
+    if requirements_ok and available_count == len(component_availability):
         status = "ready"
     elif spec.data_requirements.coverage_policy == "allow_partial" and available_count > 0:
         status = "partial"
     else:
         status = "unavailable"
+    execution_allowed = status in {"ready", "partial"}
+    states = [
+        ComponentState(
+            instance_id=instance_id,
+            status="available" if available else "unavailable",
+            executable=execution_allowed and available,
+        )
+        for instance_id, available in component_availability
+    ]
     return status, states

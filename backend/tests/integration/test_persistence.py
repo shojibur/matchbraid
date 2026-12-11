@@ -86,10 +86,10 @@ def test_store_round_trip_revisions_and_conflicts(tmp_path: Path, example: Examp
 
 def test_saved_workspace_reopens_after_application_restart(tmp_path: Path, example: Example) -> None:
     settings = Settings.from_env({"MATCHBRAID_APP_DB": str(tmp_path / "app.sqlite")})
-    with TestClient(create_app(settings)) as first_run:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as first_run:
         created = first_run.post("/api/v1/workspaces", json=example("lol_pick_ban_explorer")).json()["data"]
 
-    with TestClient(create_app(settings)) as second_run:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as second_run:
         reopened = second_run.get(f"/api/v1/workspaces/{created['id']}").json()["data"]
         listed = second_run.get("/api/v1/workspaces").json()["data"]["items"]
 
@@ -102,7 +102,7 @@ def test_saved_workspace_reopens_after_application_restart(tmp_path: Path, examp
 def test_persisted_spec_contains_only_declarative_configuration(tmp_path: Path, example: Example) -> None:
     db_path = tmp_path / "app.sqlite"
     settings = Settings.from_env({"MATCHBRAID_APP_DB": str(db_path)})
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
         client.post("/api/v1/workspaces", json=example("valorant_map_performance"))
     with sqlite3.connect(db_path) as connection:
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}

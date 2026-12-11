@@ -52,6 +52,90 @@ def test_request_id_is_propagated_only_when_safe(client: TestClient) -> None:
     assert response.headers["x-request-id"] != "<script>"
 
 
+@pytest.mark.parametrize("host", ["evil.example", "localhost.evil.example", "127.0.0.1.evil.example", "localhost:bad"])
+def test_untrusted_or_malformed_host_is_rejected(client: TestClient, host: str) -> None:
+    assert_error(client.get("/api/v1/health", headers={"Host": host}), 400, "HOST_NOT_ALLOWED")
+
+
+@pytest.mark.parametrize("host", ["localhost", "localhost:5173", "127.0.0.1:8000", "[::1]", "[::1]:5173"])
+def test_loopback_hosts_are_allowed(client: TestClient, host: str) -> None:
+    assert assert_success(client.get("/api/v1/health", headers={"Host": host})) == {"status": "ok"}
+
+
+def test_unsafe_cross_origin_requests_are_rejected_without_state_changes(client: TestClient, example: Example) -> None:
+    assert_error(
+        client.post(
+            "/api/v1/workspaces",
+            json=example("lol_pick_ban_explorer"),
+            headers={"Origin": "http://attacker.example"},
+        ),
+        403,
+        "ORIGIN_NOT_ALLOWED",
+    )
+    assert assert_success(client.get("/api/v1/workspaces"))["items"] == []
+
+    created = assert_success(client.post("/api/v1/workspaces", json=example("lol_pick_ban_explorer")), 201)
+    workspace_id = created["id"]
+    changed = example("lol_pick_ban_explorer")
+    changed["workspace"]["title"] = "Must not be saved"
+    assert_error(
+        client.put(
+            f"/api/v1/workspaces/{workspace_id}",
+            params={"expected_revision": 1},
+            json=changed,
+            headers={"Origin": "http://attacker.example"},
+        ),
+        403,
+        "ORIGIN_NOT_ALLOWED",
+    )
+    assert_error(
+        client.delete(f"/api/v1/workspaces/{workspace_id}", headers={"Origin": "http://attacker.example"}),
+        403,
+        "ORIGIN_NOT_ALLOWED",
+    )
+    assert_error(
+        client.patch(
+            f"/api/v1/workspaces/{workspace_id}",
+            json=changed,
+            headers={"Origin": "http://attacker.example"},
+        ),
+        403,
+        "ORIGIN_NOT_ALLOWED",
+    )
+    reopened = assert_success(client.get(f"/api/v1/workspaces/{workspace_id}"))
+    assert reopened["spec"]["workspace"]["title"] != "Must not be saved"
+
+
+def test_loopback_origins_and_non_browser_requests_are_allowed(client: TestClient, example: Example) -> None:
+    same_origin = client.post(
+        "/api/v1/workspaces",
+        json=example("lol_pick_ban_explorer"),
+        headers={"Origin": "http://127.0.0.1"},
+    )
+    assert_success(same_origin, 201)
+    configured_vite_origin = client.post(
+        "/api/v1/workspaces",
+        json=example("fearless_draft"),
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert_success(configured_vite_origin, 201)
+    assert_success(client.post("/api/v1/workspaces", json=example("valorant_map_performance")), 201)
+
+
+def test_cross_site_fetch_without_origin_is_rejected(client: TestClient) -> None:
+    assert_error(
+        client.post("/api/v1/workspaces/validate", json={}, headers={"Sec-Fetch-Site": "cross-site"}),
+        403,
+        "ORIGIN_NOT_ALLOWED",
+    )
+
+
+def test_foreign_origin_get_is_served_without_cors_permission(client: TestClient) -> None:
+    response = client.get("/api/v1/health", headers={"Origin": "http://attacker.example"})
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
+
+
 def test_games_and_dataset_status_report_synthetic_mode_without_data(client: TestClient) -> None:
     games = assert_success(client.get("/api/v1/games"))
     assert [game["game_id"] for game in games] == ["lol", "valorant"]
@@ -216,7 +300,7 @@ def test_unhandled_errors_do_not_leak_details(settings: Settings) -> None:
     def explode() -> None:
         raise RuntimeError("synthetic-secret-detail /private/path")
 
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False) as client:
         response = client.get("/api/v1/explode")
     assert_error(response, 500, "INTERNAL_ERROR")
     assert "synthetic-secret-detail" not in response.text
