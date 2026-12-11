@@ -136,18 +136,22 @@ def test_foreign_origin_get_is_served_without_cors_permission(client: TestClient
     assert "access-control-allow-origin" not in response.headers
 
 
-def test_games_and_dataset_status_report_synthetic_mode_without_data(client: TestClient) -> None:
+def test_games_and_dataset_status_report_only_the_implemented_synthetic_dataset(client: TestClient) -> None:
     games = assert_success(client.get("/api/v1/games"))
     assert [game["game_id"] for game in games] == ["lol", "valorant"]
 
-    statuses = assert_success(client.get("/api/v1/datasets/status"))
-    assert {item["game"] for item in statuses} == {"lol", "valorant"}
-    for item in statuses:
+    statuses = {item["game"]: item for item in assert_success(client.get("/api/v1/datasets/status"))}
+    assert set(statuses) == {"lol", "valorant"}
+    for item in statuses.values():
         assert item["data_mode"] == "synthetic"
-        assert item["status"] == "not_configured"
-        assert item["dataset_version"] is None
         assert item["grid_mode"]["status"] == "disabled"
-        assert item["capability_coverage"]["available"] == 0
+    # One metric works, so LoL is partial, not ready; VALORANT has no dataset at all.
+    assert statuses["lol"]["status"] == "partial"
+    assert statuses["lol"]["dataset_version"] == "synthetic-lol-draft-v1"
+    assert statuses["lol"]["capability_coverage"]["available"] == 4
+    assert statuses["valorant"]["status"] == "not_configured"
+    assert statuses["valorant"]["dataset_version"] is None
+    assert statuses["valorant"]["capability_coverage"]["available"] == 0
 
     lol_only = assert_success(client.get("/api/v1/datasets/status", params={"game": "lol"}))
     assert [item["game"] for item in lol_only] == ["lol"]
@@ -156,13 +160,17 @@ def test_games_and_dataset_status_report_synthetic_mode_without_data(client: Tes
 def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> None:
     capabilities = assert_success(client.get("/api/v1/capabilities"))
     assert len(capabilities) == 43
-    assert all(item["availability"]["synthetic"] != "available" for item in capabilities)
+    available = {item["capability_id"] for item in capabilities if item["availability"]["synthetic"] == "available"}
+    assert available == {"CAP-LOL-001", "CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"}
+    assert all(item["availability"]["grid"] in {"unverified", "unsupported"} for item in capabilities)
     lol = assert_success(client.get("/api/v1/capabilities", params={"game": "lol"}))
     assert all(item["game"] == "lol" for item in lol)
 
     metrics = assert_success(client.get("/api/v1/metrics"))
     assert {item["metric_id"] for item in metrics} == {"lol.draft.observed-counts.v1", "val.map.outcome-counts.v1"}
-    assert all(item["availability"]["synthetic"] == "unavailable" for item in metrics)
+    synthetic = {item["metric_id"]: item["availability"]["synthetic"] for item in metrics}
+    assert synthetic == {"lol.draft.observed-counts.v1": "available", "val.map.outcome-counts.v1": "unavailable"}
+    assert all(item["availability"]["grid"] == "unverified" for item in metrics)
 
     components = assert_success(client.get("/api/v1/components", params={"game": "valorant"}))
     assert "draft.selection-board" not in {item["component_id"] for item in components}
@@ -179,12 +187,12 @@ def test_unknown_game_is_a_typed_request_error(client: TestClient) -> None:
 
 def test_predefined_tools_use_the_shared_contract(client: TestClient) -> None:
     tools = assert_success(client.get("/api/v1/predefined-tools"))
-    assert {tool["game"] for tool in tools} == {"lol", "valorant"}
+    expected = {"lol-opponent-pick-ban-explorer": "ready", "valorant-map-performance-review": "unavailable"}
+    assert {tool["tool_id"]: tool["validation_status"] for tool in tools} == expected
     for tool in tools:
-        assert tool["validation_status"] == "unavailable"
         assert tool["spec"]["workspace"]["origin"]["kind"] == "predefined_tool"
         validation = assert_success(client.post("/api/v1/workspaces/validate", json=tool["spec"]))
-        assert validation["status"] == "unavailable"
+        assert validation["status"] == expected[tool["tool_id"]]
 
 
 def test_validate_endpoint_distinguishes_invalid_from_unavailable(client: TestClient, example: Example) -> None:
@@ -225,7 +233,7 @@ def test_workspace_crud_with_optimistic_revisions(client: TestClient, example: E
     workspace_id = created["id"]
     assert created["revision"] == 1
     assert created["spec"]["workspace"]["id"] == workspace_id
-    assert created["validation"]["status"] == "unavailable"
+    assert created["validation"]["status"] == "ready"
     assert created["content_digest"] == created["validation"]["spec_digest"]
 
     opened = assert_success(client.get(f"/api/v1/workspaces/{workspace_id}"))
@@ -249,7 +257,7 @@ def test_workspace_crud_with_optimistic_revisions(client: TestClient, example: E
 
     listing = assert_success(client.get("/api/v1/workspaces", params={"q": "opponent review"}))
     assert [item["id"] for item in listing["items"]] == [workspace_id]
-    assert listing["items"][0]["validation_status"] == "unavailable"
+    assert listing["items"][0]["validation_status"] == "ready"
 
     deleted = assert_success(client.delete(f"/api/v1/workspaces/{workspace_id}"))
     assert deleted == {"id": workspace_id, "deleted": True}
@@ -332,6 +340,9 @@ def test_openapi_contract_exposes_only_registered_operations() -> None:
         "/api/v1/workspaces",
         "/api/v1/workspaces/validate",
         "/api/v1/workspaces/{workspace_id}",
+        "/api/v1/filter-options",
+        "/api/v1/queries",
+        "/api/v1/evidence/{evidence_ref}",
     }
     for path in ("/api/v1/workspaces", "/api/v1/workspaces/validate"):
         body = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]

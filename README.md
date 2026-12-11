@@ -2,7 +2,7 @@
 
 **Build your advantage.**
 
-MatchBraid is an early-stage esports intelligence and coaching platform. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. Milestone M1, the shared platform foundation, runs locally in synthetic mode; no analytical feature is implemented yet.
+MatchBraid is an early-stage esports intelligence and coaching platform. It aims to help coaches investigate match evidence and prepare reusable, data-grounded workflows. It runs locally in synthetic mode. The first analytical workspace, the League of Legends Opponent Champion Pick & Ban Explorer (M2), works end to end on independently authored synthetic data only.
 
 ## Product direction
 
@@ -23,14 +23,16 @@ These are plans, not implemented capabilities or validated findings. Evidence, l
 
 ## Project status
 
-What works now (M1):
+What works now (M1 platform, M2 first analytical workspace):
 
 - A FastAPI backend with typed `/api/v1` catalog and workspace endpoints, strict `WorkspaceSpec` v1 validation, shared registries, and SQLite persistence with versioned migrations and optimistic revisions.
 - A Vue 3 Command Center with a persistent synthetic-mode banner, runtime AI status, data and capability readiness, and creating, opening, editing, and validating workspaces. It is rendered from validated specs by a shared renderer.
+- **Opponent Champion Pick & Ban Explorer** (predefined tool): the registered metric `lol.draft.observed-counts.v1` counts observed picks and bans per champion in eligible games, filtered by opponent and patch. One deterministic in-memory DuckDB query path feeds both a distribution chart and a table. Each result reports eligible and excluded games with exclusion reasons and opens an Evidence DNA drawer. Filter selections can be saved into the workspace and reopened.
+- `POST /api/v1/queries` re-checks the persisted workspace (revision, digest, validation, execution authorization, filter values) before running a metric; `GET /api/v1/evidence/{ref}` resolves the exact executed query; `GET /api/v1/filter-options` lists valid filter values from the dataset.
 
 Not yet available:
 
-- Every analytical component, metric, and capability is registered but reports **unavailable**. No statistic is computed or displayed; the first one (opponent pick/ban counts) is M2.
+- Only that metric, its two components, and four LoL capabilities are available, and only in synthetic mode; League of Legends readiness is therefore reported as partial. All other capabilities, Fearless Draft, and VALORANT remain unavailable. Synthetic results describe fictional teams and say nothing about real teams.
 - Runtime AI is disabled.
 - Real GRID mode is hard-disabled. A bounded, owner-authorized local validation passed the metadata inventory, but the first feed check failed unresolved schema/reconciliation checks, so no metric has been validated on real records.
 
@@ -60,7 +62,7 @@ All services bind to `127.0.0.1` only; there is no authentication, so never expo
 - [`docs/DATA_GOVERNANCE.md`](docs/DATA_GOVERNANCE.md) documents data authorization, provenance, and GRID restrictions.
 - [`docs/DATA_SPEC.md`](docs/DATA_SPEC.md) records preliminary GRID capabilities, the bounded validation procedure, and current safe validation findings; it does not claim that metrics have been validated on match records.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) defines module boundaries, the shared execution pipeline, API and persistence contracts, and the locked dependency baseline.
-- [`docs/WORKSPACE_SPEC.md`](docs/WORKSPACE_SPEC.md) defines the declarative `WorkspaceSpec` v1 contract (implemented in M1) with synthetic examples.
+- [`docs/WORKSPACE_SPEC.md`](docs/WORKSPACE_SPEC.md) defines the declarative `WorkspaceSpec` v1 contract (implemented in M1), the query/evidence execution rules, and synthetic examples.
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) describes the repository layout, configuration, run and test commands, CI, milestones, and the real-data gate.
 - [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) describes a proposed analytical workflow, not an implemented system.
 - [`AI_SHOWCASE.md`](AI_SHOWCASE.md) records verified JetBrains-assisted work and development evidence.

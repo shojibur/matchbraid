@@ -1,0 +1,85 @@
+"""Evidence DNA: one record per executed query, addressed by an opaque application reference.
+
+The reference is a digest of the exact execution context (workspace revision and digest, component,
+metric and calculation version, dataset version, applied filters, and parameters), so the record
+always describes the query that actually ran. Records live in a small bounded in-memory store; a
+reference never encodes a file path or source identifier and is lost on restart (clients re-query).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import threading
+from collections import OrderedDict
+from typing import Literal
+
+from pydantic import BaseModel
+
+from matchbraid.analytics.lol_draft import SampleSummary, SourceReference
+from matchbraid.registries import EvidenceClassification
+from matchbraid.workspaces.spec import canonical_json
+
+EVIDENCE_REF_PATTERN = re.compile(r"^ev_[a-f0-9]{40}$")
+MAX_EVIDENCE_RECORDS = 512
+
+
+class AppliedFilter(BaseModel):
+    filter_id: str
+    kind: str
+    label: str
+    value: str | None
+    value_label: str | None
+
+
+class EvidenceRecord(BaseModel):
+    evidence_ref: str
+    classification: EvidenceClassification
+    data_mode: Literal["synthetic"]
+    synthetic: bool
+    metric_id: str
+    metric_name: str
+    metric_version: int
+    calculation_version: str
+    calculation_definition: str
+    unit_of_analysis: str
+    eligibility_policy: list[str]
+    dataset_id: str
+    dataset_version: str
+    dataset_digest: str
+    registry_version: str
+    workspace_id: str
+    workspace_revision: int
+    spec_digest: str
+    instance_id: str
+    component_id: str
+    applied_filters: list[AppliedFilter]
+    parameters: dict[str, object]
+    sample: SampleSummary
+    source_references: list[SourceReference]
+    source_references_truncated: bool
+    limitations: list[str]
+
+
+def evidence_ref(context: dict[str, object]) -> str:
+    return "ev_" + hashlib.sha256(canonical_json(context).encode("utf-8")).hexdigest()[:40]
+
+
+class EvidenceStore:
+    def __init__(self, capacity: int = MAX_EVIDENCE_RECORDS) -> None:
+        self._capacity = capacity
+        self._records: OrderedDict[str, EvidenceRecord] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def put(self, record: EvidenceRecord) -> None:
+        with self._lock:
+            self._records[record.evidence_ref] = record
+            self._records.move_to_end(record.evidence_ref)
+            while len(self._records) > self._capacity:
+                self._records.popitem(last=False)
+
+    def get(self, reference: str) -> EvidenceRecord | None:
+        if not EVIDENCE_REF_PATTERN.fullmatch(reference):
+            return None
+        with self._lock:
+            return self._records.get(reference)

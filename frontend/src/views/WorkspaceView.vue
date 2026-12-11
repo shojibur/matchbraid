@@ -2,8 +2,17 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { ApiError, type ComponentEntry, type WorkspaceRecord, type WorkspaceValidation } from '@/api/client'
+import { useWorkspaceQueries } from '@/analytics/useWorkspaceQueries'
+import {
+  ApiError,
+  type ComponentEntry,
+  type FilterOption,
+  type WorkspaceRecord,
+  type WorkspaceValidation,
+} from '@/api/client'
 import { useApi } from '@/api/inject'
+import ContextFilterBar from '@/components/analytics/ContextFilterBar.vue'
+import EvidenceDrawer from '@/components/analytics/EvidenceDrawer.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
@@ -23,6 +32,10 @@ const status = ref<'loading' | 'ready' | 'error'>('loading')
 const loadError = ref<ApiError | null>(null)
 const record = ref<WorkspaceRecord | null>(null)
 const catalog = ref<ComponentEntry[]>([])
+const filterOptions = ref<Record<string, FilterOption[]>>({})
+const evidenceRef = ref<string | null>(null)
+const filterMessage = ref<string | null>(null)
+const queries = useWorkspaceQueries(api, record)
 
 // Specification editor (transient UI state, never persisted until an explicit save).
 const draft = ref('')
@@ -50,7 +63,11 @@ async function load(): Promise<void> {
   loadError.value = null
   try {
     const opened = await api.getWorkspace(props.id)
-    catalog.value = await api.components(opened.spec.workspace.game)
+    const game = opened.spec.workspace.game
+    const [components, options] = await Promise.all([api.components(game), api.filterOptions(game)])
+    catalog.value = components
+    filterOptions.value = options.find((entry) => entry.game === game)?.options ?? {}
+    evidenceRef.value = null
     record.value = opened
     resetDraft()
     status.value = 'ready'
@@ -122,6 +139,29 @@ async function deleteWorkspace(): Promise<void> {
 }
 
 const isConflict = computed(() => actionError.value?.code === 'REVISION_CONFLICT')
+
+const hasQueries = computed(() => queries.executable.value.length > 0)
+
+/** Persist the active filter values as the shared filter defaults (a normal revisioned save). */
+async function saveFilters(): Promise<void> {
+  if (!record.value) return
+  filterMessage.value = null
+  actionError.value = null
+  saving.value = true
+  try {
+    // A plain JSON copy: the record is reactive, and structured cloning a reactive proxy throws.
+    const spec = JSON.parse(JSON.stringify(record.value.spec)) as WorkspaceRecord['spec']
+    for (const shared of spec.shared_filters) shared.default = queries.values.value[shared.filter_id] ?? null
+    const updated = await api.updateWorkspace(record.value.id, record.value.revision, spec)
+    record.value = updated
+    resetDraft()
+    filterMessage.value = `Filters saved as revision ${updated.revision}.`
+  } catch (caught) {
+    actionError.value = asError(caught)
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
@@ -162,7 +202,42 @@ const isConflict = computed(() => actionError.value?.code === 'REVISION_CONFLICT
       </Button>
     </div>
 
-    <WorkspaceCanvas v-if="tab === 'canvas'" :spec="record.spec" :validation="record.validation" :catalog="catalog" />
+    <section v-if="tab === 'canvas'" class="flex flex-col gap-3" aria-label="Workspace canvas">
+      <div v-if="record.spec.shared_filters.length" class="flex flex-wrap items-end gap-2">
+        <ContextFilterBar
+          :filters="record.spec.shared_filters"
+          :options="filterOptions"
+          :values="queries.values.value"
+          :disabled="!hasQueries"
+          @change="(filterId, value) => queries.setFilter(filterId, value)"
+          @reset="queries.reset"
+        />
+        <Button
+          v-if="hasQueries"
+          variant="outline"
+          size="sm"
+          :disabled="!queries.dirty.value || saving"
+          data-testid="save-filters"
+          @click="saveFilters"
+        >
+          Save filters
+        </Button>
+      </div>
+      <p v-if="filterMessage" role="status" class="text-sm text-success" data-testid="filters-saved">{{ filterMessage }}</p>
+      <ErrorState
+        v-if="actionError && tab === 'canvas'"
+        :title="isConflict ? 'This workspace changed since you opened it' : 'The request failed'"
+        :error="actionError"
+        :retry="isConflict ? load : undefined"
+      />
+      <WorkspaceCanvas
+        :spec="record.spec"
+        :validation="record.validation"
+        :catalog="catalog"
+        :queries="queries.states.value"
+        @inspect-evidence="evidenceRef = $event"
+      />
+    </section>
 
     <section v-else class="flex flex-col gap-3" aria-label="Specification editor">
       <p class="text-sm text-text-secondary">
@@ -210,5 +285,6 @@ const isConflict = computed(() => actionError.value?.code === 'REVISION_CONFLICT
         </ul>
       </div>
     </section>
+    <EvidenceDrawer :evidence-ref="evidenceRef" @close="evidenceRef = null" />
   </div>
 </template>

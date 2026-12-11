@@ -9,11 +9,11 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1 (application initialization and shared platform foundation) implemented and verified locally in synthetic mode. Real GRID mode stays disabled: the bounded validation's first feed check failed, and no metric is validated on real records.
+- **Current phase:** M2 (first end-to-end analytical workspace, LoL Opponent Champion Pick & Ban Explorer) implemented and verified locally on independently authored synthetic data. Real GRID mode stays disabled: the bounded validation's first feed check failed, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
-- **Junie:** Used for repository, documentation, and implementation work: reviewing project files and official guidance, drafting governance and specifications, and implementing and testing the M1 platform foundation (see the task log). No analytical feature has been implemented yet.
+- **Junie:** Used for repository, documentation, and implementation work: reviewing project files and official guidance, drafting governance and specifications, and implementing and testing the M1 platform foundation and the M2 synthetic pick/ban workspace (see the task log). No analytical result has been produced from real data.
 - **PyCharm Pro:** Primary IDE. During M1, PyCharm itself detected `backend/pyproject.toml` and generated `.idea/matchbraid@1.iml` (source root `backend/src`, `.venv` excluded), registering it in `.idea/modules.xml`. That IDE-generated configuration is preserved; it was not written by hand.
 - **JetBrains Air:** Intended agent workflow/interface for coordinating coding agents and reviewing changes. No `.air` project configuration or Air development workflow has been verified.
 
@@ -31,6 +31,14 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-11 — M2 first end-to-end analytical workspace (synthetic)
+
+- **Work:** Junie implemented the LoL Opponent Champion Pick & Ban Explorer on the existing WorkspaceSpec, registries, and renderer. It added a hand-authored synthetic draft dataset with deliberate invalid, unfinished, incomplete, duplicate, unknown-reference and mis-attributed cases, plus an explicit per-game eligibility policy. The registered metric `lol.draft.observed-counts.v1` runs through parameterized queries on an in-memory DuckDB store. New endpoints: `POST /queries` (which re-checks the persisted revision, digest, validation, authorization, and filter options), `GET /evidence/{ref}` (opaque, bounded in-memory Evidence DNA), and `GET /filter-options`. On the frontend it added one query composable with stale-response protection and reusable filter bar, chart, table, shared query-state, and evidence-drawer components.
+- **Decisions:** The registry marks only this metric, its two components, and four capabilities available, and only in synthetic mode, so LoL reports `partial` and GRID stays `unverified`. The chart is an accessible HTML bar list, not ECharts, because a count distribution did not need a charting library. PyArrow, zstandard, and Grid Layout Plus remain deferred.
+- **Challenge found by testing:** The first browser run showed that saving filters silently did nothing: copying Vue's reactive spec with `structuredClone` threw before the request, outside the error handling. Junie switched to a plain JSON copy inside the error handling and added a frontend regression test.
+- **Validation (local):** Backend: 183 tests passed; Ruff, format, and strict mypy are clean. Frontend: 32 tests passed; lint, type check, and production build pass. Playwright: 3 journeys passed, including open, filter by opponent and patch, Evidence DNA, save, reopen, and reset. Expected counts were derived by hand from the fixture. Docker Compose: healthy services, a query and evidence through the proxy, and Host 400 / cross-origin 403 checks. OpenAPI and TypeScript types regenerated; GRID discovery suite: 37 tests passed.
+- **Status:** Synthetic correctness does not establish real GRID compatibility. Real GRID mode stays disabled, no real records were accessed, and nothing was committed. The GitHub CI result for this work is not yet known.
 
 ### 2026-12-10 — M1 application initialization and shared platform foundation
 

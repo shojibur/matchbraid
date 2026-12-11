@@ -23,6 +23,14 @@ export type WorkspaceSummary = Schemas['WorkspaceSummary']
 export type WorkspaceValidation = Schemas['WorkspaceValidation']
 export type ValidationIssue = Schemas['ValidationIssue']
 export type ValidationStatus = WorkspaceValidation['status']
+export type SharedFilter = Schemas['SharedFilter']
+export type FilterOption = Schemas['FilterOption']
+export type FilterOptions = Schemas['FilterOptions']
+export type QueryRequest = Schemas['QueryRequest']
+export type QueryResult = Schemas['QueryResult']
+export type ChampionCount = Schemas['ChampionCount']
+export type SampleSummary = Schemas['SampleSummary']
+export type EvidenceRecord = Schemas['EvidenceRecord']
 
 /** Error codes produced by the client itself when no typed server error is available. */
 export type ClientErrorCode = 'NETWORK_UNAVAILABLE' | 'UNEXPECTED_RESPONSE'
@@ -140,6 +148,11 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
      */
     validateWorkspace: (candidate: unknown) =>
       unwrap(client.POST('/api/v1/workspaces/validate', { body: candidate as WorkspaceSpec })),
+    filterOptions: (gameId?: GameId) => unwrap(client.GET('/api/v1/filter-options', game(gameId))),
+    /** Run one component's registered metric; the server re-checks the persisted workspace first. */
+    query: (body: QueryRequest) => unwrap(client.POST('/api/v1/queries', { body })),
+    evidence: (reference: string) =>
+      unwrap(client.GET('/api/v1/evidence/{evidence_ref}', { params: { path: { evidence_ref: reference } } })),
   }
 }
 

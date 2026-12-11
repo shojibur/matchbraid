@@ -22,6 +22,7 @@ from tests.conftest import EXAMPLE_NAMES, load_example
 Example = Callable[[str], dict[str, Any]]
 WORKSPACE_SPEC_DOC = Path(__file__).parents[3] / "docs" / "WORKSPACE_SPEC.md"
 AVAILABLE = Availability(synthetic="available", grid="unverified", reason="synthetic_test_fixture")
+UNAVAILABLE = Availability(synthetic="unavailable", grid="unverified", reason="synthetic_test_fixture")
 
 
 def validate(raw: object, registry: Registry | None = None) -> WorkspaceValidation:
@@ -33,19 +34,26 @@ def codes(validation: WorkspaceValidation) -> set[IssueCode]:
 
 
 def registry_with_available(*, components: set[str], metrics: set[str], capabilities: set[str]) -> Registry:
+    """Exactly the listed entries are available; every other entry is unavailable (or unsupported)."""
     base = default_registry()
+
+    def pick(key: str, wanted: set[str], current: Availability) -> Availability:
+        if key in wanted:
+            return AVAILABLE
+        return current if current.synthetic == "unsupported" else UNAVAILABLE
+
     return dataclasses.replace(
         base,
         components={
-            key: dataclasses.replace(value, availability=AVAILABLE) if key in components else value
+            key: dataclasses.replace(value, availability=pick(key, components, value.availability))
             for key, value in base.components.items()
         },
         metrics={
-            key: value.model_copy(update={"availability": AVAILABLE}) if key in metrics else value
+            key: value.model_copy(update={"availability": pick(key, metrics, value.availability)})
             for key, value in base.metrics.items()
         },
         capabilities={
-            key: value.model_copy(update={"availability": AVAILABLE}) if key in capabilities else value
+            key: value.model_copy(update={"availability": pick(key, capabilities, value.availability)})
             for key, value in base.capabilities.items()
         },
     )
@@ -57,15 +65,28 @@ def test_fixtures_match_the_documented_examples() -> None:
     assert documented == [load_example(name) for name in EXAMPLE_NAMES]
 
 
+# Only the LoL observed pick/ban metric is implemented (synthetic mode); other examples stay unavailable.
+_EXPECTED_EXAMPLE_STATUS = {
+    "lol_pick_ban_explorer": ("ready", "partial", "synthetic-lol-draft-v1"),
+    "fearless_draft": ("unavailable", "partial", "synthetic-lol-draft-v1"),
+    "valorant_map_performance": ("unavailable", "not_configured", None),
+    "ai_generated_custom": ("ready", "partial", "synthetic-lol-draft-v1"),
+}
+
+
 @pytest.mark.parametrize("name", EXAMPLE_NAMES)
-def test_documented_examples_are_structurally_valid_but_not_executable_in_m1(name: str) -> None:
+def test_documented_examples_validate_to_their_honest_current_status(name: str) -> None:
     validation, spec = validate_workspace(load_example(name), default_registry())
     assert spec is not None
-    assert validation.status == "unavailable"
+    status, dataset_status, dataset_version = _EXPECTED_EXAMPLE_STATUS[name]
+    assert validation.status == status
     assert all(issue.severity == "unavailable" for issue in validation.issues)
-    assert {state.status for state in validation.components} == {"unavailable"}
+    expected_component = "available" if status == "ready" else "unavailable"
+    assert {state.status for state in validation.components} == {expected_component}
+    assert all(state.executable == (status == "ready") for state in validation.components)
     assert validation.spec_digest == spec_digest(spec)
-    assert validation.dataset_status == "not_configured"
+    assert validation.dataset_status == dataset_status
+    assert validation.dataset_version == dataset_version
 
 
 def test_all_examples_share_one_contract() -> None:
@@ -310,7 +331,7 @@ def test_executable_code_and_sql_are_rejected(example: Example, text: str) -> No
 def test_ordinary_coaching_prose_is_not_flagged(example: Example, text: str) -> None:
     spec = example("lol_pick_ban_explorer")
     spec["workspace"]["description"] = text
-    assert validate(spec).status == "unavailable"
+    assert validate(spec).status == "ready"
 
 
 def test_excessive_sizes_are_rejected(example: Example) -> None:

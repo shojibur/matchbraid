@@ -1,6 +1,6 @@
 # MatchBraid Development Plan
 
-**Status:** M1 is implemented and verified locally in synthetic mode (see [§4](#4-testing-and-ci) for results). The layout below is the actual repository. Modules listed under *planned* are created only when a milestone gives them a real responsibility. Architecture and contracts: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`WORKSPACE_SPEC.md`](WORKSPACE_SPEC.md).
+**Status:** M1 and M2 are implemented and verified locally in synthetic mode (see [§4](#4-testing-and-ci) for results). The layout below is the actual repository. Modules listed under *planned* are created only when a milestone gives them a real responsibility. Architecture and contracts: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`WORKSPACE_SPEC.md`](WORKSPACE_SPEC.md).
 
 ## 1. Repository layout
 
@@ -15,7 +15,8 @@ matchbraid/
 │   │   ├── db.py                  # SQLite engine and Alembic upgrade/readiness
 │   │   ├── observability.py       # structured JSON logging (allowlisted fields)
 │   │   ├── registries.py          # games, capabilities, metrics, components, filters, interactions
-│   │   ├── api/                   # /api/v1 routes, envelopes/typed errors, request-ID and size-limit middleware
+│   │   ├── api/                   # /api/v1 routes (catalog/workspaces; query_routes: queries, evidence, filter options), envelopes, middleware
+│   │   ├── analytics/             # in-memory DuckDB store, LoL draft eligibility + metric, metric bindings, Evidence DNA store, synthetic fixture
 │   │   ├── migrations/            # Alembic environment and versioned migrations
 │   │   └── workspaces/            # WorkspaceSpec v1, validation, SQLite store, predefined_tools/*.json
 │   └── tests/                     # unit/, contract/, integration/, fixtures/synthetic/*.json
@@ -23,7 +24,8 @@ matchbraid/
 │   ├── openapi.json               # exported backend contract (generated, committed)
 │   ├── src/
 │   │   ├── api/                   # schema.d.ts generated from openapi.json; typed client and error normalization
-│   │   ├── components/            # shell, headers, state components, DataQualityIndicator; ui/ = shadcn-vue source
+│   │   ├── analytics/             # useWorkspaceQueries: authorized requery, stale-response protection, filter state
+│   │   ├── components/            # shell, headers, state components, DataQualityIndicator; analytics/ = filter bar, chart, table, evidence drawer; ui/ = shadcn-vue source
 │   │   ├── renderer/              # WorkspaceCanvas, ComponentContainer, renderer registry
 │   │   ├── stores/                # Pinia: transient UI state and API connection status only
 │   │   ├── composables/           # per-view async server data
@@ -35,7 +37,7 @@ matchbraid/
 └── .github/workflows/ci.yml       # synthetic-only CI
 ```
 
-Planned, not created yet: `sources`, `ingestion`, `adapters/{lol,valorant}`, `reconciliation`, `analytics`, `evidence` (M2–M3), `draft_rules/lol` (M4), `ai/providers` (M5), `coaching` (M7), and frontend `games/`.
+Planned, not created yet: `sources`, `ingestion`, `adapters/{lol,valorant}`, `reconciliation` (real-data work, M3), `draft_rules/lol` (M4), `ai/providers` (M5), `coaching` (M7), and frontend `games/`.
 
 Synthetic fixture files must use `.json` or in-test data: the repository ignores `*.jsonl`, `*.zst`, `*.parquet`, `*.sqlite`, and `*.duckdb` as restricted-data safeguards. Do not add Git exceptions for those formats.
 
@@ -52,7 +54,7 @@ All settings are non-secret and documented with defaults in [`.env.example`](../
 | `MATCHBRAID_CORS_ORIGINS` | `http://127.0.0.1:5173,http://localhost:5173` | Loopback `http` origins only. |
 | `MATCHBRAID_WEB_PORT` / `MATCHBRAID_API_URL` | `5173` / `http://127.0.0.1:8000` | Vite dev/preview port and `/api` proxy target. |
 | `STL_DATA_DIR` | `../stl-hackathon-2026-grid-starter` | Used only by `tools/grid_validation`; never read by the application or mounted in Docker. |
-| `MATCHBRAID_ANALYTICS_DIR` | planned (M2+) | External derived DuckDB/Parquet store, never inside the repository or AI context. |
+| `MATCHBRAID_ANALYTICS_DIR` | not used yet | M2 keeps its synthetic analytical store in memory. A future external derived DuckDB/Parquet store must never be inside the repository or AI context. |
 
 ## 3. Running the application
 
@@ -79,12 +81,14 @@ After any API model change, regenerate the frontend contract with `pnpm gen:api:
 | Backend | `cd backend && uv run --frozen pytest -q` | Config/security, registries, WorkspaceSpec validation, API contract, persistence, migrations, restart reopen. |
 | Backend quality | `uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy` | Lint, format, strict typing. |
 | Frontend | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | ESLint, `vue-tsc` strict, Vitest (components, client, renderer, stores, Command Center), production build. |
-| End-to-end | `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm test` | Starts the real backend (throwaway DB in `.local/e2e/`) and the production build; synthetic status, AI-disabled operation, create/save/reopen, invalid-spec rejection, loopback-only requests. |
+| End-to-end | `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm test` | Starts the real backend (throwaway DB in `.local/e2e/`) and the production build; synthetic status, AI-disabled operation, create/save/reopen, invalid-spec rejection, the pick/ban explorer (filters, Evidence DNA, save filters, reopen, reset), loopback-only requests. |
 | Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Existing synthetic-only utility tests (37). |
 
 M1 local results (2026-12-10): backend 120 passed; Ruff, format, and strict mypy clean; frontend 20 passed, with lint, type-check, and production build passing; Playwright 2 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, ports bound to `127.0.0.1`, a workspace survived an API restart, and `MATCHBRAID_DATA_MODE=grid` exited with code 2.
 
-[`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. It has not run on GitHub yet because nothing is pushed. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
+M2 local results (2026-12-11): backend 183 passed; Ruff, format, and strict mypy clean; frontend 32 passed, with lint, type-check, and production build passing; Playwright 3 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, a query and its evidence resolved through the proxy, bad Host 400, cross-origin query 403.
+
+[`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. The owner reported that all five jobs passed on GitHub for M1 commit `4cb338a`; M2 changes have not run on GitHub. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 
 ## 5. Milestones
 

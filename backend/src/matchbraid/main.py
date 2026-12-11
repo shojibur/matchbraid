@@ -13,8 +13,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from matchbraid import __version__
+from matchbraid.analytics import synthetic_lol_draft
+from matchbraid.analytics.evidence import EvidenceStore
+from matchbraid.analytics.lol_draft import LolDraftAnalytics
+from matchbraid.analytics.metrics import bind_implementations, lol_draft_observed_counts
 from matchbraid.api.envelopes import install_error_handlers
 from matchbraid.api.middleware import LocalRequestGuardMiddleware, RequestContextMiddleware
+from matchbraid.api.query_routes import router as query_router
 from matchbraid.api.routes import router
 from matchbraid.config import ConfigError, Settings
 from matchbraid.db import create_app_engine, upgrade_to_head
@@ -28,6 +33,10 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     active_settings = settings or Settings.from_env()
     active_registry = registry or default_registry()
     predefined_tools = load_predefined_tools(active_registry)
+    # Synthetic mode only: the analytical store is in memory and loaded from independently authored
+    # fixtures. Real GRID data is never loaded here (configuration already rejects GRID mode).
+    lol_draft = LolDraftAnalytics(synthetic_lol_draft.load())
+    metric_implementations = bind_implementations(active_registry, [lol_draft_observed_counts(lol_draft)])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -52,8 +61,11 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     app.state.settings = active_settings
     app.state.registry = active_registry
     app.state.predefined_tools = predefined_tools
+    app.state.metric_implementations = metric_implementations
+    app.state.evidence_store = EvidenceStore()
     install_error_handlers(app)
     app.include_router(router)
+    app.include_router(query_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(active_settings.cors_origins),

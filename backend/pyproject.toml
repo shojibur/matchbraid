@@ -5,6 +5,7 @@ description = "MatchBraid application backend: WorkspaceSpec validation, registr
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic==1.20.1",
+    "duckdb==2.0.1",
     "fastapi==0.166.0",
     "pydantic==2.14.4",
     "sqlalchemy==2.1.10",

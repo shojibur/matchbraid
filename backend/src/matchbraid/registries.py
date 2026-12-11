@@ -1,8 +1,9 @@
 """Shared typed registries: games, components, metrics, capabilities, filters, and interactions.
 
 Registration is separate from availability. An entry being registered means its contract is
-known; whether it can run is stated per data mode. In M1 no analytical component, metric, or
-capability is implemented, so every entry is honestly unavailable in synthetic mode and real GRID
+known; whether it can run is stated per data mode. M2 implements exactly one metric
+(`lol.draft.observed-counts.v1`), the two components that display it, and the four capabilities it
+needs; they are available in synthetic mode only. Everything else stays unavailable, and real GRID
 data stays unverified (or unsupported where DATA_SPEC.md establishes that).
 """
 
@@ -13,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-REGISTRY_VERSION = "m1.1"
+REGISTRY_VERSION = "m2.0"
 
 GameId = Literal["lol", "valorant"]
 EvidenceClassification = Literal[
@@ -41,8 +42,15 @@ class Availability(BaseModel):
     reason: str
 
 
-_NOT_IMPLEMENTED = "not_implemented_in_m1"
+_NOT_IMPLEMENTED = "not_implemented"
 _UNAVAILABLE = Availability(synthetic="unavailable", grid="unverified", reason=_NOT_IMPLEMENTED)
+_SYNTHETIC_ONLY = Availability(
+    synthetic="available", grid="unverified", reason="implemented_for_synthetic_data_real_data_gate_not_passed"
+)
+# Capabilities with a tested synthetic implementation (lol.draft.observed-counts.v1).
+_SYNTHETIC_CAPABILITIES = frozenset({"CAP-LOL-001", "CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"})
+
+DatasetState = Literal["not_configured", "not_authorized", "processing", "partial", "ready", "error"]
 
 
 class Game(BaseModel):
@@ -93,6 +101,17 @@ class Interaction(BaseModel):
     event: str
     action: str
     description: str
+
+
+class DatasetDescriptor(BaseModel):
+    """Active-mode dataset per game. `partial`: only some registered capabilities are implemented."""
+
+    model_config = ConfigDict(frozen=True)
+
+    status: DatasetState
+    reason: str
+    dataset_id: str | None
+    dataset_version: str | None
 
 
 # Component parameter contracts. Strict models reject unknown keys and wrong types.
@@ -168,6 +187,22 @@ class Registry:
     components: dict[str, Component]
     filter_kinds: dict[str, FilterKind]
     interactions: dict[tuple[str, str], Interaction] = field(default_factory=dict)
+    datasets: dict[str, DatasetDescriptor] = field(default_factory=dict)
+
+    def dataset(self, game: str) -> DatasetDescriptor:
+        return self.datasets.get(game, _NO_DATASET)
+
+
+_NO_DATASET = DatasetDescriptor(
+    status="not_configured", reason="no_synthetic_dataset_implemented", dataset_id=None, dataset_version=None
+)
+# Must equal the loaded synthetic dataset (checked at application startup and in tests).
+SYNTHETIC_LOL_DATASET = DatasetDescriptor(
+    status="partial",
+    reason="synthetic_fixture_loaded_one_metric_implemented",
+    dataset_id="synthetic-lol-draft",
+    dataset_version="synthetic-lol-draft-v1",
+)
 
 
 # Names and source-support statuses mirror docs/DATA_SPEC.md. They are not runtime support claims.
@@ -221,6 +256,8 @@ _CAPABILITY_ROWS: tuple[tuple[str, GameId, str, SourceSupport], ...] = (
 def _capability(capability_id: str, game: GameId, name: str, support: SourceSupport) -> Capability:
     if support == "UNSUPPORTED":
         availability = Availability(synthetic="unsupported", grid="unsupported", reason="unsupported_by_source")
+    elif capability_id in _SYNTHETIC_CAPABILITIES:
+        availability = _SYNTHETIC_ONLY
     else:
         availability = _UNAVAILABLE
     return Capability(
@@ -258,7 +295,7 @@ def default_registry() -> Registry:
                 metric_mode="required",
                 filter_kinds=(),
                 evidence_classifications=_HISTORICAL_EVIDENCE,
-                availability=_UNAVAILABLE,
+                availability=_SYNTHETIC_ONLY,
                 parameters_model=DistributionChartParameters,
             ),
             Component(
@@ -280,7 +317,7 @@ def default_registry() -> Registry:
                 metric_mode="required",
                 filter_kinds=(),
                 evidence_classifications=_HISTORICAL_EVIDENCE,
-                availability=_UNAVAILABLE,
+                availability=_SYNTHETIC_ONLY,
                 parameters_model=DataTableParameters,
             ),
             Component(
@@ -319,7 +356,7 @@ def default_registry() -> Registry:
                 required_capabilities=("CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"),
                 filter_kinds=("team", "patch"),
                 component_ids=("chart.distribution", "table.data"),
-                availability=_UNAVAILABLE,
+                availability=_SYNTHETIC_ONLY,
             ),
             Metric(
                 metric_id="val.map.outcome-counts.v1",
@@ -358,4 +395,5 @@ def default_registry() -> Registry:
         components=components,
         filter_kinds=filter_kinds,
         interactions=interactions,
+        datasets={"lol": SYNTHETIC_LOL_DATASET},
     )

@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AppliedFilter": {
+        "properties": {
+          "filter_id": {
+            "title": "Filter Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "value_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Label"
+          }
+        },
+        "required": [
+          "filter_id",
+          "kind",
+          "label",
+          "value",
+          "value_label"
+        ],
+        "title": "AppliedFilter",
+        "type": "object"
+      },
       "Availability": {
         "description": "Per-mode availability. `grid` is never `available` while real GRID mode is gated.",
         "properties": {
@@ -103,6 +150,34 @@
           "availability"
         ],
         "title": "CapabilityEntry",
+        "type": "object"
+      },
+      "ChampionCount": {
+        "properties": {
+          "ban_count": {
+            "title": "Ban Count",
+            "type": "integer"
+          },
+          "champion_id": {
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "champion_name": {
+            "title": "Champion Name",
+            "type": "string"
+          },
+          "pick_count": {
+            "title": "Pick Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "champion_id",
+          "champion_name",
+          "pick_count",
+          "ban_count"
+        ],
+        "title": "ChampionCount",
         "type": "object"
       },
       "ComponentEntry": {
@@ -437,6 +512,54 @@
         "title": "DeletedWorkspace",
         "type": "object"
       },
+      "DraftCountsResult": {
+        "properties": {
+          "kind": {
+            "const": "lol.draft.observed-counts",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ChampionCount"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/SampleSummary"
+          },
+          "series": {
+            "items": {
+              "enum": [
+                "pick",
+                "ban"
+              ],
+              "type": "string"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "sort": {
+            "enum": [
+              "count_desc",
+              "count_asc",
+              "label_asc"
+            ],
+            "title": "Sort",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "series",
+          "sort",
+          "rows",
+          "sample"
+        ],
+        "title": "DraftCountsResult",
+        "type": "object"
+      },
       "Envelope_DeletedWorkspace_": {
         "properties": {
           "data": {
@@ -453,6 +576,22 @@
         "title": "Envelope[DeletedWorkspace]",
         "type": "object"
       },
+      "Envelope_EvidenceRecord_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EvidenceRecord"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[EvidenceRecord]",
+        "type": "object"
+      },
       "Envelope_HealthStatus_": {
         "properties": {
           "data": {
@@ -467,6 +606,22 @@
           "meta"
         ],
         "title": "Envelope[HealthStatus]",
+        "type": "object"
+      },
+      "Envelope_QueryResult_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/QueryResult"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[QueryResult]",
         "type": "object"
       },
       "Envelope_ReadinessStatus_": {
@@ -629,6 +784,26 @@
         "title": "Envelope[list[FilterKind]]",
         "type": "object"
       },
+      "Envelope_list_FilterOptions__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FilterOptions"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[list[FilterOptions]]",
+        "type": "object"
+      },
       "Envelope_list_Game__": {
         "properties": {
           "data": {
@@ -764,6 +939,13 @@
           "REVISION_CONFLICT",
           "CURSOR_INVALID",
           "PREDEFINED_TOOL_NOT_FOUND",
+          "WORKSPACE_STALE",
+          "COMPONENT_NOT_FOUND",
+          "COMPONENT_NOT_EXECUTABLE",
+          "METRIC_NOT_IMPLEMENTED",
+          "FILTER_INVALID",
+          "EVIDENCE_POLICY_UNSATISFIED",
+          "EVIDENCE_NOT_FOUND",
           "SERVICE_NOT_READY",
           "INTERNAL_ERROR"
         ],
@@ -820,6 +1002,204 @@
         "title": "EvidencePolicy",
         "type": "object"
       },
+      "EvidenceRecord": {
+        "properties": {
+          "applied_filters": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedFilter"
+            },
+            "title": "Applied Filters",
+            "type": "array"
+          },
+          "calculation_definition": {
+            "title": "Calculation Definition",
+            "type": "string"
+          },
+          "calculation_version": {
+            "title": "Calculation Version",
+            "type": "string"
+          },
+          "classification": {
+            "enum": [
+              "directly_observed_event",
+              "verified_derived_calculation",
+              "historical_association",
+              "deterministic_rule_validation",
+              "coach_authored_observation",
+              "ai_generated_interpretation",
+              "hypothetical_scenario",
+              "insufficient_evidence"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "component_id": {
+            "title": "Component Id",
+            "type": "string"
+          },
+          "data_mode": {
+            "const": "synthetic",
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "dataset_digest": {
+            "title": "Dataset Digest",
+            "type": "string"
+          },
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "dataset_version": {
+            "title": "Dataset Version",
+            "type": "string"
+          },
+          "eligibility_policy": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligibility Policy",
+            "type": "array"
+          },
+          "evidence_ref": {
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "metric_id": {
+            "title": "Metric Id",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "metric_version": {
+            "title": "Metric Version",
+            "type": "integer"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "registry_version": {
+            "title": "Registry Version",
+            "type": "string"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/SampleSummary"
+          },
+          "source_references": {
+            "items": {
+              "$ref": "#/components/schemas/SourceReference"
+            },
+            "title": "Source References",
+            "type": "array"
+          },
+          "source_references_truncated": {
+            "title": "Source References Truncated",
+            "type": "boolean"
+          },
+          "spec_digest": {
+            "title": "Spec Digest",
+            "type": "string"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "unit_of_analysis": {
+            "title": "Unit Of Analysis",
+            "type": "string"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          },
+          "workspace_revision": {
+            "title": "Workspace Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "evidence_ref",
+          "classification",
+          "data_mode",
+          "synthetic",
+          "metric_id",
+          "metric_name",
+          "metric_version",
+          "calculation_version",
+          "calculation_definition",
+          "unit_of_analysis",
+          "eligibility_policy",
+          "dataset_id",
+          "dataset_version",
+          "dataset_digest",
+          "registry_version",
+          "workspace_id",
+          "workspace_revision",
+          "spec_digest",
+          "instance_id",
+          "component_id",
+          "applied_filters",
+          "parameters",
+          "sample",
+          "source_references",
+          "source_references_truncated",
+          "limitations"
+        ],
+        "title": "EvidenceRecord",
+        "type": "object"
+      },
+      "ExclusionCount": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ExclusionReason"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "game_count",
+          "description"
+        ],
+        "title": "ExclusionCount",
+        "type": "object"
+      },
+      "ExclusionReason": {
+        "enum": [
+          "session_invalid",
+          "game_not_finished",
+          "team_reference_unknown",
+          "conflicting_duplicate_action",
+          "champion_reference_unknown",
+          "action_team_not_in_game",
+          "champion_repeated_in_draft",
+          "draft_incomplete",
+          "draft_count_exceeded"
+        ],
+        "title": "ExclusionReason",
+        "type": "string"
+      },
       "FilterKind": {
         "properties": {
           "allowed_defaults": {
@@ -858,6 +1238,82 @@
           "games"
         ],
         "title": "FilterKind",
+        "type": "object"
+      },
+      "FilterOption": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "FilterOption",
+        "type": "object"
+      },
+      "FilterOptions": {
+        "properties": {
+          "dataset_status": {
+            "enum": [
+              "not_configured",
+              "not_authorized",
+              "processing",
+              "partial",
+              "ready",
+              "error"
+            ],
+            "title": "Dataset Status",
+            "type": "string"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "game": {
+            "enum": [
+              "lol",
+              "valorant"
+            ],
+            "title": "Game",
+            "type": "string"
+          },
+          "options": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/FilterOption"
+              },
+              "type": "array"
+            },
+            "title": "Options",
+            "type": "object"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "game",
+          "dataset_status",
+          "dataset_version",
+          "synthetic",
+          "options"
+        ],
+        "title": "FilterOptions",
         "type": "object"
       },
       "Game": {
@@ -1267,6 +1723,164 @@
         "title": "PredefinedToolEntry",
         "type": "object"
       },
+      "QueryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "description": "Shared filter values by filter_id; omitted = spec default.",
+            "maxProperties": 16,
+            "patternProperties": {
+              "^[a-z0-9][a-z0-9-]{0,63}$": {
+                "anyOf": [
+                  {
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "instance_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "spec_digest": {
+            "pattern": "^sha256:[a-f0-9]{64}$",
+            "title": "Spec Digest",
+            "type": "string"
+          },
+          "workspace_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "revision",
+          "spec_digest",
+          "instance_id"
+        ],
+        "title": "QueryRequest",
+        "type": "object"
+      },
+      "QueryResult": {
+        "properties": {
+          "applied_filters": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedFilter"
+            },
+            "title": "Applied Filters",
+            "type": "array"
+          },
+          "calculation_version": {
+            "title": "Calculation Version",
+            "type": "string"
+          },
+          "component_id": {
+            "title": "Component Id",
+            "type": "string"
+          },
+          "data_mode": {
+            "const": "synthetic",
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "dataset_version": {
+            "title": "Dataset Version",
+            "type": "string"
+          },
+          "evidence_classification": {
+            "enum": [
+              "directly_observed_event",
+              "verified_derived_calculation",
+              "historical_association",
+              "deterministic_rule_validation",
+              "coach_authored_observation",
+              "ai_generated_interpretation",
+              "hypothetical_scenario",
+              "insufficient_evidence"
+            ],
+            "title": "Evidence Classification",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "instance_id": {
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "metric_id": {
+            "title": "Metric Id",
+            "type": "string"
+          },
+          "metric_version": {
+            "title": "Metric Version",
+            "type": "integer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/DraftCountsResult"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "spec_digest": {
+            "title": "Spec Digest",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_eligible_games"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "workspace_id": {
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "data_mode",
+          "synthetic",
+          "workspace_id",
+          "revision",
+          "spec_digest",
+          "instance_id",
+          "component_id",
+          "metric_id",
+          "metric_version",
+          "calculation_version",
+          "dataset_version",
+          "applied_filters",
+          "result",
+          "evidence_ref",
+          "evidence_classification"
+        ],
+        "title": "QueryResult",
+        "type": "object"
+      },
       "ReadinessStatus": {
         "properties": {
           "database": {
@@ -1290,6 +1904,99 @@
           "migration_revision"
         ],
         "title": "ReadinessStatus",
+        "type": "object"
+      },
+      "SampleSummary": {
+        "properties": {
+          "counted_ban_actions": {
+            "title": "Counted Ban Actions",
+            "type": "integer"
+          },
+          "counted_pick_actions": {
+            "title": "Counted Pick Actions",
+            "type": "integer"
+          },
+          "coverage_denominator": {
+            "title": "Coverage Denominator",
+            "type": "integer"
+          },
+          "coverage_numerator": {
+            "title": "Coverage Numerator",
+            "type": "integer"
+          },
+          "duplicate_records_ignored": {
+            "title": "Duplicate Records Ignored",
+            "type": "integer"
+          },
+          "eligible_game_count": {
+            "title": "Eligible Game Count",
+            "type": "integer"
+          },
+          "eligible_patches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible Patches",
+            "type": "array"
+          },
+          "eligible_series_count": {
+            "title": "Eligible Series Count",
+            "type": "integer"
+          },
+          "excluded_game_count": {
+            "title": "Excluded Game Count",
+            "type": "integer"
+          },
+          "exclusion_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ExclusionCount"
+            },
+            "title": "Exclusion Reasons",
+            "type": "array"
+          },
+          "first_played_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Played On"
+          },
+          "in_scope_game_count": {
+            "title": "In Scope Game Count",
+            "type": "integer"
+          },
+          "last_played_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Played On"
+          }
+        },
+        "required": [
+          "in_scope_game_count",
+          "eligible_game_count",
+          "excluded_game_count",
+          "coverage_numerator",
+          "coverage_denominator",
+          "counted_pick_actions",
+          "counted_ban_actions",
+          "duplicate_records_ignored",
+          "eligible_series_count",
+          "eligible_patches",
+          "first_played_on",
+          "last_played_on",
+          "exclusion_reasons"
+        ],
+        "title": "SampleSummary",
         "type": "object"
       },
       "SharedFilter": {
@@ -1342,6 +2049,39 @@
           "component_scope"
         ],
         "title": "SharedFilter",
+        "type": "object"
+      },
+      "SourceReference": {
+        "properties": {
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExclusionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "eligible",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "exclusion_reason"
+        ],
+        "title": "SourceReference",
         "type": "object"
       },
       "SystemStatus": {
@@ -1718,6 +2458,17 @@
             "title": "Dataset Status",
             "type": "string"
           },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/ValidationIssue"
@@ -1769,6 +2520,7 @@
           "registry_version",
           "data_mode",
           "dataset_status",
+          "dataset_version",
           "issues",
           "components"
         ],
@@ -2155,6 +2907,245 @@
         "summary": "Dataset Status",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/evidence/{evidence_ref}": {
+      "get": {
+        "operationId": "get_evidence_api_v1_evidence__evidence_ref__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_ref",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "Evidence Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_EvidenceRecord_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Evidence",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/filter-options": {
+      "get": {
+        "description": "Valid shared-filter values for each game, read from the loaded dataset (never hardcoded).",
+        "operationId": "filter_options_api_v1_filter_options_get",
+        "parameters": [
+          {
+            "description": "Restrict results to one registered game.",
+            "in": "query",
+            "name": "game",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "lol",
+                    "valorant"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Restrict results to one registered game.",
+              "title": "Game"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_FilterOptions__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Filter Options",
+        "tags": [
+          "analytics"
         ]
       }
     },
@@ -2833,6 +3824,117 @@
         "summary": "List Predefined Tools",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/queries": {
+      "post": {
+        "operationId": "run_query_api_v1_queries_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_QueryResult_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Run Query",
+        "tags": [
+          "analytics"
         ]
       }
     },

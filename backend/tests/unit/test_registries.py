@@ -19,17 +19,41 @@ def test_capabilities_mirror_data_spec_ids_and_support_statuses() -> None:
     assert {key: value.source_support for key, value in registry.capabilities.items()} == documented
 
 
-def test_no_entry_claims_availability_or_real_data_support_in_m1() -> None:
+def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_mode() -> None:
     registry = default_registry()
-    availabilities = [
-        *(item.availability for item in registry.capabilities.values()),
-        *(item.availability for item in registry.metrics.values()),
-        *(item.availability for item in registry.components.values()),
-    ]
-    assert len(availabilities) == 50
-    for availability in availabilities:
-        assert availability.synthetic != "available"
-        assert availability.grid in {"unverified", "unsupported"}
+    entries = {
+        **{key: item.availability for key, item in registry.capabilities.items()},
+        **{key: item.availability for key, item in registry.metrics.items()},
+        **{key: item.availability for key, item in registry.components.items()},
+    }
+    assert len(entries) == 50
+    assert {key for key, availability in entries.items() if availability.synthetic == "available"} == {
+        "CAP-LOL-001",
+        "CAP-LOL-003",
+        "CAP-LOL-004",
+        "CAP-LOL-006",
+        "lol.draft.observed-counts.v1",
+        "chart.distribution",
+        "table.data",
+    }
+    assert all(availability.grid in {"unverified", "unsupported"} for availability in entries.values())
+
+
+def test_available_metric_capabilities_are_all_available() -> None:
+    registry = default_registry()
+    for metric in registry.metrics.values():
+        if metric.availability.synthetic == "available":
+            assert all(
+                registry.capabilities[cap].availability.synthetic == "available" for cap in metric.required_capabilities
+            )
+            assert registry.dataset(metric.game).dataset_version is not None
+
+
+def test_dataset_descriptors_are_partial_or_not_configured() -> None:
+    registry = default_registry()
+    assert registry.dataset("lol").status == "partial"
+    assert registry.dataset("valorant").status == "not_configured"
+    assert registry.dataset("valorant").dataset_version is None
 
 
 def test_unsupported_source_capability_is_unsupported_not_merely_unavailable() -> None:

@@ -57,13 +57,13 @@ Validation is ordered and side-effect free:
 
 No query executes during validation. An unknown or unavailable capability produces an explicit issue and a disabled/unavailable component state. `require_all` prevents execution if any required data capability is missing; `allow_partial` may render supported components but must label missing components and must not replace their metrics. Invalid configuration is not a partial success.
 
-The validation response separates overall `status` from each component's readiness `status` and server-computed `executable` authorization. `ready` permits individually available components; `partial` permits only individually available components under `allow_partial`; `unavailable` permits none, including ready components blocked by `require_all`; `invalid` has no component entries and permits none. A future query endpoint must recompute validation for the persisted spec and enforce authorization server-side rather than trust the frontend or client-supplied validation.
+The validation response separates overall `status` from each component's readiness `status` and server-computed `executable` authorization. `ready` permits individually available components; `partial` permits only individually available components under `allow_partial`; `unavailable` permits none, including ready components blocked by `require_all`; `invalid` has no component entries and permits none. The query endpoint recomputes validation for the persisted spec and enforces authorization server-side rather than trusting the frontend or client-supplied validation.
 
 Common v1 runtime states are `loading`, `ready`, `partial`, `empty`, `no_matches`, `insufficient_sample`, `unavailable`, `invalid`, and `error`. They must be distinct in the renderer; zero is a valid metric only when it is calculated from eligible records, not a substitute for missing data.
 
 ### Validation response (not embedded in the spec)
 
-This illustrative mixed-readiness response shows `require_all` policy: the first component is ready but not authorized because another required component is unavailable. The current M1 registry reports its analytical components unavailable.
+This illustrative mixed-readiness response shows `require_all` policy: the first component is ready but not authorized because another required component is unavailable. In the current registry only the LoL pick/ban metric, its chart/table components, and their capabilities are available (synthetic mode), so example A validates `ready`; responses also carry `dataset_version`.
 
 ```json
 {
@@ -98,6 +98,8 @@ The aggregate response includes a state, typed metric-specific rows, explicit sa
 
 Evidence classes remain distinct: directly observed event, verified derived calculation, historical association, deterministic rule validation, coach-authored observation, AI-generated interpretation, hypothetical scenario, and insufficient evidence. A category is not a confidence score. AI interpretations cannot be represented as verified calculations. Source references are available only in the authorized local context; the public renderer/API does not provide raw source payload downloads.
 
+Implemented in M2: a request binds to a persisted workspace by `workspace_id`, `revision`, and `spec_digest` (the smallest server-side binding; no execution tokens). Filters are keyed by shared `filter_id`; an omitted filter uses the saved `default` and `null` means all values. Saving the active filter values writes them as `shared_filters[].default` through the normal revisioned update, which changes the revision and digest, so clients re-query with the new record. Only `filter.changed` → `requery` is executed, for the declared targets.
+
 Workspace persistence stores the declarative spec and meaningful versions, not query results as if they were part of the spec. Coach-authored notes and selected evidence handles may be stored as separate coaching artifacts under an approved retention policy. Dataset/calc version changes invalidate cached query results and validation state; do not silently migrate an old spec to a different metric meaning.
 
 ## 5. Synthetic examples
@@ -117,7 +119,7 @@ These examples share the same v1 contract. The identifiers and values are synthe
     {"instance_id": "draft-table", "component_id": "table.data", "component_version": 1, "metric_id": "lol.draft.observed-counts.v1", "parameters": {"sort": "count_desc"}, "position": {"x": 8, "y": 0, "w": 4, "h": 10}, "required_capabilities": ["CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"], "evidence_policy": {"required": true, "allowed_classifications": ["directly_observed_event", "verified_derived_calculation", "insufficient_evidence"]}}
   ],
   "shared_filters": [{"filter_id": "opponent", "kind": "team", "label": "Opponent", "default": null, "component_scope": ["draft-counts", "draft-table"]}, {"filter_id": "patch", "kind": "patch", "label": "Patch", "default": null, "component_scope": ["draft-counts", "draft-table"]}],
-  "interactions": [{"interaction_id": "opponent-filter", "source_filter_id": "opponent", "event": "filter.changed", "targets": ["draft-counts", "draft-table"], "action": "requery"}],
+  "interactions": [{"interaction_id": "opponent-filter", "source_filter_id": "opponent", "event": "filter.changed", "targets": ["draft-counts", "draft-table"], "action": "requery"}, {"interaction_id": "patch-filter", "source_filter_id": "patch", "event": "filter.changed", "targets": ["draft-counts", "draft-table"], "action": "requery"}],
   "evidence_references": []
 }
 ```

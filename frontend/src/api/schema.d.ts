@@ -55,6 +55,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evidence/{evidence_ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Evidence */
+        get: operations["get_evidence_api_v1_evidence__evidence_ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter Options
+         * @description Valid shared-filter values for each game, read from the loaded dataset (never hardcoded).
+         */
+        get: operations["filter_options_api_v1_filter_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/filters": {
         parameters: {
             query?: never;
@@ -151,6 +188,23 @@ export interface paths {
         get: operations["list_predefined_tools_api_v1_predefined_tools_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Query */
+        post: operations["run_query_api_v1_queries_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -258,6 +312,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AppliedFilter */
+        AppliedFilter: {
+            /** Filter Id */
+            filter_id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string | null;
+            /** Value Label */
+            value_label: string | null;
+        };
         /**
          * Availability
          * @description Per-mode availability. `grid` is never `available` while real GRID mode is gated.
@@ -304,6 +371,17 @@ export interface components {
              * @enum {string}
              */
             source_support: "DOCUMENTED" | "RECONSTRUCTION_REQUIRED" | "RULE_BASED" | "UNVERIFIED" | "UNSUPPORTED";
+        };
+        /** ChampionCount */
+        ChampionCount: {
+            /** Ban Count */
+            ban_count: number;
+            /** Champion Id */
+            champion_id: string;
+            /** Champion Name */
+            champion_name: string;
+            /** Pick Count */
+            pick_count: number;
         };
         /** ComponentEntry */
         ComponentEntry: {
@@ -409,14 +487,42 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** DraftCountsResult */
+        DraftCountsResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.draft.observed-counts";
+            /** Rows */
+            rows: components["schemas"]["ChampionCount"][];
+            sample: components["schemas"]["SampleSummary"];
+            /** Series */
+            series: ("pick" | "ban")[];
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "count_desc" | "count_asc" | "label_asc";
+        };
         /** Envelope[DeletedWorkspace] */
         Envelope_DeletedWorkspace_: {
             data: components["schemas"]["DeletedWorkspace"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[EvidenceRecord] */
+        Envelope_EvidenceRecord_: {
+            data: components["schemas"]["EvidenceRecord"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[HealthStatus] */
         Envelope_HealthStatus_: {
             data: components["schemas"]["HealthStatus"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[QueryResult] */
+        Envelope_QueryResult_: {
+            data: components["schemas"]["QueryResult"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[ReadinessStatus] */
@@ -468,6 +574,12 @@ export interface components {
             data: components["schemas"]["FilterKind"][];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[list[FilterOptions]] */
+        Envelope_list_FilterOptions__: {
+            /** Data */
+            data: components["schemas"]["FilterOptions"][];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[list[Game]] */
         Envelope_list_Game__: {
             /** Data */
@@ -508,7 +620,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "REQUEST_INVALID" | "REQUEST_TOO_LARGE" | "HOST_NOT_ALLOWED" | "ORIGIN_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "WORKSPACE_NOT_FOUND" | "WORKSPACE_SPEC_INVALID" | "REVISION_CONFLICT" | "CURSOR_INVALID" | "PREDEFINED_TOOL_NOT_FOUND" | "SERVICE_NOT_READY" | "INTERNAL_ERROR";
+        ErrorCode: "REQUEST_INVALID" | "REQUEST_TOO_LARGE" | "HOST_NOT_ALLOWED" | "ORIGIN_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "WORKSPACE_NOT_FOUND" | "WORKSPACE_SPEC_INVALID" | "REVISION_CONFLICT" | "CURSOR_INVALID" | "PREDEFINED_TOOL_NOT_FOUND" | "WORKSPACE_STALE" | "COMPONENT_NOT_FOUND" | "COMPONENT_NOT_EXECUTABLE" | "METRIC_NOT_IMPLEMENTED" | "FILTER_INVALID" | "EVIDENCE_POLICY_UNSATISFIED" | "EVIDENCE_NOT_FOUND" | "SERVICE_NOT_READY" | "INTERNAL_ERROR";
         /** ErrorEnvelope */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
@@ -521,6 +633,81 @@ export interface components {
             /** Required */
             required: boolean;
         };
+        /** EvidenceRecord */
+        EvidenceRecord: {
+            /** Applied Filters */
+            applied_filters: components["schemas"]["AppliedFilter"][];
+            /** Calculation Definition */
+            calculation_definition: string;
+            /** Calculation Version */
+            calculation_version: string;
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
+            /** Component Id */
+            component_id: string;
+            /**
+             * Data Mode
+             * @constant
+             */
+            data_mode: "synthetic";
+            /** Dataset Digest */
+            dataset_digest: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Version */
+            dataset_version: string;
+            /** Eligibility Policy */
+            eligibility_policy: string[];
+            /** Evidence Ref */
+            evidence_ref: string;
+            /** Instance Id */
+            instance_id: string;
+            /** Limitations */
+            limitations: string[];
+            /** Metric Id */
+            metric_id: string;
+            /** Metric Name */
+            metric_name: string;
+            /** Metric Version */
+            metric_version: number;
+            /** Parameters */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** Registry Version */
+            registry_version: string;
+            sample: components["schemas"]["SampleSummary"];
+            /** Source References */
+            source_references: components["schemas"]["SourceReference"][];
+            /** Source References Truncated */
+            source_references_truncated: boolean;
+            /** Spec Digest */
+            spec_digest: string;
+            /** Synthetic */
+            synthetic: boolean;
+            /** Unit Of Analysis */
+            unit_of_analysis: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Workspace Revision */
+            workspace_revision: number;
+        };
+        /** ExclusionCount */
+        ExclusionCount: {
+            code: components["schemas"]["ExclusionReason"];
+            /** Description */
+            description: string;
+            /** Game Count */
+            game_count: number;
+        };
+        /**
+         * ExclusionReason
+         * @enum {string}
+         */
+        ExclusionReason: "session_invalid" | "game_not_finished" | "team_reference_unknown" | "conflicting_duplicate_action" | "champion_reference_unknown" | "action_team_not_in_game" | "champion_repeated_in_draft" | "draft_incomplete" | "draft_count_exceeded";
         /** FilterKind */
         FilterKind: {
             /**
@@ -532,6 +719,34 @@ export interface components {
             games: ("lol" | "valorant")[];
             /** Kind */
             kind: string;
+        };
+        /** FilterOption */
+        FilterOption: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** FilterOptions */
+        FilterOptions: {
+            /**
+             * Dataset Status
+             * @enum {string}
+             */
+            dataset_status: "not_configured" | "not_authorized" | "processing" | "partial" | "ready" | "error";
+            /** Dataset Version */
+            dataset_version: string | null;
+            /**
+             * Game
+             * @enum {string}
+             */
+            game: "lol" | "valorant";
+            /** Options */
+            options: {
+                [key: string]: components["schemas"]["FilterOption"][];
+            };
+            /** Synthetic */
+            synthetic: boolean;
         };
         /** Game */
         Game: {
@@ -671,6 +886,67 @@ export interface components {
              */
             validation_status: "ready" | "partial" | "unavailable" | "invalid";
         };
+        /** QueryRequest */
+        QueryRequest: {
+            /**
+             * Filters
+             * @description Shared filter values by filter_id; omitted = spec default.
+             */
+            filters?: {
+                [key: string]: string | null;
+            };
+            /** Instance Id */
+            instance_id: string;
+            /** Revision */
+            revision: number;
+            /** Spec Digest */
+            spec_digest: string;
+            /** Workspace Id */
+            workspace_id: string;
+        };
+        /** QueryResult */
+        QueryResult: {
+            /** Applied Filters */
+            applied_filters: components["schemas"]["AppliedFilter"][];
+            /** Calculation Version */
+            calculation_version: string;
+            /** Component Id */
+            component_id: string;
+            /**
+             * Data Mode
+             * @constant
+             */
+            data_mode: "synthetic";
+            /** Dataset Version */
+            dataset_version: string;
+            /**
+             * Evidence Classification
+             * @enum {string}
+             */
+            evidence_classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
+            /** Evidence Ref */
+            evidence_ref: string;
+            /** Instance Id */
+            instance_id: string;
+            /** Metric Id */
+            metric_id: string;
+            /** Metric Version */
+            metric_version: number;
+            result: components["schemas"]["DraftCountsResult"];
+            /** Revision */
+            revision: number;
+            /** Spec Digest */
+            spec_digest: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "no_eligible_games";
+            /** Synthetic */
+            synthetic: boolean;
+            /** Workspace Id */
+            workspace_id: string;
+        };
         /** ReadinessStatus */
         ReadinessStatus: {
             /**
@@ -686,6 +962,35 @@ export interface components {
              */
             status: "ready";
         };
+        /** SampleSummary */
+        SampleSummary: {
+            /** Counted Ban Actions */
+            counted_ban_actions: number;
+            /** Counted Pick Actions */
+            counted_pick_actions: number;
+            /** Coverage Denominator */
+            coverage_denominator: number;
+            /** Coverage Numerator */
+            coverage_numerator: number;
+            /** Duplicate Records Ignored */
+            duplicate_records_ignored: number;
+            /** Eligible Game Count */
+            eligible_game_count: number;
+            /** Eligible Patches */
+            eligible_patches: string[];
+            /** Eligible Series Count */
+            eligible_series_count: number;
+            /** Excluded Game Count */
+            excluded_game_count: number;
+            /** Exclusion Reasons */
+            exclusion_reasons: components["schemas"]["ExclusionCount"][];
+            /** First Played On */
+            first_played_on: string | null;
+            /** In Scope Game Count */
+            in_scope_game_count: number;
+            /** Last Played On */
+            last_played_on: string | null;
+        };
         /** SharedFilter */
         SharedFilter: {
             /** Component Scope */
@@ -698,6 +1003,17 @@ export interface components {
             kind: string;
             /** Label */
             label: string;
+        };
+        /** SourceReference */
+        SourceReference: {
+            exclusion_reason: components["schemas"]["ExclusionReason"] | null;
+            /** Ref */
+            ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "eligible" | "excluded";
         };
         /** SystemStatus */
         SystemStatus: {
@@ -833,6 +1149,8 @@ export interface components {
              * @enum {string}
              */
             dataset_status: "not_configured" | "not_authorized" | "processing" | "partial" | "ready" | "error";
+            /** Dataset Version */
+            dataset_version: string | null;
             /** Issues */
             issues: components["schemas"]["ValidationIssue"][];
             /** Registry Version */
@@ -1065,6 +1383,195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_DatasetStatus__"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_evidence_api_v1_evidence__evidence_ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evidence_ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_EvidenceRecord_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    filter_options_api_v1_filter_options_get: {
+        parameters: {
+            query?: {
+                /** @description Restrict results to one registered game. */
+                game?: ("lol" | "valorant") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_FilterOptions__"];
                 };
             };
             /** @description Bad Request */
@@ -1626,6 +2133,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_PredefinedToolEntry__"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    run_query_api_v1_queries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_QueryResult_"];
                 };
             };
             /** @description Bad Request */

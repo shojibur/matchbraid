@@ -122,6 +122,16 @@
         "draft-table"
       ],
       "action": "requery"
+    },
+    {
+      "interaction_id": "patch-filter",
+      "source_filter_id": "patch",
+      "event": "filter.changed",
+      "targets": [
+        "draft-counts",
+        "draft-table"
+      ],
+      "action": "requery"
     }
   ],
   "evidence_references": []

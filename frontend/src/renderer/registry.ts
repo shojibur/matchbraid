@@ -1,6 +1,8 @@
 import type { Component } from 'vue'
 
 import type { components } from '@/api/schema'
+import DataTable from '@/components/analytics/DataTable.vue'
+import DistributionChart from '@/components/analytics/DistributionChart.vue'
 
 export type ComponentInstance = components['schemas']['ComponentInstance']
 
@@ -10,12 +12,15 @@ export type ContainerState = 'available' | 'unavailable' | 'blocked_by_policy' |
 /**
  * Frontend renderers keyed by registered backend `component_id`. Registration here only says
  * how to draw a component; whether it may run is decided by the backend validation result.
- * M1 ships no analytical renderer: every registered component is unavailable until its metric
- * and capabilities are implemented (the first one arrives with M2).
+ * Every renderer receives the same props (`instance` and its query `state`) and may emit
+ * `inspect-evidence`; game-specific meaning lives in the backend metric, not in the renderer.
  */
 export type RendererRegistry = ReadonlyMap<string, Component>
 
-export const defaultRenderers: RendererRegistry = new Map()
+export const defaultRenderers: RendererRegistry = new Map<string, Component>([
+  ['chart.distribution', DistributionChart],
+  ['table.data', DataTable],
+])
 
 export function resolveRenderer(componentId: string, renderers: RendererRegistry): Component | undefined {
   return renderers.get(componentId)

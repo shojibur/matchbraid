@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import type { ComponentEntry, ValidationIssue, WorkspaceSpec, WorkspaceValidation } from '@/api/client'
 import ErrorState from '@/components/ErrorState.vue'
 
@@ -13,9 +14,11 @@ const props = withDefaults(
     validation: WorkspaceValidation
     catalog: ComponentEntry[]
     renderers?: RendererRegistry
+    queries?: Record<string, QueryState>
   }>(),
-  { renderers: () => defaultRenderers },
+  { renderers: () => defaultRenderers, queries: () => ({}) },
 )
+const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
 
 // The canvas renders only what the backend validated. An invalid spec is never partially drawn.
 const isInvalid = computed(() => props.validation.status === 'invalid')
@@ -75,7 +78,13 @@ const gridStyle = computed(() => ({
         :state="cell.state"
         :issues="cell.issues"
       >
-        <component :is="cell.renderer" v-if="cell.renderer" :instance="cell.instance" />
+        <component
+          :is="cell.renderer"
+          v-if="cell.renderer"
+          :instance="cell.instance"
+          :state="queries[cell.instance.instance_id]"
+          @inspect-evidence="emit('inspect-evidence', $event)"
+        />
       </ComponentContainer>
     </div>
   </div>

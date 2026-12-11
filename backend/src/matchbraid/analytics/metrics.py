@@ -1,0 +1,149 @@
+"""Metric implementations bound to registry metric definitions.
+
+The registry `Metric` already owns the identifier, version, game, supported filter kinds, required
+capabilities, and compatible components; component parameter contracts live on registry
+components. An implementation adds only what is needed to execute and explain the metric, and it is
+checked against its registry definition at startup so the two can never silently diverge.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+
+from pydantic import BaseModel
+
+from matchbraid.analytics.lol_draft import (
+    EXCLUSION_DESCRIPTIONS,
+    ActionType,
+    DraftCountsResult,
+    FilterOption,
+    LolDraftAnalytics,
+    SortOrder,
+    SourceReference,
+)
+from matchbraid.registries import EvidenceClassification, Registry
+
+
+@dataclass(frozen=True)
+class MetricRequest:
+    component_id: str
+    parameters: BaseModel  # validated against the registry component's parameter model
+    filters: Mapping[str, str | None]  # effective value per registered filter kind
+
+
+@dataclass(frozen=True)
+class MetricOutput:
+    result: DraftCountsResult
+    classification: EvidenceClassification
+    source_references: list[SourceReference]
+    source_references_truncated: bool
+
+
+@dataclass(frozen=True)
+class DatasetIdentity:
+    dataset_id: str
+    dataset_version: str
+    dataset_digest: str
+    synthetic: bool
+
+
+@dataclass(frozen=True)
+class MetricImplementation:
+    metric_id: str
+    version: int
+    calculation_version: str
+    calculation_definition: str
+    unit_of_analysis: str
+    eligibility_policy: tuple[str, ...]
+    limitations: tuple[str, ...]
+    dataset: DatasetIdentity
+    filter_options: Callable[[], dict[str, list[FilterOption]]]
+    execute: Callable[[MetricRequest], MetricOutput]
+
+
+class MetricBindingError(RuntimeError):
+    pass
+
+
+def lol_draft_observed_counts(analytics: LolDraftAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        parameters = request.parameters
+        split = getattr(parameters, "split_by", None)
+        series: tuple[ActionType, ...] = tuple(split) if split else ("pick", "ban")
+        sort: SortOrder = getattr(parameters, "sort", None) or "count_desc"
+        run = analytics.observed_counts(
+            team=request.filters.get("team"), patch=request.filters.get("patch"), series=series, sort=sort
+        )
+        classification: EvidenceClassification = (
+            "verified_derived_calculation" if run.result.sample.eligible_game_count > 0 else "insufficient_evidence"
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=classification,
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.draft.observed-counts.v1",
+        version=1,
+        calculation_version="lol.draft.observed-counts/1.0.0",
+        calculation_definition=(
+            "For each champion, count the pick actions and, separately, the ban actions recorded in eligible games "
+            "within the selected patch. With an opponent selected, only games that team played are in scope and "
+            "only that team's own picks and bans are counted; otherwise every participating team's actions count."
+        ),
+        unit_of_analysis="One draft action (pick or ban) by a participating team in an eligible game.",
+        eligibility_policy=(
+            *(EXCLUSION_DESCRIPTIONS[reason] + " Such games are excluded." for reason in EXCLUSION_DESCRIPTIONS),
+            "Identical repeated action records are collapsed and counted once.",
+        ),
+        limitations=(
+            "Synthetic, independently authored records only; says nothing about real teams or GRID data.",
+            "Counts describe observed selections, not champion proficiency, priority, or likelihood of future picks.",
+            "No rates, win probabilities, or recommendations are calculated.",
+            "Draft order and role attribution are not considered.",
+            "Evidence records are held in memory and expire on restart or when the bounded store is full.",
+        ),
+        dataset=DatasetIdentity(
+            dataset_id=analytics.dataset_id,
+            dataset_version=analytics.dataset_version,
+            dataset_digest=analytics.dataset_digest,
+            synthetic=analytics.synthetic,
+        ),
+        filter_options=analytics.filter_options,
+        execute=execute,
+    )
+
+
+def bind_implementations(
+    registry: Registry, implementations: list[MetricImplementation]
+) -> dict[str, MetricImplementation]:
+    """Check each implementation against its registry definition and the game's dataset descriptor.
+
+    Implementations of metrics the registry does not mark available are not bound, so they can never
+    execute; every available metric must have an implementation.
+    """
+    bound: dict[str, MetricImplementation] = {}
+    for implementation in implementations:
+        metric = registry.metrics.get(implementation.metric_id)
+        if metric is None or metric.version != implementation.version:
+            raise MetricBindingError("metric_implementation_not_registered")
+        if metric.availability.synthetic != "available":
+            continue
+        descriptor = registry.dataset(metric.game)
+        if (descriptor.dataset_id, descriptor.dataset_version) != (
+            implementation.dataset.dataset_id,
+            implementation.dataset.dataset_version,
+        ):
+            raise MetricBindingError("metric_dataset_does_not_match_registry")
+        if not implementation.dataset.synthetic:
+            raise MetricBindingError("non_synthetic_dataset_rejected")
+        if not set(implementation.filter_options()) <= set(metric.filter_kinds):
+            raise MetricBindingError("filter_options_for_unsupported_kind")
+        bound[implementation.metric_id] = implementation
+    for metric in registry.metrics.values():
+        if metric.availability.synthetic == "available" and metric.metric_id not in bound:
+            raise MetricBindingError("available_metric_without_implementation")
+    return bound

@@ -95,7 +95,7 @@ def test_saved_workspace_reopens_after_application_restart(tmp_path: Path, examp
 
     assert reopened["spec"] == created["spec"]
     assert reopened["content_digest"] == created["content_digest"]
-    assert reopened["validation"]["status"] == "unavailable"
+    assert reopened["validation"]["status"] == "ready"
     assert [item["id"] for item in listed] == [created["id"]]
 
 

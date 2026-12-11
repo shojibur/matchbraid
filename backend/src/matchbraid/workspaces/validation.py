@@ -144,6 +144,7 @@ class WorkspaceValidation(BaseModel):
     registry_version: str
     data_mode: Literal["synthetic"]
     dataset_status: DatasetStatus
+    dataset_version: str | None
     issues: list[ValidationIssue]
     components: list[ComponentState]
 
@@ -262,6 +263,7 @@ def _invalid(collector: _Collector, registry: Registry, schema_version: int | No
         registry_version=registry.version,
         data_mode="synthetic",
         dataset_status="not_configured",
+        dataset_version=None,
         issues=collector.issues,
         components=[],
     )
@@ -315,6 +317,7 @@ def validate_workspace(raw: object, registry: Registry) -> tuple[WorkspaceValida
         return _invalid(collector, registry, SCHEMA_VERSION), spec
 
     status, components = _availability(spec, registry, collector)
+    dataset = registry.dataset(spec.workspace.game)
     return (
         WorkspaceValidation(
             status=status,
@@ -322,7 +325,8 @@ def validate_workspace(raw: object, registry: Registry) -> tuple[WorkspaceValida
             schema_version=SCHEMA_VERSION,
             registry_version=registry.version,
             data_mode="synthetic",
-            dataset_status="not_configured",
+            dataset_status=dataset.status,
+            dataset_version=dataset.dataset_version,
             issues=collector.issues,
             components=components,
         ),
@@ -471,7 +475,8 @@ def _check_references(spec: WorkspaceSpec, registry: Registry, collector: _Colle
             elif source is not None and target_id not in source.component_scope:
                 collector.add(IssueCode.INTERACTION_TARGET_OUT_OF_SCOPE, path, target_id)
 
-    # No evidence store exists in M1, so no reference can resolve.
+    # Evidence records are short-lived query outputs, not persisted workspace content, so a spec
+    # cannot reference one yet. Validation also never reads the evidence store.
     for index, _reference in enumerate(spec.evidence_references):
         collector.add(IssueCode.EVIDENCE_REFERENCE_UNKNOWN, f"evidence_references[{index}]")
 

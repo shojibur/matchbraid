@@ -232,13 +232,14 @@ def dataset_status(request: Request, registry: RegistryDep, game: GameQuery = No
         if game is not None and game_id != game:
             continue
         capabilities = [item for item in registry.capabilities.values() if item.game == game_id]
+        descriptor = registry.dataset(game_id)
         statuses.append(
             DatasetStatus(
                 game=game_id,  # type: ignore[arg-type]
                 data_mode="synthetic",
-                status="not_configured",
-                reason="synthetic_dataset_not_implemented_in_m1",
-                dataset_version=None,
+                status=descriptor.status,
+                reason=descriptor.reason,
+                dataset_version=descriptor.dataset_version,
                 grid_mode=_GRID_DISABLED,
                 capability_coverage=CapabilityCoverage(
                     registered=len(capabilities),

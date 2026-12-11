@@ -75,7 +75,7 @@ async function createWorkspace(): Promise<void> {
   <div class="flex flex-col gap-6">
     <PageHeader
       title="Command Center"
-      description="Start or resume coaching preparation. Analytical results appear only once their capabilities are implemented and validated."
+      description="Start or resume coaching preparation. Only implemented capabilities run, and in this mode every result comes from independently authored synthetic data."
     />
 
     <section aria-labelledby="game-heading" class="flex flex-col gap-2">
