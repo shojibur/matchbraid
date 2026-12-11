@@ -26,15 +26,25 @@ def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_
         **{key: item.availability for key, item in registry.metrics.items()},
         **{key: item.availability for key, item in registry.components.items()},
     }
-    assert len(entries) == 50
+    assert len(entries) == 52
     assert {key for key, availability in entries.items() if availability.synthetic == "available"} == {
         "CAP-LOL-001",
         "CAP-LOL-003",
         "CAP-LOL-004",
         "CAP-LOL-006",
+        "CAP-LOL-022",
+        "CAP-RULE-001",
+        "CAP-RULE-002",
+        "CAP-RULE-003",
+        "CAP-RULE-004",
+        "CAP-RULE-005",
+        "CAP-RULE-007",
         "lol.draft.observed-counts.v1",
+        "lol.metadata.observed-champion-usage.v1",
         "chart.distribution",
         "table.data",
+        "draft.selection-board",
+        "draft.validation-summary",
     }
     assert all(availability.grid in {"unverified", "unsupported"} for availability in entries.values())
 

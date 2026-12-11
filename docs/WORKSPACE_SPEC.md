@@ -55,6 +55,8 @@ Validation is ordered and side-effect free:
 4. Validate filter kinds/defaults, component scopes, interaction endpoints/actions, evidence policies, and required evidence classification.
 5. Return `ready`, `partial`, `unavailable`, or `invalid`, with a `spec_digest`, registry/data version stamps, and stable issue codes plus affected field paths.
 
+Fearless scenarios are bounded, declarative inputs. `game_number` values must be consecutive, game and selection identities must be unique, and a `draft.selection-board` component's `best_of`, rules profile, and catalog version must match a stored scenario when one exists. Rule violations are intentionally not structural errors: coaches may save and inspect an illegal or incomplete hypothetical draft. Completed-game immutability and Fearless restrictions are enforced by the deterministic draft API, not by WorkspaceSpec.
+
 No query executes during validation. An unknown or unavailable capability produces an explicit issue and a disabled/unavailable component state. `require_all` prevents execution if any required data capability is missing; `allow_partial` may render supported components but must label missing components and must not replace their metrics. Invalid configuration is not a partial success.
 
 The validation response separates overall `status` from each component's readiness `status` and server-computed `executable` authorization. `ready` permits individually available components; `partial` permits only individually available components under `allow_partial`; `unavailable` permits none, including ready components blocked by `require_all`; `invalid` has no component entries and permits none. The query endpoint recomputes validation for the persisted spec and enforces authorization server-side rather than trusting the frontend or client-supplied validation.
@@ -131,16 +133,148 @@ This example deliberately has no implicit tournament ruleset or assumed historic
 ```json
 {
   "schema_version": 1,
-  "workspace": {"id": null, "title": "Series Draft Scenario", "description": "Plan coach-entered alternatives under an explicitly selected rules profile.", "game": "lol", "revision": 1, "origin": {"kind": "template", "template_id": "synthetic.fearless-series.v1"}},
-  "data_requirements": {"capabilities": ["CAP-RULE-001", "CAP-RULE-002", "CAP-RULE-003", "CAP-RULE-004"], "metrics": [], "coverage_policy": "require_all"},
-  "layout": {"columns": 12, "row_height": 24, "gap": 16},
+  "workspace": {
+    "id": null,
+    "title": "Series Draft Scenario",
+    "description": "Plan coach-entered alternatives under an explicitly selected rules profile.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "template",
+      "template_id": "synthetic.fearless-series.v1"
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-RULE-001",
+      "CAP-RULE-002",
+      "CAP-RULE-003",
+      "CAP-RULE-004"
+    ],
+    "metrics": [],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
   "components": [
-    {"instance_id": "draft-board", "component_id": "draft.selection-board", "component_version": 1, "metric_id": null, "parameters": {"best_of": 3, "rules_profile_id": null, "champion_catalog_version": null, "pool_source": "coach_authored"}, "position": {"x": 0, "y": 0, "w": 8, "h": 12}, "required_capabilities": ["CAP-RULE-001", "CAP-RULE-002", "CAP-RULE-003", "CAP-RULE-004"], "evidence_policy": {"required": true, "allowed_classifications": ["deterministic_rule_validation", "coach_authored_observation", "hypothetical_scenario", "insufficient_evidence"]}},
-    {"instance_id": "draft-validation", "component_id": "draft.validation-summary", "component_version": 1, "metric_id": null, "parameters": {"show_rule_sources": true}, "position": {"x": 8, "y": 0, "w": 4, "h": 12}, "required_capabilities": ["CAP-RULE-001", "CAP-RULE-003", "CAP-RULE-004"], "evidence_policy": {"required": true, "allowed_classifications": ["deterministic_rule_validation", "insufficient_evidence"]}}
+    {
+      "instance_id": "draft-board",
+      "component_id": "draft.selection-board",
+      "component_version": 1,
+      "metric_id": null,
+      "parameters": {
+        "best_of": 3,
+        "rules_profile_id": "lol-fst-2025-fearless-v1",
+        "champion_catalog_version": "synthetic-fearless-champions-v1",
+        "pool_source": "coach_authored"
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 12
+      },
+      "required_capabilities": [
+        "CAP-RULE-001",
+        "CAP-RULE-002",
+        "CAP-RULE-003",
+        "CAP-RULE-004"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "deterministic_rule_validation",
+          "coach_authored_observation",
+          "hypothetical_scenario",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "draft-validation",
+      "component_id": "draft.validation-summary",
+      "component_version": 1,
+      "metric_id": null,
+      "parameters": {
+        "show_rule_sources": true
+      },
+      "position": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 12
+      },
+      "required_capabilities": [
+        "CAP-RULE-001",
+        "CAP-RULE-003",
+        "CAP-RULE-004"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "deterministic_rule_validation",
+          "insufficient_evidence"
+        ]
+      }
+    }
   ],
-  "shared_filters": [{"filter_id": "series-format", "kind": "series_format", "label": "Series format", "default": "best_of_3", "component_scope": ["draft-board", "draft-validation"]}],
+  "shared_filters": [
+    {
+      "filter_id": "series-format",
+      "kind": "series_format",
+      "label": "Series format",
+      "default": "best_of_3",
+      "component_scope": [
+        "draft-board",
+        "draft-validation"
+      ]
+    }
+  ],
   "interactions": [],
-  "evidence_references": []
+  "evidence_references": [],
+  "scenarios": [
+    {
+      "scenario_id": "baseline",
+      "name": "Baseline",
+      "rules_profile_id": "lol-fst-2025-fearless-v1",
+      "champion_catalog_version": "synthetic-fearless-champions-v1",
+      "best_of": 3,
+      "team_ids": [
+        "coach-team-a",
+        "coach-team-b"
+      ],
+      "games": [
+        {
+          "game_id": "game-1",
+          "game_number": 1,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        },
+        {
+          "game_id": "game-2",
+          "game_number": 2,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        },
+        {
+          "game_id": "game-3",
+          "game_number": 3,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        }
+      ],
+      "pools": []
+    }
+  ]
 }
 ```
 

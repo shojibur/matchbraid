@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ValidationIssue } from '@/api/client'
+import type { DraftScenario, ValidationIssue } from '@/api/client'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import type { StatusPresentation } from '@/components/status'
 
@@ -13,6 +13,7 @@ const props = defineProps<{
   componentId: string
   state: ContainerState
   issues: ValidationIssue[]
+  scenario?: DraftScenario | null
 }>()
 
 const presentation = computed<StatusPresentation>(
@@ -41,7 +42,7 @@ const presentation = computed<StatusPresentation>(
       <StatusIndicator :tone="presentation.tone" :label="presentation.label" />
     </header>
     <div class="min-h-0 flex-1 overflow-auto p-3">
-      <slot v-if="state === 'available'" />
+      <slot v-if="state === 'available'" :scenario="scenario" />
       <div v-else class="flex flex-col gap-2 text-sm text-text-secondary">
         <p v-if="state === 'renderer_missing'">
           The backend reports this component as available, but this frontend has no renderer for it.

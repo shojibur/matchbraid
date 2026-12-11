@@ -34,8 +34,8 @@
       "metric_id": null,
       "parameters": {
         "best_of": 3,
-        "rules_profile_id": null,
-        "champion_catalog_version": null,
+        "rules_profile_id": "lol-fst-2025-fearless-v1",
+        "champion_catalog_version": "synthetic-fearless-champions-v1",
         "pool_source": "coach_authored"
       },
       "position": {
@@ -101,5 +101,45 @@
     }
   ],
   "interactions": [],
-  "evidence_references": []
+  "evidence_references": [],
+  "scenarios": [
+    {
+      "scenario_id": "baseline",
+      "name": "Baseline",
+      "rules_profile_id": "lol-fst-2025-fearless-v1",
+      "champion_catalog_version": "synthetic-fearless-champions-v1",
+      "best_of": 3,
+      "team_ids": [
+        "coach-team-a",
+        "coach-team-b"
+      ],
+      "games": [
+        {
+          "game_id": "game-1",
+          "game_number": 1,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        },
+        {
+          "game_id": "game-2",
+          "game_number": 2,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        },
+        {
+          "game_id": "game-3",
+          "game_number": 3,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        }
+      ],
+      "pools": []
+    }
+  ]
 }

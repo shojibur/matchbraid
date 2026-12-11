@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { nextTick, computed, ref, shallowRef, watch } from 'vue'
 
-import { ApiError, type EvidenceRecord } from '@/api/client'
+import {
+  ApiError,
+  type EvidenceRecord,
+  type SampleSummary,
+  type UsageSampleSummary,
+} from '@/api/client'
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
@@ -22,6 +27,16 @@ const record = shallowRef<EvidenceRecord | null>(null)
 const error = shallowRef<ApiError | null>(null)
 const closeButton = ref<InstanceType<typeof Button> | null>(null)
 let ticket = 0
+
+const sample = computed(() => record.value?.sample ?? null)
+const usageSample = computed<UsageSampleSummary | null>(() => {
+  const value = record.value?.sample
+  return value && 'counted_roster_observations' in value ? value : null
+})
+const draftSample = computed<SampleSummary | null>(() => {
+  const value = record.value?.sample
+  return value && 'counted_pick_actions' in value ? value : null
+})
 
 const classificationLabels: Record<string, string> = {
   directly_observed_event: 'Directly observed event',
@@ -103,6 +118,7 @@ watch(
             data-testid="evidence-classification"
           />
           <StatusIndicator v-if="record.synthetic" tone="warning" label="Synthetic data" />
+          <StatusIndicator v-else tone="neutral" :label="`Data mode: ${record.data_mode}`" />
         </div>
 
         <section aria-labelledby="ev-metric" class="flex flex-col gap-1">
@@ -115,6 +131,44 @@ watch(
           <p class="text-text-secondary"><span class="text-text">Unit of analysis:</span> {{ record.unit_of_analysis }}</p>
         </section>
 
+        <section
+          v-if="record.rule_context"
+          aria-labelledby="ev-rules"
+          class="flex flex-col gap-1"
+          data-testid="evidence-rule-context"
+        >
+          <h3 id="ev-rules" class="font-medium">Rule context</h3>
+          <p>
+            {{ record.rule_context.rules_profile_id }} · profile version {{ record.rule_context.rules_profile_version }}
+          </p>
+          <p>
+            Source:
+            <a
+              :href="record.rule_context.rules_source_url"
+              target="_blank"
+              rel="noreferrer noopener"
+              class="underline"
+            >
+              {{ record.rule_context.rules_source_title }}
+            </a>
+          </p>
+          <p class="font-mono text-xs break-all text-text-secondary" data-testid="evidence-scenario-digest">
+            Scenario digest: {{ record.rule_context.scenario_digest }}
+          </p>
+          <div>
+            <h4 class="font-medium">Findings</h4>
+            <p v-if="record.rule_context.findings.length === 0" class="text-text-secondary" data-testid="evidence-rule-findings-empty">
+              No rule findings for this scenario.
+            </p>
+            <ul v-else class="flex flex-col gap-1" data-testid="evidence-rule-findings">
+              <li v-for="finding in record.rule_context.findings" :key="`${finding.code}:${finding.game_id}:${finding.champion_id}`">
+                <span class="font-mono text-xs">{{ finding.code }}</span> — {{ finding.message }}
+                <span v-if="finding.projected" class="text-warning">(projected)</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
         <section aria-labelledby="ev-filters" class="flex flex-col gap-1">
           <h3 id="ev-filters" class="font-medium">Applied filters</h3>
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-testid="evidence-filters">
@@ -125,28 +179,34 @@ watch(
           </dl>
         </section>
 
-        <section aria-labelledby="ev-sample" class="flex flex-col gap-1">
+        <section v-if="sample" aria-labelledby="ev-sample" class="flex flex-col gap-1">
           <h3 id="ev-sample" class="font-medium">Sample</h3>
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-testid="evidence-sample">
             <dt class="text-text-secondary">Eligible games</dt>
-            <dd data-field="eligible">{{ record.sample.eligible_game_count }}</dd>
+            <dd data-field="eligible">{{ sample.eligible_game_count }}</dd>
             <dt class="text-text-secondary">Excluded games</dt>
-            <dd data-field="excluded">{{ record.sample.excluded_game_count }}</dd>
+            <dd data-field="excluded">{{ sample.excluded_game_count }}</dd>
             <dt class="text-text-secondary">Coverage</dt>
-            <dd>{{ record.sample.coverage_numerator }} of {{ record.sample.coverage_denominator }} games in scope</dd>
-            <dt class="text-text-secondary">Counted actions</dt>
-            <dd>{{ record.sample.counted_pick_actions }} picks · {{ record.sample.counted_ban_actions }} bans</dd>
+            <dd>{{ sample.coverage_numerator }} of {{ sample.coverage_denominator }} games in scope</dd>
+            <template v-if="usageSample">
+              <dt class="text-text-secondary">Counted roster observations</dt>
+              <dd data-field="counted-roster-observations">{{ usageSample.counted_roster_observations }}</dd>
+            </template>
+            <template v-else-if="draftSample">
+              <dt class="text-text-secondary">Counted actions</dt>
+              <dd>{{ draftSample.counted_pick_actions }} picks · {{ draftSample.counted_ban_actions }} bans</dd>
+            </template>
             <dt class="text-text-secondary">Duplicates collapsed</dt>
-            <dd>{{ record.sample.duplicate_records_ignored }}</dd>
+            <dd>{{ sample.duplicate_records_ignored }}</dd>
             <dt class="text-text-secondary">Boundaries</dt>
             <dd>
-              {{ record.sample.eligible_series_count }} series ·
-              patches {{ record.sample.eligible_patches.join(', ') || 'none' }} ·
-              {{ record.sample.first_played_on ?? '—' }} to {{ record.sample.last_played_on ?? '—' }}
+              {{ sample.eligible_series_count }} series ·
+              patches {{ sample.eligible_patches.join(', ') || 'none' }} ·
+              {{ sample.first_played_on ?? '—' }} to {{ sample.last_played_on ?? '—' }}
             </dd>
           </dl>
-          <ul v-if="record.sample.exclusion_reasons.length" class="list-disc pl-5 text-text-secondary" data-testid="evidence-exclusions">
-            <li v-for="item in record.sample.exclusion_reasons" :key="item.code">
+          <ul v-if="sample.exclusion_reasons.length" class="list-disc pl-5 text-text-secondary" data-testid="evidence-exclusions">
+            <li v-for="item in sample.exclusion_reasons" :key="item.code">
               <span class="font-mono text-xs">{{ item.code }}</span> ({{ item.game_count }}) — {{ item.description }}
             </li>
           </ul>
@@ -171,7 +231,7 @@ watch(
         </section>
 
         <section aria-labelledby="ev-sources" class="flex flex-col gap-1">
-          <h3 id="ev-sources" class="font-medium">Synthetic source references</h3>
+          <h3 id="ev-sources" class="font-medium">Source references</h3>
           <ul class="flex flex-col gap-0.5 font-mono text-xs text-text-secondary" data-testid="evidence-sources">
             <li v-for="item in record.source_references" :key="item.ref">
               {{ item.ref }} — {{ item.status }}<template v-if="item.exclusion_reason"> ({{ item.exclusion_reason }})</template>

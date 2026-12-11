@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from matchbraid.analytics.evidence import AppliedFilter, EvidenceRecord, EvidenceStore, evidence_ref
-from matchbraid.analytics.lol_draft import DraftCountsResult, FilterOption
+from matchbraid.analytics.lol_draft import FilterOption, MetricResult
 from matchbraid.analytics.metrics import MetricImplementation, MetricRequest
 from matchbraid.api.envelopes import ERROR_RESPONSES, AppError, Envelope, ErrorCode, meta
 from matchbraid.api.routes import GameQuery, RegistryDep, StoreDep
@@ -74,7 +74,7 @@ class QueryResult(BaseModel):
     calculation_version: str
     dataset_version: str
     applied_filters: list[AppliedFilter]
-    result: DraftCountsResult
+    result: MetricResult
     evidence_ref: str
     evidence_classification: EvidenceClassification
 
@@ -255,7 +255,7 @@ def run_query(
             applied_filters=applied,
             parameters=parameter_values,
             sample=output.result.sample,
-            source_references=output.source_references,
+            source_references=list(output.source_references),
             source_references_truncated=output.source_references_truncated,
             limitations=list(implementation.limitations),
         )

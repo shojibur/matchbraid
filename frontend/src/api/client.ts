@@ -14,6 +14,7 @@ export type SystemStatus = Schemas['SystemStatus']
 export type DatasetStatus = Schemas['DatasetStatus']
 export type CapabilityEntry = Schemas['CapabilityEntry']
 export type ComponentEntry = Schemas['ComponentEntry']
+export type ComponentInstance = Schemas['ComponentInstance']
 export type Metric = Schemas['Metric']
 export type PredefinedToolEntry = Schemas['PredefinedToolEntry']
 export type WorkspaceSpec = Schemas['WorkspaceSpec']
@@ -29,8 +30,26 @@ export type FilterOptions = Schemas['FilterOptions']
 export type QueryRequest = Schemas['QueryRequest']
 export type QueryResult = Schemas['QueryResult']
 export type ChampionCount = Schemas['ChampionCount']
+export type TeamChampionUsageRow = Schemas['TeamChampionUsageRow']
+export type ChampionUsageResult = Schemas['ChampionUsageResult']
 export type SampleSummary = Schemas['SampleSummary']
+export type UsageSampleSummary = Schemas['UsageSampleSummary']
 export type EvidenceRecord = Schemas['EvidenceRecord']
+export type RuleEvidenceContext = Schemas['RuleEvidenceContext']
+export type DraftScenario = Schemas['DraftScenario']
+export type ScenarioGame = Schemas['ScenarioGame']
+export type ScenarioSelection = Schemas['ScenarioSelection']
+export type ScenarioPool = Schemas['ScenarioPool']
+export type DraftAssessment = Schemas['DraftAssessmentModel']
+export type DraftApplyResponse = Schemas['DraftApplyResponse']
+export type DraftBinding = Schemas['DraftBinding']
+export type DraftCommand = Schemas['DraftApplyRequest']['command']
+export type RulesProfile = Schemas['RulesProfileModel']
+export type RuleIssue = Schemas['RuleIssueModel']
+export type GameAvailability = Schemas['GameAvailabilityModel']
+export type PoolAvailability = Schemas['PoolAvailabilityModel']
+export type DraftCatalog = Schemas['CatalogResponse']
+export type CatalogChampion = Schemas['CatalogChampionModel']
 
 /** Error codes produced by the client itself when no typed server error is available. */
 export type ClientErrorCode = 'NETWORK_UNAVAILABLE' | 'UNEXPECTED_RESPONSE'
@@ -153,6 +172,12 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
     query: (body: QueryRequest) => unwrap(client.POST('/api/v1/queries', { body })),
     evidence: (reference: string) =>
       unwrap(client.GET('/api/v1/evidence/{evidence_ref}', { params: { path: { evidence_ref: reference } } })),
+    draftProfile: () => unwrap(client.GET('/api/v1/draft-rules/profile')),
+    draftCatalog: () => unwrap(client.GET('/api/v1/draft-rules/catalog')),
+    assessDraft: (body: Schemas['DraftAssessmentRequest']) =>
+      unwrap(client.POST('/api/v1/draft-rules/assess', { body })),
+    applyDraft: (body: Schemas['DraftApplyRequest']) =>
+      unwrap(client.POST('/api/v1/draft-rules/apply', { body })),
   }
 }
 

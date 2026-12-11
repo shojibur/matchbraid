@@ -9,7 +9,7 @@ from authorized local data; it must not import or extend this module.
 
 from __future__ import annotations
 
-from matchbraid.analytics.lol_draft import Champion, DraftAction, DraftDataset, Game, Team
+from matchbraid.analytics.lol_draft import Champion, DraftAction, DraftDataset, Game, RosterEntry, Team
 
 DATASET_ID = "synthetic-lol-draft"
 DATASET_VERSION = "synthetic-lol-draft-v1"
@@ -140,11 +140,35 @@ def load() -> DraftDataset:
             blue_team_id=row[7],
             red_team_id=row[8],
             source_ref=f"{_SOURCE}/games/{row[0]}",
+            session_id=f"{row[0]}:session",
+            winner_team_id=row[7],
+            participant_team_ids=(row[7], row[8]),
         )
         for row in _GAMES
     )
     actions = [action for row in _GAMES for action in _standard_actions(row)]
     actions.extend(_action(*extra) for extra in _EXTRA_ACTIONS)
+    team_ids = {team_id for team_id, _ in _TEAMS}
+    champion_ids = {champion_id(number) for number in range(1, len(_CHAMPION_NAMES) + 1)}
+    roster_entries = []
+    for row in _GAMES:
+        game_id, blue, red = row[0], row[7], row[8]
+        for team_id, picks in ((blue, row[9]), (red, row[10])):
+            if team_id not in team_ids:
+                continue
+            for slot, number in enumerate(picks, start=1):
+                champion = champion_id(number)
+                if champion not in champion_ids:
+                    continue
+                roster_entries.append(
+                    RosterEntry(
+                        game_id=game_id,
+                        team_id=team_id,
+                        player_id=f"synthetic-player:{team_id}:{slot}",
+                        champion_id=champion,
+                        source_ref=f"{_SOURCE}/roster/{game_id}/{team_id}/{slot}",
+                    )
+                )
     return DraftDataset(
         dataset_id=DATASET_ID,
         dataset_version=DATASET_VERSION,
@@ -156,4 +180,5 @@ def load() -> DraftDataset:
         ),
         games=games,
         actions=tuple(actions),
+        roster_entries=tuple(roster_entries),
     )

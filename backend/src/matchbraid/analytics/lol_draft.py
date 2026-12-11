@@ -66,6 +66,18 @@ class Game:
     blue_team_id: str
     red_team_id: str
     source_ref: str
+    session_id: str | None = None
+    winner_team_id: str | None = None
+    participant_team_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class RosterEntry:
+    game_id: str
+    team_id: str
+    player_id: str
+    champion_id: str
+    source_ref: str
 
 
 @dataclass(frozen=True)
@@ -88,6 +100,7 @@ class DraftDataset:
     champions: tuple[Champion, ...]
     games: tuple[Game, ...]
     actions: tuple[DraftAction, ...]
+    roster_entries: tuple[RosterEntry, ...] = ()
 
 
 class ExclusionReason(StrEnum):
@@ -235,7 +248,7 @@ class SampleSummary(BaseModel):
 class SourceReference(BaseModel):
     ref: str
     status: Literal["eligible", "excluded"]
-    exclusion_reason: ExclusionReason | None
+    exclusion_reason: ExclusionReason | UsageExclusionReason | None
 
 
 class DraftCountsResult(BaseModel):
@@ -251,6 +264,70 @@ class DraftCountsRun:
     result: DraftCountsResult
     source_references: list[SourceReference]
     source_references_truncated: bool
+
+
+class UsageExclusionReason(StrEnum):
+    SESSION_INVALID = "session_invalid"
+    GAME_NOT_FINISHED = "game_not_finished"
+    WINNER_UNRESOLVED = "winner_unresolved"
+    PARTICIPANTS_INVALID = "participants_invalid"
+    METADATA_INCOMPLETE = "metadata_incomplete"
+    ROSTER_INCOMPLETE = "roster_incomplete"
+    ROSTER_INTEGRITY = "roster_integrity"
+
+
+class UsageExclusionCount(BaseModel):
+    code: UsageExclusionReason
+    game_count: int
+    description: str
+
+
+class UsageSampleSummary(BaseModel):
+    in_scope_game_count: int
+    eligible_game_count: int
+    excluded_game_count: int
+    coverage_numerator: int
+    coverage_denominator: int
+    counted_roster_observations: int
+    duplicate_records_ignored: int
+    eligible_series_count: int
+    eligible_patches: list[str]
+    first_played_on: str | None
+    last_played_on: str | None
+    exclusion_reasons: list[UsageExclusionCount]
+
+
+class UsageSourceReference(BaseModel):
+    ref: str
+    status: Literal["eligible", "excluded"]
+    exclusion_reason: UsageExclusionReason | None
+
+
+class TeamChampionUsageRow(BaseModel):
+    team_id: str
+    team_name: str
+    champion_id: str
+    champion_name: str
+    observed_game_count: int
+
+
+class ChampionUsageResult(BaseModel):
+    kind: Literal["lol.metadata.observed-champion-usage"]
+    series: list[Literal["observed_game"]]
+    sort: SortOrder
+    rows: list[TeamChampionUsageRow]
+    sample: UsageSampleSummary
+
+
+@dataclass(frozen=True)
+class ChampionUsageRun:
+    result: ChampionUsageResult
+    source_references: list[UsageSourceReference]
+    source_references_truncated: bool
+
+
+MetricResult = DraftCountsResult | ChampionUsageResult
+MetricSourceReference = SourceReference | UsageSourceReference
 
 
 # --- Registered queries ------------------------------------------------------------------------

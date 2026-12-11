@@ -55,6 +55,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/draft-rules/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply */
+        post: operations["apply_api_v1_draft_rules_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/draft-rules/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assess */
+        post: operations["assess_api_v1_draft_rules_assess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/draft-rules/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_v1_draft_rules_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/draft-rules/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile */
+        get: operations["profile_api_v1_draft_rules_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evidence/{evidence_ref}": {
         parameters: {
             query?: never;
@@ -312,6 +380,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddSelectionCommand */
+        AddSelectionCommand: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pick" | "ban";
+            /** Champion Id */
+            champion_id: string;
+            /** Game Id */
+            game_id: string;
+            /** Role */
+            role?: ("top" | "jungle" | "middle" | "bottom" | "support") | null;
+            /** Team Id */
+            team_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "add_selection";
+        };
         /** AppliedFilter */
         AppliedFilter: {
             /** Filter Id */
@@ -372,6 +461,22 @@ export interface components {
              */
             source_support: "DOCUMENTED" | "RECONSTRUCTION_REQUIRED" | "RULE_BASED" | "UNVERIFIED" | "UNSUPPORTED";
         };
+        /** CatalogChampionModel */
+        CatalogChampionModel: {
+            /** Champion Id */
+            champion_id: string;
+            /** Name */
+            name: string;
+        };
+        /** CatalogResponse */
+        CatalogResponse: {
+            /** Catalog Version */
+            catalog_version: string;
+            /** Champions */
+            champions: components["schemas"]["CatalogChampionModel"][];
+            /** Synthetic */
+            synthetic: boolean;
+        };
         /** ChampionCount */
         ChampionCount: {
             /** Ban Count */
@@ -382,6 +487,34 @@ export interface components {
             champion_name: string;
             /** Pick Count */
             pick_count: number;
+        };
+        /** ChampionUsageResult */
+        ChampionUsageResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.metadata.observed-champion-usage";
+            /** Rows */
+            rows: components["schemas"]["TeamChampionUsageRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+            /** Series */
+            series: "observed_game"[];
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "count_desc" | "count_asc" | "label_asc";
+        };
+        /** ClearGameCommand */
+        ClearGameCommand: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "clear_game";
         };
         /** ComponentEntry */
         ComponentEntry: {
@@ -487,6 +620,62 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** DraftApplyRequest */
+        DraftApplyRequest: {
+            binding?: components["schemas"]["DraftBinding"] | null;
+            /** Command */
+            command: components["schemas"]["AddSelectionCommand"] | components["schemas"]["RemoveSelectionCommand"] | components["schemas"]["ClearGameCommand"] | components["schemas"]["MarkCompletedCommand"] | components["schemas"]["ReopenLatestCommand"] | components["schemas"]["ResetPlanCommand"] | components["schemas"]["SetPoolsCommand"];
+            scenario: components["schemas"]["DraftScenario"];
+        };
+        /** DraftApplyResponse */
+        DraftApplyResponse: {
+            assessment: components["schemas"]["DraftAssessmentModel"];
+            /** Command Issues */
+            command_issues: components["schemas"]["RuleIssueModel"][];
+            /**
+             * Evidence Classification
+             * @enum {string}
+             */
+            evidence_classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
+            /** Evidence Ref */
+            evidence_ref: string;
+            scenario: components["schemas"]["DraftScenario"];
+        };
+        /** DraftAssessmentModel */
+        DraftAssessmentModel: {
+            /**
+             * Evidence Classification
+             * @enum {string}
+             */
+            evidence_classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
+            /** Evidence Ref */
+            evidence_ref: string;
+            /** Games */
+            games: components["schemas"]["GameAvailabilityModel"][];
+            /** Issues */
+            issues: components["schemas"]["RuleIssueModel"][];
+            rules_profile: components["schemas"]["RulesProfileModel"];
+            /** Scenario Digest */
+            scenario_digest: string;
+            /** Valid */
+            valid: boolean;
+        };
+        /** DraftAssessmentRequest */
+        DraftAssessmentRequest: {
+            binding?: components["schemas"]["DraftBinding"] | null;
+            scenario: components["schemas"]["DraftScenario"];
+        };
+        /** DraftBinding */
+        DraftBinding: {
+            /** Instance Id */
+            instance_id?: string | null;
+            /** Revision */
+            revision?: number | null;
+            /** Spec Digest */
+            spec_digest?: string | null;
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
         /** DraftCountsResult */
         DraftCountsResult: {
             /**
@@ -505,9 +694,46 @@ export interface components {
              */
             sort: "count_desc" | "count_asc" | "label_asc";
         };
+        /** DraftScenario */
+        DraftScenario: {
+            /**
+             * Best Of
+             * @enum {integer}
+             */
+            best_of: 1 | 3 | 5;
+            /** Champion Catalog Version */
+            champion_catalog_version: string;
+            /** Games */
+            games: components["schemas"]["ScenarioGame"][];
+            /** Name */
+            name: string;
+            /** Pools */
+            pools?: components["schemas"]["ScenarioPool"][];
+            /** Rules Profile Id */
+            rules_profile_id: string;
+            /** Scenario Id */
+            scenario_id: string;
+            /** Team Ids */
+            team_ids: string[];
+        };
+        /** Envelope[CatalogResponse] */
+        Envelope_CatalogResponse_: {
+            data: components["schemas"]["CatalogResponse"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[DeletedWorkspace] */
         Envelope_DeletedWorkspace_: {
             data: components["schemas"]["DeletedWorkspace"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[DraftApplyResponse] */
+        Envelope_DraftApplyResponse_: {
+            data: components["schemas"]["DraftApplyResponse"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[DraftAssessmentModel] */
+        Envelope_DraftAssessmentModel_: {
+            data: components["schemas"]["DraftAssessmentModel"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[EvidenceRecord] */
@@ -528,6 +754,11 @@ export interface components {
         /** Envelope[ReadinessStatus] */
         Envelope_ReadinessStatus_: {
             data: components["schemas"]["ReadinessStatus"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** Envelope[RulesProfileModel] */
+        Envelope_RulesProfileModel_: {
+            data: components["schemas"]["RulesProfileModel"];
             meta: components["schemas"]["Meta"];
         };
         /** Envelope[SystemStatus] */
@@ -679,9 +910,11 @@ export interface components {
             };
             /** Registry Version */
             registry_version: string;
-            sample: components["schemas"]["SampleSummary"];
+            rule_context?: components["schemas"]["RuleEvidenceContext"] | null;
+            /** Sample */
+            sample: components["schemas"]["SampleSummary"] | components["schemas"]["UsageSampleSummary"];
             /** Source References */
-            source_references: components["schemas"]["SourceReference"][];
+            source_references: (components["schemas"]["SourceReference"] | components["schemas"]["UsageSourceReference"])[];
             /** Source References Truncated */
             source_references_truncated: boolean;
             /** Spec Digest */
@@ -763,6 +996,23 @@ export interface components {
              */
             priority: "primary" | "secondary";
         };
+        /** GameAvailabilityModel */
+        GameAvailabilityModel: {
+            /** Available Champion Ids */
+            available_champion_ids: string[];
+            /** Confirmed Fearless Champion Ids */
+            confirmed_fearless_champion_ids: string[];
+            /** Game Id */
+            game_id: string;
+            /** Game Number */
+            game_number: number;
+            /** Pools */
+            pools: components["schemas"]["PoolAvailabilityModel"][];
+            /** Projected Fearless Champion Ids */
+            projected_fearless_champion_ids: string[];
+            /** Unavailable Champion Ids */
+            unavailable_champion_ids: string[];
+        };
         /** HealthStatus */
         HealthStatus: {
             /**
@@ -806,6 +1056,16 @@ export interface components {
             gap: number;
             /** Row Height */
             row_height: number;
+        };
+        /** MarkCompletedCommand */
+        MarkCompletedCommand: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "mark_completed";
         };
         /** Meta */
         Meta: {
@@ -854,6 +1114,21 @@ export interface components {
             kind: "predefined_tool" | "template" | "ai_generated";
             /** Template Id */
             template_id: string | null;
+        };
+        /** PoolAvailabilityModel */
+        PoolAvailabilityModel: {
+            /** Champion Ids */
+            champion_ids: string[];
+            /** Depleted */
+            depleted: boolean;
+            /** Remaining Champion Ids */
+            remaining_champion_ids: string[];
+            /** Role */
+            role: string;
+            /** Source */
+            source: string;
+            /** Team Id */
+            team_id: string;
         };
         /** Position */
         Position: {
@@ -932,7 +1207,8 @@ export interface components {
             metric_id: string;
             /** Metric Version */
             metric_version: number;
-            result: components["schemas"]["DraftCountsResult"];
+            /** Result */
+            result: components["schemas"]["DraftCountsResult"] | components["schemas"]["ChampionUsageResult"];
             /** Revision */
             revision: number;
             /** Spec Digest */
@@ -961,6 +1237,96 @@ export interface components {
              * @constant
              */
             status: "ready";
+        };
+        /** RemoveSelectionCommand */
+        RemoveSelectionCommand: {
+            /** Game Id */
+            game_id: string;
+            /** Selection Id */
+            selection_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "remove_selection";
+        };
+        /** ReopenLatestCommand */
+        ReopenLatestCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reopen_latest_completed";
+        };
+        /** ResetPlanCommand */
+        ResetPlanCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reset_plan";
+        };
+        /** RuleEvidenceContext */
+        RuleEvidenceContext: {
+            /** Findings */
+            findings: components["schemas"]["RuleFinding"][];
+            /** Rules Profile Id */
+            rules_profile_id: string;
+            /** Rules Profile Version */
+            rules_profile_version: number;
+            /** Rules Source Title */
+            rules_source_title: string;
+            /** Rules Source Url */
+            rules_source_url: string;
+            /** Scenario Digest */
+            scenario_digest: string;
+        };
+        /** RuleFinding */
+        RuleFinding: {
+            /** Champion Id */
+            champion_id: string | null;
+            /** Code */
+            code: string;
+            /** Game Id */
+            game_id: string | null;
+            /** Message */
+            message: string;
+            /** Projected */
+            projected: boolean;
+            /** Team Id */
+            team_id: string | null;
+        };
+        /** RuleIssueModel */
+        RuleIssueModel: {
+            /** Champion Id */
+            champion_id: string | null;
+            /** Code */
+            code: string;
+            /** Game Id */
+            game_id: string | null;
+            /** Message */
+            message: string;
+            /** Projected */
+            projected: boolean;
+            /** Team Id */
+            team_id: string | null;
+        };
+        /** RulesProfileModel */
+        RulesProfileModel: {
+            /** Applicability */
+            applicability: string;
+            /** Name */
+            name: string;
+            /** Picks Per Team */
+            picks_per_team: number;
+            /** Profile Id */
+            profile_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Source Url */
+            source_url: string;
+            /** Standard Bans Per Team */
+            standard_bans_per_team: number;
         };
         /** SampleSummary */
         SampleSummary: {
@@ -991,6 +1357,68 @@ export interface components {
             /** Last Played On */
             last_played_on: string | null;
         };
+        /** ScenarioGame */
+        ScenarioGame: {
+            /** Blue Team Id */
+            blue_team_id: string;
+            /** Game Id */
+            game_id: string;
+            /** Game Number */
+            game_number: number;
+            /** Red Team Id */
+            red_team_id: string;
+            /** Selections */
+            selections?: components["schemas"]["ScenarioSelection"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "hypothetical" | "completed";
+        };
+        /** ScenarioPool */
+        ScenarioPool: {
+            /** Champion Ids */
+            champion_ids: string[];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "top" | "jungle" | "middle" | "bottom" | "support";
+            /**
+             * Source
+             * @default coach_authored
+             * @constant
+             */
+            source: "coach_authored";
+            /** Team Id */
+            team_id: string;
+        };
+        /** ScenarioSelection */
+        ScenarioSelection: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pick" | "ban";
+            /** Champion Id */
+            champion_id: string;
+            /** Role */
+            role?: ("top" | "jungle" | "middle" | "bottom" | "support") | null;
+            /** Selection Id */
+            selection_id: string;
+            /** Team Id */
+            team_id: string;
+        };
+        /** SetPoolsCommand */
+        SetPoolsCommand: {
+            /** Pools */
+            pools: components["schemas"]["ScenarioPool"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "set_pools";
+        };
         /** SharedFilter */
         SharedFilter: {
             /** Component Scope */
@@ -1006,7 +1434,8 @@ export interface components {
         };
         /** SourceReference */
         SourceReference: {
-            exclusion_reason: components["schemas"]["ExclusionReason"] | null;
+            /** Exclusion Reason */
+            exclusion_reason: components["schemas"]["ExclusionReason"] | components["schemas"]["UsageExclusionReason"] | null;
             /** Ref */
             ref: string;
             /**
@@ -1029,6 +1458,70 @@ export interface components {
             synthetic_mode: components["schemas"]["ModeStatus"];
             /** Version */
             version: string;
+        };
+        /** TeamChampionUsageRow */
+        TeamChampionUsageRow: {
+            /** Champion Id */
+            champion_id: string;
+            /** Champion Name */
+            champion_name: string;
+            /** Observed Game Count */
+            observed_game_count: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** UsageExclusionCount */
+        UsageExclusionCount: {
+            code: components["schemas"]["UsageExclusionReason"];
+            /** Description */
+            description: string;
+            /** Game Count */
+            game_count: number;
+        };
+        /**
+         * UsageExclusionReason
+         * @enum {string}
+         */
+        UsageExclusionReason: "session_invalid" | "game_not_finished" | "winner_unresolved" | "participants_invalid" | "metadata_incomplete" | "roster_incomplete" | "roster_integrity";
+        /** UsageSampleSummary */
+        UsageSampleSummary: {
+            /** Counted Roster Observations */
+            counted_roster_observations: number;
+            /** Coverage Denominator */
+            coverage_denominator: number;
+            /** Coverage Numerator */
+            coverage_numerator: number;
+            /** Duplicate Records Ignored */
+            duplicate_records_ignored: number;
+            /** Eligible Game Count */
+            eligible_game_count: number;
+            /** Eligible Patches */
+            eligible_patches: string[];
+            /** Eligible Series Count */
+            eligible_series_count: number;
+            /** Excluded Game Count */
+            excluded_game_count: number;
+            /** Exclusion Reasons */
+            exclusion_reasons: components["schemas"]["UsageExclusionCount"][];
+            /** First Played On */
+            first_played_on: string | null;
+            /** In Scope Game Count */
+            in_scope_game_count: number;
+            /** Last Played On */
+            last_played_on: string | null;
+        };
+        /** UsageSourceReference */
+        UsageSourceReference: {
+            exclusion_reason: components["schemas"]["UsageExclusionReason"] | null;
+            /** Ref */
+            ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "eligible" | "excluded";
         };
         /** ValidationIssue */
         ValidationIssue: {
@@ -1096,6 +1589,8 @@ export interface components {
             /** Interactions */
             interactions: components["schemas"]["InteractionSpec"][];
             layout: components["schemas"]["Layout"];
+            /** Scenarios */
+            scenarios?: components["schemas"]["DraftScenario"][];
             /**
              * Schema Version
              * @constant
@@ -1383,6 +1878,382 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_list_DatasetStatus__"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    apply_api_v1_draft_rules_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DraftApplyResponse_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    assess_api_v1_draft_rules_assess_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftAssessmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DraftAssessmentModel_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    catalog_api_v1_draft_rules_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CatalogResponse_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    profile_api_v1_draft_rules_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RulesProfileModel_"];
                 };
             };
             /** @description Bad Request */

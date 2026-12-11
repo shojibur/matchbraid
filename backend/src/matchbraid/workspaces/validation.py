@@ -14,6 +14,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
+from matchbraid.draft_rules.catalog import CATALOG_VERSION
+from matchbraid.draft_rules.lol_fearless import SUPPORTED_RULES_PROFILE_ID
 from matchbraid.registries import Registry
 from matchbraid.workspaces.spec import (
     MAX_JSON_DEPTH,
@@ -313,6 +315,7 @@ def validate_workspace(raw: object, registry: Registry) -> tuple[WorkspaceValida
         return _invalid(collector, registry, SCHEMA_VERSION), None
 
     _check_references(spec, registry, collector)
+    _check_scenarios(spec, collector)
     if collector.has_errors:
         return _invalid(collector, registry, SCHEMA_VERSION), spec
 
@@ -489,6 +492,63 @@ def _accepted_filter_kinds(component_id: str, metric_id: str | None, registry: R
         return component.filter_kinds
     metric = registry.metrics.get(metric_id)
     return None if metric is None else metric.filter_kinds
+
+
+def _check_scenarios(spec: WorkspaceSpec, collector: _Collector) -> None:
+    scenario_ids = [scenario.scenario_id for scenario in spec.scenarios]
+    for duplicate in sorted(_duplicates(scenario_ids)):
+        collector.add(IssueCode.DUPLICATE_IDENTIFIER, "scenarios", duplicate)
+    for index, scenario in enumerate(spec.scenarios):
+        base = f"scenarios[{index}]"
+        if len(scenario.games) != scenario.best_of:
+            collector.add(IssueCode.INVALID_VALUE, f"{base}.games")
+        if [game.game_number for game in scenario.games] != list(range(1, scenario.best_of + 1)):
+            collector.add(IssueCode.INVALID_VALUE, f"{base}.games")
+        if len(set(scenario.team_ids)) != 2:
+            collector.add(IssueCode.INVALID_VALUE, f"{base}.team_ids")
+        if scenario.rules_profile_id != SUPPORTED_RULES_PROFILE_ID:
+            collector.add(IssueCode.VALUE_NOT_ALLOWED, f"{base}.rules_profile_id", scenario.rules_profile_id)
+        if scenario.champion_catalog_version != CATALOG_VERSION:
+            collector.add(
+                IssueCode.VALUE_NOT_ALLOWED,
+                f"{base}.champion_catalog_version",
+                scenario.champion_catalog_version,
+            )
+        game_ids = [game.game_id for game in scenario.games]
+        for duplicate in sorted(_duplicates(game_ids)):
+            collector.add(IssueCode.DUPLICATE_IDENTIFIER, f"{base}.games", duplicate)
+        for game_index, game in enumerate(scenario.games):
+            game_base = f"{base}.games[{game_index}]"
+            if (
+                game.blue_team_id == game.red_team_id
+                or game.blue_team_id not in scenario.team_ids
+                or game.red_team_id not in scenario.team_ids
+            ):
+                collector.add(IssueCode.INVALID_VALUE, f"{game_base}.blue_team_id")
+            selection_ids = [selection.selection_id for selection in game.selections]
+            for duplicate in sorted(_duplicates(selection_ids)):
+                collector.add(IssueCode.DUPLICATE_IDENTIFIER, f"{game_base}.selections", duplicate)
+            for selection_index, selection in enumerate(game.selections):
+                selection_base = f"{game_base}.selections[{selection_index}]"
+                if selection.team_id not in scenario.team_ids:
+                    collector.add(IssueCode.INVALID_VALUE, f"{selection_base}.team_id")
+                if selection.action == "ban" and selection.role is not None:
+                    collector.add(IssueCode.INVALID_VALUE, f"{selection_base}.role")
+        for pool_index, pool in enumerate(scenario.pools):
+            if pool.team_id not in scenario.team_ids:
+                collector.add(IssueCode.INVALID_VALUE, f"{base}.pools[{pool_index}].team_id")
+    for index, instance in enumerate(spec.components):
+        if instance.component_id != "draft.selection-board" or not spec.scenarios:
+            continue
+        parameters = instance.parameters
+        matched = any(
+            scenario.best_of == parameters.get("best_of")
+            and scenario.rules_profile_id == parameters.get("rules_profile_id")
+            and scenario.champion_catalog_version == parameters.get("champion_catalog_version")
+            for scenario in spec.scenarios
+        )
+        if not matched:
+            collector.add(IssueCode.INVALID_VALUE, f"components[{index}].parameters")
 
 
 def _availability(

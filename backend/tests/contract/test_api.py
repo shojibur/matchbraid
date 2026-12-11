@@ -148,7 +148,7 @@ def test_games_and_dataset_status_report_only_the_implemented_synthetic_dataset(
     # One metric works, so LoL is partial, not ready; VALORANT has no dataset at all.
     assert statuses["lol"]["status"] == "partial"
     assert statuses["lol"]["dataset_version"] == "synthetic-lol-draft-v1"
-    assert statuses["lol"]["capability_coverage"]["available"] == 4
+    assert statuses["lol"]["capability_coverage"]["available"] == 11
     assert statuses["valorant"]["status"] == "not_configured"
     assert statuses["valorant"]["dataset_version"] is None
     assert statuses["valorant"]["capability_coverage"]["available"] == 0
@@ -159,17 +159,37 @@ def test_games_and_dataset_status_report_only_the_implemented_synthetic_dataset(
 
 def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> None:
     capabilities = assert_success(client.get("/api/v1/capabilities"))
-    assert len(capabilities) == 43
+    assert len(capabilities) == 44
     available = {item["capability_id"] for item in capabilities if item["availability"]["synthetic"] == "available"}
-    assert available == {"CAP-LOL-001", "CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"}
+    assert available == {
+        "CAP-LOL-001",
+        "CAP-LOL-003",
+        "CAP-LOL-004",
+        "CAP-LOL-006",
+        "CAP-LOL-022",
+        "CAP-RULE-001",
+        "CAP-RULE-002",
+        "CAP-RULE-003",
+        "CAP-RULE-004",
+        "CAP-RULE-005",
+        "CAP-RULE-007",
+    }
     assert all(item["availability"]["grid"] in {"unverified", "unsupported"} for item in capabilities)
     lol = assert_success(client.get("/api/v1/capabilities", params={"game": "lol"}))
     assert all(item["game"] == "lol" for item in lol)
 
     metrics = assert_success(client.get("/api/v1/metrics"))
-    assert {item["metric_id"] for item in metrics} == {"lol.draft.observed-counts.v1", "val.map.outcome-counts.v1"}
+    assert {item["metric_id"] for item in metrics} == {
+        "lol.draft.observed-counts.v1",
+        "lol.metadata.observed-champion-usage.v1",
+        "val.map.outcome-counts.v1",
+    }
     synthetic = {item["metric_id"]: item["availability"]["synthetic"] for item in metrics}
-    assert synthetic == {"lol.draft.observed-counts.v1": "available", "val.map.outcome-counts.v1": "unavailable"}
+    assert synthetic == {
+        "lol.draft.observed-counts.v1": "available",
+        "lol.metadata.observed-champion-usage.v1": "available",
+        "val.map.outcome-counts.v1": "unavailable",
+    }
     assert all(item["availability"]["grid"] == "unverified" for item in metrics)
 
     components = assert_success(client.get("/api/v1/components", params={"game": "valorant"}))
@@ -187,7 +207,12 @@ def test_unknown_game_is_a_typed_request_error(client: TestClient) -> None:
 
 def test_predefined_tools_use_the_shared_contract(client: TestClient) -> None:
     tools = assert_success(client.get("/api/v1/predefined-tools"))
-    expected = {"lol-opponent-pick-ban-explorer": "ready", "valorant-map-performance-review": "unavailable"}
+    expected = {
+        "lol-opponent-pick-ban-explorer": "ready",
+        "fearless-draft-lab": "ready",
+        "lol-metadata-usage-explorer": "ready",
+        "valorant-map-performance-review": "unavailable",
+    }
     assert {tool["tool_id"]: tool["validation_status"] for tool in tools} == expected
     for tool in tools:
         assert tool["spec"]["workspace"]["origin"]["kind"] == "predefined_tool"
@@ -197,7 +222,7 @@ def test_predefined_tools_use_the_shared_contract(client: TestClient) -> None:
 
 def test_validate_endpoint_distinguishes_invalid_from_unavailable(client: TestClient, example: Example) -> None:
     valid = assert_success(client.post("/api/v1/workspaces/validate", json=example("fearless_draft")))
-    assert valid["status"] == "unavailable"
+    assert valid["status"] == "ready"
     assert valid["spec_digest"].startswith("sha256:")
 
     broken = example("fearless_draft")
@@ -343,6 +368,10 @@ def test_openapi_contract_exposes_only_registered_operations() -> None:
         "/api/v1/filter-options",
         "/api/v1/queries",
         "/api/v1/evidence/{evidence_ref}",
+        "/api/v1/draft-rules/profile",
+        "/api/v1/draft-rules/catalog",
+        "/api/v1/draft-rules/assess",
+        "/api/v1/draft-rules/apply",
     }
     for path in ("/api/v1/workspaces", "/api/v1/workspaces/validate"):
         body = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]

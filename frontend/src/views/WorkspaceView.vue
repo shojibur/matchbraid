@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import WorkspaceCanvas from '@/renderer/WorkspaceCanvas.vue'
+import { useDraftStore } from '@/stores/draft'
 
 const props = defineProps<{ id: string }>()
 const api = useApi()
@@ -36,6 +37,10 @@ const filterOptions = ref<Record<string, FilterOption[]>>({})
 const evidenceRef = ref<string | null>(null)
 const filterMessage = ref<string | null>(null)
 const queries = useWorkspaceQueries(api, record)
+const draftStore = useDraftStore()
+const scenarioSaving = ref(false)
+const scenarioMessage = ref<string | null>(null)
+const scenarioError = ref<string | null>(null)
 
 // Specification editor (transient UI state, never persisted until an explicit save).
 const draft = ref('')
@@ -58,6 +63,20 @@ function resetDraft(): void {
   actionError.value = null
 }
 
+function syncDraftFromRecord(opened: WorkspaceRecord): void {
+  const board = opened.spec.components.find((item) => item.component_id === 'draft.selection-board')
+  draftStore.initialize(opened.spec, board?.parameters, {
+    workspace_id: opened.id,
+    revision: opened.revision,
+    spec_digest: opened.content_digest,
+    instance_id: board?.instance_id ?? null,
+  })
+  if (board) {
+    void draftStore.loadReferenceData(api)
+    void draftStore.assess(api)
+  }
+}
+
 async function load(): Promise<void> {
   status.value = 'loading'
   loadError.value = null
@@ -70,6 +89,9 @@ async function load(): Promise<void> {
     evidenceRef.value = null
     record.value = opened
     resetDraft()
+    syncDraftFromRecord(opened)
+    scenarioMessage.value = null
+    scenarioError.value = null
     status.value = 'ready'
   } catch (caught) {
     loadError.value = asError(caught)
@@ -120,6 +142,7 @@ async function saveDraft(): Promise<void> {
     const changed = updated.revision !== record.value.revision
     record.value = updated
     resetDraft()
+    syncDraftFromRecord(updated)
     savedMessage.value = changed ? `Saved as revision ${updated.revision}.` : 'No changes to save.'
   } catch (caught) {
     actionError.value = asError(caught)
@@ -138,7 +161,35 @@ async function deleteWorkspace(): Promise<void> {
   }
 }
 
+async function saveScenario(): Promise<void> {
+  if (!record.value) return
+  scenarioMessage.value = null
+  scenarioError.value = null
+  scenarioSaving.value = true
+  try {
+    const updated = await draftStore.save(api, record.value)
+    record.value = updated
+    draftStore.markSaved(updated)
+    resetDraft()
+    scenarioMessage.value = `Scenario saved as revision ${updated.revision}.`
+  } catch (caught) {
+    scenarioError.value = asError(caught).message
+  } finally {
+    scenarioSaving.value = false
+  }
+}
+
+function onScenarioUpdated(): void {
+  scenarioMessage.value = null
+  scenarioError.value = null
+}
+
 const isConflict = computed(() => actionError.value?.code === 'REVISION_CONFLICT')
+const hasDraftScenario = computed(
+  () =>
+    draftStore.hasScenario &&
+    (record.value?.spec.components.some((item) => item.component_id === 'draft.selection-board') ?? false),
+)
 
 const hasQueries = computed(() => queries.executable.value.length > 0)
 
@@ -224,6 +275,19 @@ async function saveFilters(): Promise<void> {
         </Button>
       </div>
       <p v-if="filterMessage" role="status" class="text-sm text-success" data-testid="filters-saved">{{ filterMessage }}</p>
+      <div v-if="hasDraftScenario" class="flex flex-wrap items-center gap-2" data-testid="scenario-actions">
+        <Button
+          size="sm"
+          :disabled="!draftStore.dirty || scenarioSaving"
+          data-testid="save-scenario"
+          @click="saveScenario"
+        >
+          {{ scenarioSaving ? 'Saving…' : 'Save scenario' }}
+        </Button>
+        <span v-if="draftStore.dirty" class="text-xs text-warning">Unsaved scenario changes</span>
+        <p v-if="scenarioMessage" role="status" class="text-sm text-success" data-testid="scenario-saved">{{ scenarioMessage }}</p>
+        <p v-if="scenarioError" role="alert" class="text-sm text-error" data-testid="scenario-error">{{ scenarioError }}</p>
+      </div>
       <ErrorState
         v-if="actionError && tab === 'canvas'"
         :title="isConflict ? 'This workspace changed since you opened it' : 'The request failed'"
@@ -235,7 +299,9 @@ async function saveFilters(): Promise<void> {
         :validation="record.validation"
         :catalog="catalog"
         :queries="queries.states.value"
+        :scenario="draftStore.scenario"
         @inspect-evidence="evidenceRef = $event"
+        @scenario-updated="onScenarioUpdated"
       />
     </section>
 

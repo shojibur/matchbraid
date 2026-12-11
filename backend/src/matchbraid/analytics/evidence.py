@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from matchbraid.analytics.lol_draft import SampleSummary, SourceReference
+from matchbraid.analytics.lol_draft import MetricSourceReference, SampleSummary, UsageSampleSummary
 from matchbraid.registries import EvidenceClassification
 from matchbraid.workspaces.spec import canonical_json
 
@@ -30,6 +30,24 @@ class AppliedFilter(BaseModel):
     label: str
     value: str | None
     value_label: str | None
+
+
+class RuleFinding(BaseModel):
+    code: str
+    message: str
+    game_id: str | None
+    team_id: str | None
+    champion_id: str | None
+    projected: bool
+
+
+class RuleEvidenceContext(BaseModel):
+    rules_profile_id: str
+    rules_profile_version: int
+    rules_source_title: str
+    rules_source_url: str
+    scenario_digest: str
+    findings: list[RuleFinding]
 
 
 class EvidenceRecord(BaseModel):
@@ -55,10 +73,11 @@ class EvidenceRecord(BaseModel):
     component_id: str
     applied_filters: list[AppliedFilter]
     parameters: dict[str, object]
-    sample: SampleSummary
-    source_references: list[SourceReference]
+    sample: SampleSummary | UsageSampleSummary
+    source_references: list[MetricSourceReference]
     source_references_truncated: bool
     limitations: list[str]
+    rule_context: RuleEvidenceContext | None = None
 
 
 def evidence_ref(context: dict[str, object]) -> str:

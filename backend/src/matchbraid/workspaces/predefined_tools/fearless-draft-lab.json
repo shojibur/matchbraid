@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Fearless Draft Lab",
+    "description": "Plan coach-authored best-of-series drafts with FST 2025 Fearless restrictions and hypothetical projections.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-RULE-001",
+      "CAP-RULE-002",
+      "CAP-RULE-003",
+      "CAP-RULE-004",
+      "CAP-RULE-005",
+      "CAP-RULE-007"
+    ],
+    "metrics": [],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "draft-board",
+      "component_id": "draft.selection-board",
+      "component_version": 1,
+      "metric_id": null,
+      "parameters": {
+        "best_of": 3,
+        "rules_profile_id": "lol-fst-2025-fearless-v1",
+        "champion_catalog_version": "synthetic-fearless-champions-v1",
+        "pool_source": "coach_authored"
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 14
+      },
+      "required_capabilities": [
+        "CAP-RULE-001",
+        "CAP-RULE-002",
+        "CAP-RULE-003",
+        "CAP-RULE-004",
+        "CAP-RULE-005",
+        "CAP-RULE-007"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "deterministic_rule_validation",
+          "coach_authored_observation",
+          "hypothetical_scenario",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "draft-validation",
+      "component_id": "draft.validation-summary",
+      "component_version": 1,
+      "metric_id": null,
+      "parameters": {
+        "show_rule_sources": true
+      },
+      "position": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 14
+      },
+      "required_capabilities": [
+        "CAP-RULE-001",
+        "CAP-RULE-003",
+        "CAP-RULE-004",
+        "CAP-RULE-007"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "deterministic_rule_validation",
+          "coach_authored_observation",
+          "hypothetical_scenario",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "series-format",
+      "kind": "series_format",
+      "label": "Series format",
+      "default": "best_of_3",
+      "component_scope": [
+        "draft-board",
+        "draft-validation"
+      ]
+    }
+  ],
+  "interactions": [],
+  "evidence_references": [],
+  "scenarios": [
+    {
+      "scenario_id": "baseline",
+      "name": "Baseline",
+      "rules_profile_id": "lol-fst-2025-fearless-v1",
+      "champion_catalog_version": "synthetic-fearless-champions-v1",
+      "best_of": 3,
+      "team_ids": [
+        "coach-team-a",
+        "coach-team-b"
+      ],
+      "games": [
+        {
+          "game_id": "game-1",
+          "game_number": 1,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        },
+        {
+          "game_id": "game-2",
+          "game_number": 2,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        },
+        {
+          "game_id": "game-3",
+          "game_number": 3,
+          "status": "hypothetical",
+          "blue_team_id": "coach-team-a",
+          "red_team_id": "coach-team-b",
+          "selections": []
+        }
+      ],
+      "pools": []
+    }
+  ]
+}

@@ -16,7 +16,14 @@ from matchbraid import __version__
 from matchbraid.analytics import synthetic_lol_draft
 from matchbraid.analytics.evidence import EvidenceStore
 from matchbraid.analytics.lol_draft import LolDraftAnalytics
-from matchbraid.analytics.metrics import bind_implementations, lol_draft_observed_counts
+from matchbraid.analytics.lol_usage import LolChampionUsageAnalytics
+from matchbraid.analytics.metrics import (
+    bind_implementations,
+    lol_draft_observed_counts,
+    lol_metadata_observed_usage,
+)
+from matchbraid.analytics.store import AnalyticsStore
+from matchbraid.api.draft_routes import router as draft_router
 from matchbraid.api.envelopes import install_error_handlers
 from matchbraid.api.middleware import LocalRequestGuardMiddleware, RequestContextMiddleware
 from matchbraid.api.query_routes import router as query_router
@@ -35,8 +42,14 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     predefined_tools = load_predefined_tools(active_registry)
     # Synthetic mode only: the analytical store is in memory and loaded from independently authored
     # fixtures. Real GRID data is never loaded here (configuration already rejects GRID mode).
-    lol_draft = LolDraftAnalytics(synthetic_lol_draft.load())
-    metric_implementations = bind_implementations(active_registry, [lol_draft_observed_counts(lol_draft)])
+    synthetic_dataset = synthetic_lol_draft.load()
+    analytics_store = AnalyticsStore()
+    lol_draft = LolDraftAnalytics(synthetic_dataset, store=analytics_store)
+    lol_usage = LolChampionUsageAnalytics(synthetic_dataset, store=analytics_store)
+    metric_implementations = bind_implementations(
+        active_registry,
+        [lol_draft_observed_counts(lol_draft), lol_metadata_observed_usage(lol_usage)],
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -66,6 +79,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     install_error_handlers(app)
     app.include_router(router)
     app.include_router(query_router)
+    app.include_router(draft_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(active_settings.cors_origins),

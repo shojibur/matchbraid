@@ -1,9 +1,8 @@
 """Shared typed registries: games, components, metrics, capabilities, filters, and interactions.
 
 Registration is separate from availability. An entry being registered means its contract is
-known; whether it can run is stated per data mode. M2 implements exactly one metric
-(`lol.draft.observed-counts.v1`), the two components that display it, and the four capabilities it
-needs; they are available in synthetic mode only. Everything else stays unavailable, and real GRID
+known; whether it can run is stated per data mode. Synthetic implementations cover the observed
+pick/ban metric, metadata-observed champion usage, and the Fearless planning components. Real GRID
 data stays unverified (or unsupported where DATA_SPEC.md establishes that).
 """
 
@@ -14,7 +13,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-REGISTRY_VERSION = "m2.0"
+REGISTRY_VERSION = "m4a-m3c.0"
 
 GameId = Literal["lol", "valorant"]
 EvidenceClassification = Literal[
@@ -48,7 +47,21 @@ _SYNTHETIC_ONLY = Availability(
     synthetic="available", grid="unverified", reason="implemented_for_synthetic_data_real_data_gate_not_passed"
 )
 # Capabilities with a tested synthetic implementation (lol.draft.observed-counts.v1).
-_SYNTHETIC_CAPABILITIES = frozenset({"CAP-LOL-001", "CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"})
+_SYNTHETIC_CAPABILITIES = frozenset(
+    {
+        "CAP-LOL-001",
+        "CAP-LOL-003",
+        "CAP-LOL-004",
+        "CAP-LOL-006",
+        "CAP-LOL-022",
+        "CAP-RULE-001",
+        "CAP-RULE-002",
+        "CAP-RULE-003",
+        "CAP-RULE-004",
+        "CAP-RULE-005",
+        "CAP-RULE-007",
+    }
+)
 
 DatasetState = Literal["not_configured", "not_authorized", "processing", "partial", "ready", "error"]
 
@@ -128,7 +141,7 @@ class DistributionChartParameters(BaseModel):
     model_config = _PARAMS
 
     measure: Literal["count"]
-    split_by: list[Literal["pick", "ban"]] = Field(min_length=1, max_length=2)
+    split_by: list[Literal["pick", "ban", "observed_game"]] = Field(min_length=1, max_length=2)
     sort: Literal["count_desc", "count_asc", "label_asc"] | None = None
 
     _split_unique = field_validator("split_by")(_unique)
@@ -199,7 +212,7 @@ _NO_DATASET = DatasetDescriptor(
 # Must equal the loaded synthetic dataset (checked at application startup and in tests).
 SYNTHETIC_LOL_DATASET = DatasetDescriptor(
     status="partial",
-    reason="synthetic_fixture_loaded_one_metric_implemented",
+    reason="synthetic_fixture_loaded_two_metrics_and_draft_rules",
     dataset_id="synthetic-lol-draft",
     dataset_version="synthetic-lol-draft-v1",
 )
@@ -228,6 +241,7 @@ _CAPABILITY_ROWS: tuple[tuple[str, GameId, str, SourceSupport], ...] = (
     ("CAP-LOL-019", "lol", "Game duration", "RECONSTRUCTION_REQUIRED"),
     ("CAP-LOL-020", "lol", "Gold-difference progression", "UNVERIFIED"),
     ("CAP-LOL-021", "lol", "Historical event timeline", "RECONSTRUCTION_REQUIRED"),
+    ("CAP-LOL-022", "lol", "Metadata-observed champion usage", "DOCUMENTED"),
     ("CAP-RULE-001", "lol", "Configurable series", "RULE_BASED"),
     ("CAP-RULE-002", "lol", "Champion catalog", "UNVERIFIED"),
     ("CAP-RULE-003", "lol", "Standard pick/ban legality", "RULE_BASED"),
@@ -328,7 +342,7 @@ def default_registry() -> Registry:
                 metric_mode="none",
                 filter_kinds=("series_format",),
                 evidence_classifications=_RULE_EVIDENCE,
-                availability=_UNAVAILABLE,
+                availability=_SYNTHETIC_ONLY,
                 parameters_model=DraftSelectionBoardParameters,
             ),
             Component(
@@ -338,8 +352,8 @@ def default_registry() -> Registry:
                 games=("lol",),
                 metric_mode="none",
                 filter_kinds=("series_format",),
-                evidence_classifications=("deterministic_rule_validation", "insufficient_evidence"),
-                availability=_UNAVAILABLE,
+                evidence_classifications=_RULE_EVIDENCE,
+                availability=_SYNTHETIC_ONLY,
                 parameters_model=DraftValidationSummaryParameters,
             ),
         )
@@ -354,6 +368,20 @@ def default_registry() -> Registry:
                 name="Observed champion pick and ban counts",
                 description="Explicit counts of observed picks and bans in eligible games; no rates or proficiency.",
                 required_capabilities=("CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"),
+                filter_kinds=("team", "patch"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="lol.metadata.observed-champion-usage.v1",
+                version=1,
+                game="lol",
+                name="Metadata-observed champion usage",
+                description=(
+                    "Distinct eligible completed games with a validated active roster assignment for each "
+                    "team and champion; not draft picks, bans, proficiency, or win probability."
+                ),
+                required_capabilities=("CAP-LOL-001", "CAP-LOL-022"),
                 filter_kinds=("team", "patch"),
                 component_ids=("chart.distribution", "table.data"),
                 availability=_SYNTHETIC_ONLY,

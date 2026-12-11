@@ -202,7 +202,7 @@ def test_request_cannot_smuggle_sql_validation_or_unknown_fields(client: TestCli
 
 def test_unavailable_workspace_components_never_execute(client: TestClient, example: Example) -> None:
     fearless = create(client, example("fearless_draft"))
-    assert_error(query(client, fearless, "draft-board"), 422, "COMPONENT_NOT_EXECUTABLE")
+    assert_error(query(client, fearless, "draft-board"), 422, "METRIC_NOT_IMPLEMENTED")
     valorant = create(client, example("valorant_map_performance"))
     assert_error(query(client, valorant, "map-events"), 422, "COMPONENT_NOT_EXECUTABLE")
 

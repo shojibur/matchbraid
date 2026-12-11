@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 import type { QueryState } from '@/analytics/useWorkspaceQueries'
-import type { ComponentEntry, ValidationIssue, WorkspaceSpec, WorkspaceValidation } from '@/api/client'
+import type { ComponentEntry, DraftScenario, ValidationIssue, WorkspaceSpec, WorkspaceValidation } from '@/api/client'
 import ErrorState from '@/components/ErrorState.vue'
 
 import ComponentContainer from './ComponentContainer.vue'
@@ -15,10 +15,14 @@ const props = withDefaults(
     catalog: ComponentEntry[]
     renderers?: RendererRegistry
     queries?: Record<string, QueryState>
+    scenario?: DraftScenario | null
   }>(),
-  { renderers: () => defaultRenderers, queries: () => ({}) },
+  { renderers: () => defaultRenderers, queries: () => ({}), scenario: null },
 )
-const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
+const emit = defineEmits<{
+  'inspect-evidence': [reference: string]
+  'scenario-updated': [scenario: DraftScenario]
+}>()
 
 // The canvas renders only what the backend validated. An invalid spec is never partially drawn.
 const isInvalid = computed(() => props.validation.status === 'invalid')
@@ -77,14 +81,19 @@ const gridStyle = computed(() => ({
         :component-id="cell.instance.component_id"
         :state="cell.state"
         :issues="cell.issues"
+        :scenario="scenario"
       >
-        <component
-          :is="cell.renderer"
-          v-if="cell.renderer"
-          :instance="cell.instance"
-          :state="queries[cell.instance.instance_id]"
-          @inspect-evidence="emit('inspect-evidence', $event)"
-        />
+        <template #default="{ scenario: slotScenario }">
+          <component
+            :is="cell.renderer"
+            v-if="cell.renderer"
+            :instance="cell.instance"
+            :state="queries[cell.instance.instance_id]"
+            :scenario="slotScenario"
+            @inspect-evidence="emit('inspect-evidence', $event)"
+            @scenario-updated="emit('scenario-updated', $event)"
+          />
+        </template>
       </ComponentContainer>
     </div>
   </div>

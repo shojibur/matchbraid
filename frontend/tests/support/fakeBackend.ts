@@ -2,9 +2,17 @@
 import {
   createApi,
   type ChampionCount,
+  type DraftApplyResponse,
+  type DraftAssessment,
+  type DraftCatalog,
+  type DraftCommand,
+  type DraftScenario,
   type EvidenceRecord,
   type QueryRequest,
   type QueryResult,
+  type RuleIssue,
+  type RulesProfile,
+  type TeamChampionUsageRow,
   type WorkspaceRecord,
   type WorkspaceSpec,
   type WorkspaceValidation,
@@ -239,11 +247,20 @@ export function evidenceFor(result: QueryResult): EvidenceRecord {
     data_mode: 'synthetic',
     synthetic: true,
     metric_id: result.metric_id,
-    metric_name: 'Observed champion pick and ban counts',
+    metric_name:
+      result.result.kind === 'lol.metadata.observed-champion-usage'
+        ? 'Observed champion usage'
+        : 'Observed champion pick and ban counts',
     metric_version: 1,
     calculation_version: result.calculation_version,
-    calculation_definition: 'Synthetic test definition.',
-    unit_of_analysis: 'One draft action.',
+    calculation_definition:
+      result.result.kind === 'lol.metadata.observed-champion-usage'
+        ? 'Count distinct eligible completed games per team/champion with an active roster assignment.'
+        : 'Synthetic test definition.',
+    unit_of_analysis:
+      result.result.kind === 'lol.metadata.observed-champion-usage'
+        ? 'One team/champion roster observation.'
+        : 'One draft action.',
     eligibility_policy: ['Synthetic test policy.'],
     dataset_id: 'synthetic-test',
     dataset_version: result.dataset_version,
@@ -259,9 +276,581 @@ export function evidenceFor(result: QueryResult): EvidenceRecord {
     sample: result.result.sample,
     source_references: [{ ref: 'synthetic://test/games/g1', status: 'eligible', exclusion_reason: null }],
     source_references_truncated: false,
-    limitations: ['Synthetic test limitation.'],
+    limitations:
+      result.result.kind === 'lol.metadata.observed-champion-usage'
+        ? ['Historical bans and draft order are unavailable.']
+        : ['Synthetic test limitation.'],
   }
 }
+
+
+export const draftProfile: RulesProfile = {
+  profile_id: 'lol-fst-2025-fearless-v1',
+  name: 'FST 2025 Fearless Draft',
+  source_title: 'FST 2025 Primer — Fearless Draft',
+  source_url: 'https://lolesports.com/en-AU/news/fst-2025-primer',
+  applicability: '2025 First Stand Tournament only; not a universal tournament profile',
+  standard_bans_per_team: 5,
+  picks_per_team: 5,
+}
+
+const championNames = [
+  'Aster',
+  'Bastion',
+  'Cinder',
+  'Duskwake',
+  'Ember',
+  'Fathom',
+  'Gale',
+  'Harbor',
+  'Iris',
+  'Jolt',
+  'Kestrel',
+  'Lumen',
+  'Mistral',
+  'Nimbus',
+  'Onyx',
+  'Pike',
+  'Quarry',
+  'Rook',
+  'Sable',
+  'Talon',
+  'Umber',
+  'Vesper',
+  'Warden',
+  'Yarrow',
+  'Zenith',
+  'Alder',
+  'Brine',
+  'Cairn',
+  'Drift',
+  'Elder',
+  'Flint',
+  'Grove',
+  'Haven',
+  'Ivory',
+  'Juniper',
+  'Kindle',
+  'Lark',
+  'Meadow',
+  'North',
+  'Orchid',
+]
+
+export const draftCatalog: DraftCatalog = {
+  catalog_version: 'synthetic-fearless-champions-v1',
+  synthetic: true,
+  champions: championNames.map((name, index) => ({
+    champion_id: `synthetic-fearless-${String(index + 1).padStart(2, '0')}`,
+    name: `${name} (synthetic)`,
+  })),
+}
+
+export const fearlessScenario: DraftScenario = {
+  scenario_id: 'baseline',
+  name: 'Baseline',
+  rules_profile_id: draftProfile.profile_id,
+  champion_catalog_version: draftCatalog.catalog_version,
+  best_of: 3,
+  team_ids: ['coach-team-a', 'coach-team-b'],
+  games: [1, 2, 3].map((number) => ({
+    game_id: `game-${number}`,
+    game_number: number,
+    status: 'hypothetical',
+    blue_team_id: 'coach-team-a',
+    red_team_id: 'coach-team-b',
+    selections: [],
+  })),
+  pools: [],
+}
+
+export const fearlessSpec: WorkspaceSpec = {
+  schema_version: 1,
+  workspace: {
+    id: null,
+    title: 'Fearless Draft Lab',
+    description: 'Plan coach-authored best-of-series drafts.',
+    game: 'lol',
+    revision: 1,
+    origin: { kind: 'predefined_tool', template_id: null },
+  },
+  data_requirements: {
+    capabilities: ['CAP-RULE-001', 'CAP-RULE-002', 'CAP-RULE-003', 'CAP-RULE-004', 'CAP-RULE-005', 'CAP-RULE-007'],
+    metrics: [],
+    coverage_policy: 'require_all',
+  },
+  layout: { columns: 12, row_height: 24, gap: 16 },
+  components: [
+    {
+      instance_id: 'draft-board',
+      component_id: 'draft.selection-board',
+      component_version: 1,
+      metric_id: null,
+      parameters: {
+        best_of: 3,
+        rules_profile_id: draftProfile.profile_id,
+        champion_catalog_version: draftCatalog.catalog_version,
+        pool_source: 'coach_authored',
+      },
+      position: { x: 0, y: 0, w: 8, h: 14 },
+      required_capabilities: ['CAP-RULE-001', 'CAP-RULE-002', 'CAP-RULE-003', 'CAP-RULE-004', 'CAP-RULE-005', 'CAP-RULE-007'],
+      evidence_policy: {
+        required: true,
+        allowed_classifications: [
+          'deterministic_rule_validation',
+          'coach_authored_observation',
+          'hypothetical_scenario',
+          'insufficient_evidence',
+        ],
+      },
+    },
+    {
+      instance_id: 'draft-validation',
+      component_id: 'draft.validation-summary',
+      component_version: 1,
+      metric_id: null,
+      parameters: { show_rule_sources: true },
+      position: { x: 8, y: 0, w: 4, h: 14 },
+      required_capabilities: ['CAP-RULE-001', 'CAP-RULE-003', 'CAP-RULE-004', 'CAP-RULE-007'],
+      evidence_policy: {
+        required: true,
+        allowed_classifications: [
+          'deterministic_rule_validation',
+          'coach_authored_observation',
+          'hypothetical_scenario',
+          'insufficient_evidence',
+        ],
+      },
+    },
+  ],
+  shared_filters: [],
+  interactions: [],
+  evidence_references: [],
+  scenarios: [fearlessScenario],
+}
+
+export const metadataUsageSpec: WorkspaceSpec = {
+  ...syntheticSpec,
+  workspace: {
+    ...syntheticSpec.workspace,
+    id: null,
+    title: 'Metadata Champion Usage',
+    description: 'Inspect synthetic metadata-observed champion usage.',
+  },
+  data_requirements: {
+    capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+    metrics: ['lol.metadata.observed-champion-usage.v1'],
+    coverage_policy: 'require_all',
+  },
+  components: [
+    {
+      ...syntheticSpec.components[0]!,
+      instance_id: 'usage-chart',
+      metric_id: 'lol.metadata.observed-champion-usage.v1',
+      parameters: { measure: 'count', split_by: ['observed_game'] },
+      required_capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+    },
+    {
+      ...syntheticSpec.components[1]!,
+      instance_id: 'usage-table',
+      metric_id: 'lol.metadata.observed-champion-usage.v1',
+      parameters: { sort: 'count_desc', show_sample_status: true },
+      required_capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+    },
+  ],
+  shared_filters: [
+    { filter_id: 'opponent', kind: 'team', label: 'Team', default: null, component_scope: ['usage-chart', 'usage-table'] },
+    { filter_id: 'patch', kind: 'patch', label: 'Patch', default: null, component_scope: ['usage-chart', 'usage-table'] },
+  ],
+  interactions: [
+    {
+      interaction_id: 'opponent-filter',
+      source_filter_id: 'opponent',
+      event: 'filter.changed',
+      targets: ['usage-chart', 'usage-table'],
+      action: 'requery',
+    },
+    {
+      interaction_id: 'patch-filter',
+      source_filter_id: 'patch',
+      event: 'filter.changed',
+      targets: ['usage-chart', 'usage-table'],
+      action: 'requery',
+    },
+  ],
+}
+
+export const predefinedToolEntries = [
+  {
+    tool_id: 'lol-opponent-pick-ban-explorer',
+    title: 'Opponent Pick & Ban Explorer',
+    description: 'Observed synthetic pick and ban counts.',
+    game: 'lol',
+    validation_status: 'ready',
+    spec: pickBanSpec,
+  },
+  {
+    tool_id: 'fearless-draft-lab',
+    title: 'Fearless Draft Lab',
+    description: 'Plan coach-authored best-of-series drafts.',
+    game: 'lol',
+    validation_status: 'ready',
+    spec: fearlessSpec,
+  },
+  {
+    tool_id: 'lol-metadata-usage-explorer',
+    title: 'Metadata Champion Usage',
+    description: 'Observed champion usage from synthetic roster metadata.',
+    game: 'lol',
+    validation_status: 'ready',
+    spec: metadataUsageSpec,
+  },
+]
+
+export const metadataRows: TeamChampionUsageRow[] = [
+  {
+    team_id: 'syn-aurora',
+    team_name: 'Aurora (synthetic)',
+    champion_id: 'syn-ch-01',
+    champion_name: 'Aegis (synthetic)',
+    observed_game_count: 4,
+  },
+  {
+    team_id: 'syn-basalt',
+    team_name: 'Basalt (synthetic)',
+    champion_id: 'syn-ch-02',
+    champion_name: 'Bramble (synthetic)',
+    observed_game_count: 2,
+  },
+]
+
+export function metadataQueryResultFor(request: QueryRequest): QueryResult {
+  const team = request.filters?.opponent ?? null
+  const rows = team ? metadataRows.filter((row) => row.team_id === team) : metadataRows
+  const eligible = team === 'syn-unknown' ? 0 : 3
+  return {
+    status: eligible === 0 ? 'no_eligible_games' : 'ok',
+    data_mode: 'synthetic',
+    synthetic: true,
+    workspace_id: request.workspace_id,
+    revision: request.revision,
+    spec_digest: request.spec_digest,
+    instance_id: request.instance_id,
+    component_id: request.instance_id === 'usage-chart' ? 'chart.distribution' : 'table.data',
+    metric_id: 'lol.metadata.observed-champion-usage.v1',
+    metric_version: 1,
+    calculation_version: 'test/1',
+    dataset_version: 'synthetic-test-v1',
+    applied_filters: [
+      { filter_id: 'opponent', kind: 'team', label: 'Team', value: team, value_label: team && `Label ${team}` },
+      {
+        filter_id: 'patch',
+        kind: 'patch',
+        label: 'Patch',
+        value: request.filters?.patch ?? null,
+        value_label: request.filters?.patch ?? null,
+      },
+    ],
+    result: {
+      kind: 'lol.metadata.observed-champion-usage',
+      series: ['observed_game'],
+      sort: 'count_desc',
+      rows,
+      sample: {
+        in_scope_game_count: 5,
+        eligible_game_count: eligible,
+        excluded_game_count: 2,
+        coverage_numerator: eligible,
+        coverage_denominator: 5,
+        counted_roster_observations: rows.reduce((sum, row) => sum + row.observed_game_count, 0),
+        duplicate_records_ignored: 1,
+        eligible_series_count: 2,
+        eligible_patches: ['syn-1.1'],
+        first_played_on: '2026-01-05',
+        last_played_on: '2026-01-06',
+        exclusion_reasons: [
+          { code: 'roster_incomplete', game_count: 2, description: 'The roster is incomplete.' },
+        ],
+      },
+    },
+    evidence_ref: evidenceRefFor(request),
+    evidence_classification: eligible === 0 ? 'insufficient_evidence' : 'verified_derived_calculation',
+  }
+}
+
+export function draftAssessmentFor(scenario: DraftScenario): DraftAssessment {
+  return {
+    valid: true,
+    issues: [],
+    games: scenario.games.map((game) => ({
+      game_id: game.game_id,
+      game_number: game.game_number,
+      confirmed_fearless_champion_ids: [],
+      projected_fearless_champion_ids: [],
+      unavailable_champion_ids: [],
+      available_champion_ids: draftCatalog.champions.map((champion) => champion.champion_id),
+      pools: [],
+    })),
+    rules_profile: draftProfile,
+    scenario_digest: 'sha256:' + 'a'.repeat(64),
+    evidence_ref: 'ev_draft_assessment',
+    evidence_classification: 'hypothetical_scenario',
+  }
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function issue(code: string, message: string, extra: Partial<RuleIssue> = {}): RuleIssue {
+  return { code, message, game_id: null, team_id: null, champion_id: null, projected: false, ...extra }
+}
+
+export function assessFake(scenario: DraftScenario): DraftAssessment {
+  const issues: RuleIssue[] = []
+  const confirmed = new Set<string>()
+  const projected = new Set<string>()
+  const games = scenario.games.map((game) => {
+    for (const id of confirmed) projected.delete(id)
+    const confirmedNow = [...confirmed].sort()
+    const projectedNow = [...projected].sort()
+    const used = new Set(game.selections!.map((selection) => selection.champion_id))
+    const unavailable = new Set([...confirmedNow, ...projectedNow, ...used])
+    const seen = new Set<string>()
+    const counts: Record<string, { pick: number; ban: number }> = {}
+    for (const teamId of scenario.team_ids) counts[teamId] = { pick: 0, ban: 0 }
+    for (const selection of game.selections!) {
+      counts[selection.team_id]![selection.action] += 1
+      if (seen.has(selection.champion_id)) {
+        issues.push(
+          issue('duplicate_champion_in_game', 'A champion cannot be selected more than once in the same game.', {
+            game_id: game.game_id,
+            team_id: selection.team_id,
+            champion_id: selection.champion_id,
+          }),
+        )
+      }
+      seen.add(selection.champion_id)
+      if (confirmed.has(selection.champion_id)) {
+        issues.push(
+          issue('fearless_champion_unavailable', 'This champion was used in a completed earlier game.', {
+            game_id: game.game_id,
+            team_id: selection.team_id,
+            champion_id: selection.champion_id,
+          }),
+        )
+      } else if (projected.has(selection.champion_id)) {
+        issues.push(
+          issue('projected_fearless_champion_unavailable', 'This champion is projected as a Fearless lock.', {
+            game_id: game.game_id,
+            team_id: selection.team_id,
+            champion_id: selection.champion_id,
+            projected: true,
+          }),
+        )
+      }
+    }
+    for (const teamId of scenario.team_ids) {
+      const teamCounts = counts[teamId]!
+      if (teamCounts.pick > 5) {
+        issues.push(issue('too_many_picks', 'A team cannot lock more than five picks in one game.', { game_id: game.game_id, team_id: teamId }))
+      }
+      if (teamCounts.ban > 5) {
+        issues.push(
+          issue('too_many_standard_bans', 'A team cannot lock more than five standard bans in one game.', {
+            game_id: game.game_id,
+            team_id: teamId,
+          }),
+        )
+      }
+      if (game.status === 'completed' && (teamCounts.pick !== 5 || teamCounts.ban !== 5)) {
+        issues.push(
+          issue('completed_game_incomplete', 'A completed game requires five picks and five standard bans per team.', {
+            game_id: game.game_id,
+            team_id: teamId,
+          }),
+        )
+      }
+    }
+    const pools = (scenario.pools ?? []).map((pool) => {
+      const remaining = pool.champion_ids.filter((id) => !unavailable.has(id))
+      return {
+        team_id: pool.team_id,
+        role: pool.role,
+        champion_ids: [...pool.champion_ids],
+        remaining_champion_ids: remaining,
+        depleted: remaining.length === 0,
+        source: pool.source,
+      }
+    })
+    if (game.status === 'completed') {
+      for (const selection of game.selections!) if (selection.action === 'pick') confirmed.add(selection.champion_id)
+    } else {
+      for (const selection of game.selections!) if (selection.action === 'pick') projected.add(selection.champion_id)
+    }
+    return {
+      game_id: game.game_id,
+      game_number: game.game_number,
+      confirmed_fearless_champion_ids: confirmedNow,
+      projected_fearless_champion_ids: projectedNow,
+      unavailable_champion_ids: [...unavailable].sort(),
+      available_champion_ids: draftCatalog.champions
+        .map((item) => item.champion_id)
+        .filter((id) => !unavailable.has(id)),
+      pools,
+    }
+  })
+  return {
+    ...draftAssessmentFor(scenario),
+    valid: issues.length === 0,
+    issues,
+    games,
+    scenario_digest: 'sha256:' + 'b'.repeat(64),
+    evidence_ref: 'ev_draft_test',
+  }
+}
+
+export function applyFake(scenario: DraftScenario, command: DraftCommand): DraftApplyResponse {
+  const next = clone(scenario)
+  let commandIssues: RuleIssue[] = []
+  const currentAssessment = assessFake(scenario)
+  const gameIndex = 'game_id' in command ? next.games.findIndex((game) => game.game_id === command.game_id) : -1
+
+  if (command.type === 'reset_plan') {
+    next.games = next.games.map((game) => ({ ...game, status: 'hypothetical', selections: [] }))
+  } else if (command.type === 'set_pools') {
+    next.pools = clone(command.pools)
+  } else if (command.type === 'reopen_latest_completed') {
+    const index = next.games.map((game) => game.status).lastIndexOf('completed')
+    if (index < 0) commandIssues = [issue('no_completed_game', 'There is no completed game to reopen.')]
+    else next.games[index]!.status = 'hypothetical'
+  } else if (gameIndex < 0) {
+    commandIssues = [issue('game_not_found', 'The requested game is not in this plan.', { game_id: command.game_id })]
+  } else {
+    const game = next.games[gameIndex]!
+    if (command.type === 'add_selection') {
+      if (game.status === 'completed') {
+        commandIssues = [issue('completed_game_locked', 'Completed games are immutable.', { game_id: game.game_id })]
+      } else {
+        const availability = currentAssessment.games[gameIndex]!
+        if (availability.confirmed_fearless_champion_ids.includes(command.champion_id)) {
+          commandIssues = [
+            issue('fearless_champion_unavailable', 'This champion is locked by a completed earlier game.', {
+              game_id: game.game_id,
+              team_id: command.team_id,
+              champion_id: command.champion_id,
+            }),
+          ]
+        } else if (availability.projected_fearless_champion_ids.includes(command.champion_id)) {
+          commandIssues = [
+            issue('projected_fearless_champion_unavailable', 'This champion is projected as locked.', {
+              game_id: game.game_id,
+              team_id: command.team_id,
+              champion_id: command.champion_id,
+              projected: true,
+            }),
+          ]
+        } else if (game.selections!.some((selection) => selection.champion_id === command.champion_id)) {
+          commandIssues = [
+            issue('duplicate_champion_in_game', 'The champion is already selected in this game.', {
+              game_id: game.game_id,
+              team_id: command.team_id,
+              champion_id: command.champion_id,
+            }),
+          ]
+        } else {
+          const count = game.selections!.filter(
+            (selection) => selection.team_id === command.team_id && selection.action === command.action,
+          ).length
+          const limit = command.action === 'pick' ? 5 : 5
+          if (count >= limit) {
+            commandIssues = [
+              issue(
+                command.action === 'pick' ? 'too_many_picks' : 'too_many_standard_bans',
+                'The team has reached its selection limit for this action.',
+                { game_id: game.game_id, team_id: command.team_id },
+              ),
+            ]
+          }
+        }
+        if (commandIssues.length === 0) {
+          const suffix = game.selections!.length + 1
+          game.selections!.push({
+            selection_id: `${game.game_id}:${command.team_id}:${command.action}:${command.champion_id}:${suffix}`,
+            team_id: command.team_id,
+            action: command.action,
+            champion_id: command.champion_id,
+            role: command.action === 'pick' ? command.role : null,
+          })
+        }
+      }
+    } else if (command.type === 'remove_selection') {
+      if (game.status === 'completed') {
+        commandIssues = [issue('completed_game_locked', 'Completed games are immutable.', { game_id: game.game_id })]
+      } else {
+        const remaining = game.selections!.filter((selection) => selection.selection_id !== command.selection_id)
+        if (remaining.length === game.selections!.length) {
+          commandIssues = [issue('selection_not_found', 'The requested selection is not in this game.', { game_id: game.game_id })]
+        } else game.selections = remaining
+      }
+    } else if (command.type === 'clear_game') {
+      if (game.status === 'completed') {
+        commandIssues = [issue('completed_game_locked', 'Completed games are immutable.', { game_id: game.game_id })]
+      } else game.selections = []
+    } else if (command.type === 'mark_completed') {
+      if (game.status === 'completed') {
+        // no-op, matching the backend
+      } else if (next.games.slice(0, gameIndex).some((item) => item.status !== 'completed')) {
+        commandIssues = [
+          issue('prior_game_not_completed', 'Complete earlier games before completing this one.', { game_id: game.game_id }),
+        ]
+      } else {
+        for (const teamId of scenario.team_ids) {
+          const picks = game.selections!.filter((s) => s.team_id === teamId && s.action === 'pick').length
+          const bans = game.selections!.filter((s) => s.team_id === teamId && s.action === 'ban').length
+          if (picks !== 5 || bans !== 5) {
+            commandIssues = [
+              issue('completed_game_incomplete', 'A completed game requires five picks and five standard bans per team.', {
+                game_id: game.game_id,
+                team_id: teamId,
+              }),
+            ]
+          }
+        }
+        if (commandIssues.length === 0) game.status = 'completed'
+      }
+    }
+  }
+
+  const changed = commandIssues.length === 0
+  return {
+    scenario: changed ? next : clone(scenario),
+    assessment: changed ? assessFake(next) : currentAssessment,
+    command_issues: commandIssues,
+    evidence_ref: 'ev_draft_test',
+    evidence_classification: 'hypothetical_scenario',
+  }
+}
+
+export function draftBackend(initial: DraftScenario = fearlessScenario) {
+  let current = clone(initial)
+  const fake = fakeApi({
+    'GET /api/v1/draft-rules/profile': () => envelope(draftProfile),
+    'GET /api/v1/draft-rules/catalog': () => envelope(draftCatalog),
+    'POST /api/v1/draft-rules/assess': async (request) => {
+      const body = (await request.json()) as { scenario: DraftScenario }
+      current = clone(body.scenario)
+      return envelope(assessFake(current))
+    },
+    'POST /api/v1/draft-rules/apply': async (request) => {
+      const body = (await request.json()) as { scenario: DraftScenario; command: DraftCommand }
+      current = clone(body.scenario)
+      return envelope(applyFake(current, body.command))
+    },
+  })
+  return { ...fake, current: () => current }
+}
+
 
 export function syntheticRecord(overrides: Partial<WorkspaceRecord> = {}): WorkspaceRecord {
   return {

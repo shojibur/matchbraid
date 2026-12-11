@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Metadata Champion Usage",
+    "description": "Inspect synthetic metadata-observed champion usage in eligible completed games. No draft events or real GRID data.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-LOL-001",
+      "CAP-LOL-022"
+    ],
+    "metrics": [
+      "lol.metadata.observed-champion-usage.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "usage-chart",
+      "component_id": "chart.distribution",
+      "component_version": 1,
+      "metric_id": "lol.metadata.observed-champion-usage.v1",
+      "parameters": {
+        "measure": "count",
+        "split_by": [
+          "observed_game"
+        ]
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-LOL-001",
+        "CAP-LOL-022"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "usage-table",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "lol.metadata.observed-champion-usage.v1",
+      "parameters": {
+        "sort": "count_desc",
+        "show_sample_status": true
+      },
+      "position": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 10
+      },
+      "required_capabilities": [
+        "CAP-LOL-001",
+        "CAP-LOL-022"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "verified_derived_calculation",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "opponent",
+      "kind": "team",
+      "label": "Team",
+      "default": null,
+      "component_scope": [
+        "usage-chart",
+        "usage-table"
+      ]
+    },
+    {
+      "filter_id": "patch",
+      "kind": "patch",
+      "label": "Patch",
+      "default": null,
+      "component_scope": [
+        "usage-chart",
+        "usage-table"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "opponent-filter",
+      "source_filter_id": "opponent",
+      "event": "filter.changed",
+      "targets": [
+        "usage-chart",
+        "usage-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "patch-filter",
+      "source_filter_id": "patch",
+      "event": "filter.changed",
+      "targets": [
+        "usage-chart",
+        "usage-table"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}

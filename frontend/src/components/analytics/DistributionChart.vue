@@ -1,68 +1,136 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { ChampionCount, QueryResult } from '@/api/client'
+import type { ChampionCount, QueryResult, TeamChampionUsageRow } from '@/api/client'
 import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import type { ComponentInstance } from '@/renderer/registry'
 
 import QueryStateView from './QueryStateView.vue'
 
 /**
- * Horizontal bar distribution of a registered count metric. Every value comes from the backend
- * result; bars carry visible text values, so the chart never relies on bar length or color alone.
+ * Horizontal bar distribution of a registered metric. Every value comes from the backend result;
+ * bars carry visible text values, so the chart never relies on bar length or color alone.
  */
 const props = defineProps<{ instance: ComponentInstance; state?: QueryState }>()
 const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
 
-type Series = QueryResult['result']['series'][number]
-const seriesLabels: Record<Series, string> = { pick: 'Picks', ban: 'Bans' }
-const seriesClass: Record<Series, string> = { pick: 'bg-brand', ban: 'bg-info' }
+type DraftResult = Extract<QueryResult['result'], { kind: 'lol.draft.observed-counts' }>
+type UsageResult = Extract<QueryResult['result'], { kind: 'lol.metadata.observed-champion-usage' }>
+type DraftSeries = DraftResult['series'][number]
 
-function value(row: ChampionCount, series: Series): number {
+const seriesLabels: Record<string, string> = { pick: 'Picks', ban: 'Bans', observed_game: 'Observed games' }
+const seriesClass: Record<string, string> = { pick: 'bg-brand', ban: 'bg-info', observed_game: 'bg-brand' }
+
+function draftResult(result: QueryResult): DraftResult {
+  return result.result as DraftResult
+}
+
+function usageResult(result: QueryResult): UsageResult {
+  return result.result as UsageResult
+}
+
+function dataModeLabel(result: QueryResult): string {
+  return result.synthetic ? 'synthetic' : result.data_mode
+}
+
+function draftValue(row: ChampionCount, series: DraftSeries): number {
   return series === 'pick' ? row.pick_count : row.ban_count
 }
 
-const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
-
 function maximum(result: QueryResult): number {
-  return Math.max(1, ...result.result.rows.flatMap((row) => result.result.series.map((series) => value(row, series))))
+  if (result.result.kind === 'lol.draft.observed-counts') {
+    const draft = result.result
+    return Math.max(1, ...draft.rows.flatMap((row) => draft.series.map((series) => draftValue(row, series))))
+  }
+  return Math.max(1, ...result.result.rows.map((row) => row.observed_game_count))
 }
+
+function usageRowKey(row: TeamChampionUsageRow): string {
+  return `${row.team_id}:${row.champion_id}`
+}
+
+const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
 </script>
 
 <template>
   <QueryStateView :instance-id="instance.instance_id" :state="state" @inspect-evidence="emit('inspect-evidence', $event)">
     <template #default="{ result }">
-      <figure class="flex flex-col gap-2" :aria-labelledby="titleId" data-testid="distribution-chart">
+      <figure
+        v-if="result.result.kind === 'lol.draft.observed-counts'"
+        class="flex flex-col gap-2"
+        :aria-labelledby="titleId"
+        data-testid="distribution-chart"
+        data-result-kind="lol.draft.observed-counts"
+      >
         <figcaption :id="titleId" class="text-xs text-text-secondary">
-          Observed {{ result.result.series.map((series: Series) => seriesLabels[series].toLowerCase()).join(' and ') }}
-          per champion in eligible synthetic games.
+          Observed
+          {{ draftResult(result).series.map((series) => seriesLabels[series]?.toLowerCase()).join(' and ') }}
+          per champion in eligible {{ dataModeLabel(result) }} games.
         </figcaption>
         <ul class="flex gap-3 text-xs text-text-secondary" aria-hidden="true">
-          <li v-for="series in result.result.series" :key="series" class="flex items-center gap-1">
-            <span class="inline-block size-2.5 rounded-sm" :class="seriesClass[series as Series]" />
-            {{ seriesLabels[series as Series] }}
+          <li v-for="series in draftResult(result).series" :key="series" class="flex items-center gap-1">
+            <span class="inline-block size-2.5 rounded-sm" :class="seriesClass[series]" />
+            {{ seriesLabels[series] }}
           </li>
         </ul>
         <ol class="flex flex-col gap-1.5">
           <li
-            v-for="row in result.result.rows"
+            v-for="row in draftResult(result).rows"
             :key="row.champion_id"
             class="grid grid-cols-[8rem_1fr] items-center gap-2 text-xs"
             :data-champion-id="row.champion_id"
           >
             <span class="truncate" :title="row.champion_name">{{ row.champion_name }}</span>
             <span class="flex flex-col gap-0.5">
-              <span v-for="series in result.result.series" :key="series" class="flex items-center gap-2">
+              <span v-for="series in draftResult(result).series" :key="series" class="flex items-center gap-2">
                 <span
                   class="h-2.5 rounded-sm"
-                  :class="seriesClass[series as Series]"
-                  :style="{ width: `${(value(row, series as Series) / maximum(result)) * 100}%` }"
+                  :class="seriesClass[series]"
+                  :style="{ width: `${(draftValue(row, series) / maximum(result)) * 100}%` }"
                   aria-hidden="true"
                 />
                 <span class="shrink-0 font-mono" :data-series="series">
-                  {{ seriesLabels[series as Series] }} {{ value(row, series as Series) }}
+                  {{ seriesLabels[series] }} {{ draftValue(row, series) }}
                 </span>
               </span>
+            </span>
+          </li>
+        </ol>
+      </figure>
+      <figure
+        v-else
+        class="flex flex-col gap-2"
+        :aria-labelledby="titleId"
+        data-testid="distribution-chart"
+        data-result-kind="lol.metadata.observed-champion-usage"
+      >
+        <figcaption :id="titleId" class="text-xs text-text-secondary">
+          Observed champion usage per team in eligible {{ dataModeLabel(result) }} games.
+        </figcaption>
+        <ul class="flex gap-3 text-xs text-text-secondary" aria-hidden="true">
+          <li class="flex items-center gap-1">
+            <span class="inline-block size-2.5 rounded-sm bg-brand" />
+            Observed games
+          </li>
+        </ul>
+        <ol class="flex flex-col gap-1.5">
+          <li
+            v-for="row in usageResult(result).rows"
+            :key="usageRowKey(row)"
+            class="grid grid-cols-[10rem_1fr] items-center gap-2 text-xs"
+            :data-team-id="row.team_id"
+            :data-champion-id="row.champion_id"
+          >
+            <span class="truncate" :title="`${row.team_name} · ${row.champion_name}`">
+              {{ row.team_name }} · {{ row.champion_name }}
+            </span>
+            <span class="flex items-center gap-2">
+              <span
+                class="h-2.5 rounded-sm bg-brand"
+                :style="{ width: `${(row.observed_game_count / maximum(result)) * 100}%` }"
+                aria-hidden="true"
+              />
+              <span class="shrink-0 font-mono" data-series="observed_game">Observed games {{ row.observed_game_count }}</span>
             </span>
           </li>
         </ol>

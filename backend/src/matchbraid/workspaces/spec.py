@@ -114,6 +114,52 @@ class InteractionSpec(BaseModel):
     action: RegistryId
 
 
+ScenarioKey = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")]
+
+
+class ScenarioSelection(BaseModel):
+    model_config = _CLOSED
+
+    selection_id: ScenarioKey
+    team_id: ScenarioKey
+    action: Literal["pick", "ban"]
+    champion_id: ScenarioKey
+    role: Literal["top", "jungle", "middle", "bottom", "support"] | None = None
+
+
+class ScenarioGame(BaseModel):
+    model_config = _CLOSED
+
+    game_id: LocalId
+    game_number: Annotated[int, Field(ge=1, le=5)]
+    status: Literal["hypothetical", "completed"]
+    blue_team_id: ScenarioKey
+    red_team_id: ScenarioKey
+    selections: Annotated[list[ScenarioSelection], Field(max_length=20)] = Field(default_factory=list)
+
+
+class ScenarioPool(BaseModel):
+    model_config = _CLOSED
+
+    team_id: ScenarioKey
+    role: Literal["top", "jungle", "middle", "bottom", "support"]
+    champion_ids: Annotated[list[ScenarioKey], Field(max_length=64)]
+    source: Literal["coach_authored"] = "coach_authored"
+
+
+class DraftScenario(BaseModel):
+    model_config = _CLOSED
+
+    scenario_id: LocalId
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    rules_profile_id: RegistryId
+    champion_catalog_version: RegistryId
+    best_of: Literal[1, 3, 5]
+    team_ids: Annotated[list[ScenarioKey], Field(min_length=2, max_length=2)]
+    games: Annotated[list[ScenarioGame], Field(min_length=1, max_length=5)]
+    pools: Annotated[list[ScenarioPool], Field(max_length=20)] = Field(default_factory=list)
+
+
 class WorkspaceSpec(BaseModel):
     model_config = _CLOSED
 
@@ -125,6 +171,7 @@ class WorkspaceSpec(BaseModel):
     shared_filters: Annotated[list[SharedFilter], Field(max_length=16)]
     interactions: Annotated[list[InteractionSpec], Field(max_length=32)]
     evidence_references: Annotated[list[EvidenceRef], Field(max_length=32)]
+    scenarios: Annotated[list[DraftScenario], Field(max_length=4)] = Field(default_factory=list)
 
 
 def canonical_json(value: Any) -> str:

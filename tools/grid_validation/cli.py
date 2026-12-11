@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,12 @@ from typing import Any
 from . import __version__
 from .feed import FeedValidation, validate_feed
 from .metadata import MetadataInventory, SeriesCandidate, load_inventory, select_candidates
+from .metadata_gate import (
+    DEFAULT_METADATA_POLICY,
+    load_and_validate_metadata,
+    print_safe_metadata_summary,
+    safe_metadata_summary,
+)
 from .paths import (
     DEFAULT_DATA_DIR,
     UtilityError,
@@ -45,7 +52,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    for command in ("inventory", "validate"):
+    for command in ("inventory", "validate", "metadata-validate"):
         sub = subparsers.add_parser(command)
         sub.add_argument("--data-dir", help=f"External GRID repository (default: STL_DATA_DIR or {DEFAULT_DATA_DIR}).")
         sub.add_argument("--report-dir", help="New private output directory outside MatchBraid and the GRID checkout.")
@@ -78,6 +85,13 @@ def _parser() -> argparse.ArgumentParser:
     validate.add_argument("--expected-picks-per-game", type=_positive)
     validate.add_argument("--expected-bans-per-game", type=_positive)
     validate.add_argument("--draft-rules-reference", help="Owner-reviewed authoritative source for any expected action counts.")
+
+    metadata_validate = subparsers.choices["metadata-validate"]
+    metadata_validate.add_argument(
+        "--confirm-metadata-policy-reviewed",
+        action="store_true",
+        help="Attest that the active/inactive participation and five-player completeness policy is owner-reviewed.",
+    )
     return parser
 
 
@@ -350,6 +364,35 @@ def _run_validation(args: argparse.Namespace) -> tuple[dict[str, Any], int, Path
     return report, (1 if has_issues else 0), report_dir
 
 
+def _run_metadata_validation(args: argparse.Namespace) -> tuple[Any, dict[str, Any], int, Path | None]:
+    _require_authorization(args)
+    paths = resolve_data_paths(args.data_dir)
+    report_dir = _validate_output_dir(args, paths.root)
+    check_storage(paths.root, args.min_free_bytes)
+    policy = replace(
+        DEFAULT_METADATA_POLICY,
+        reviewed=args.confirm_metadata_policy_reviewed,
+    )
+    result = load_and_validate_metadata(
+        paths,
+        max_metadata_bytes=args.max_metadata_file_bytes,
+        policy=policy,
+    )
+    report = result.to_report()
+    report.update(
+        {
+            "utility_version": __version__,
+            "mode": "metadata_usage_validation",
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "policy_version": policy.policy_version,
+            "policy_reviewed": policy.reviewed,
+            "storage_status": "within_limits",
+            "processing_status": "completed",
+        }
+    )
+    return result, report, (0 if result.status == "passed" else 1), report_dir
+
+
 def _blocked_report(category: str) -> dict[str, Any]:
     storage_status = "reserve_not_met" if category == "storage_reserve_not_met" else (
         "limit_reached" if category == "output_size_limit_reached" else "unverified"
@@ -379,8 +422,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     try:
+        metadata_result = None
         if args.command == "inventory":
             report, exit_code, report_dir = _run_inventory(args)
+        elif args.command == "metadata-validate":
+            metadata_result, report, exit_code, report_dir = _run_metadata_validation(args)
         else:
             report, exit_code, report_dir = _run_validation(args)
         restricted_written = False
@@ -389,7 +435,12 @@ def main(argv: list[str] | None = None) -> int:
                 raise UtilityError("report_location_required", "Provide a new external restricted-report directory.")
             write_restricted_report(report_dir, report, max_output_bytes=args.max_output_bytes)
             restricted_written = True
-        print_safe_summary(safe_summary(report, restricted_report_written=restricted_written))
+        if metadata_result is not None:
+            print_safe_metadata_summary(
+                safe_metadata_summary(metadata_result, restricted_report_written=restricted_written)
+            )
+        else:
+            print_safe_summary(safe_summary(report, restricted_report_written=restricted_written))
         return exit_code
     except UtilityError as exc:
         report = _blocked_report(exc.category)

@@ -8,7 +8,7 @@ checked against its registry definition at startup so the two can never silently
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -16,12 +16,13 @@ from pydantic import BaseModel
 from matchbraid.analytics.lol_draft import (
     EXCLUSION_DESCRIPTIONS,
     ActionType,
-    DraftCountsResult,
     FilterOption,
     LolDraftAnalytics,
+    MetricResult,
+    MetricSourceReference,
     SortOrder,
-    SourceReference,
 )
+from matchbraid.analytics.lol_usage import USAGE_EXCLUSION_DESCRIPTIONS, LolChampionUsageAnalytics
 from matchbraid.registries import EvidenceClassification, Registry
 
 
@@ -34,9 +35,9 @@ class MetricRequest:
 
 @dataclass(frozen=True)
 class MetricOutput:
-    result: DraftCountsResult
+    result: MetricResult
     classification: EvidenceClassification
-    source_references: list[SourceReference]
+    source_references: Sequence[MetricSourceReference]
     source_references_truncated: bool
 
 
@@ -104,6 +105,60 @@ def lol_draft_observed_counts(analytics: LolDraftAnalytics) -> MetricImplementat
             "Counts describe observed selections, not champion proficiency, priority, or likelihood of future picks.",
             "No rates, win probabilities, or recommendations are calculated.",
             "Draft order and role attribution are not considered.",
+            "Evidence records are held in memory and expire on restart or when the bounded store is full.",
+        ),
+        dataset=DatasetIdentity(
+            dataset_id=analytics.dataset_id,
+            dataset_version=analytics.dataset_version,
+            dataset_digest=analytics.dataset_digest,
+            synthetic=analytics.synthetic,
+        ),
+        filter_options=analytics.filter_options,
+        execute=execute,
+    )
+
+
+def lol_metadata_observed_usage(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        parameters = request.parameters
+        split = getattr(parameters, "split_by", None)
+        series = tuple(split) if split else ("observed_game",)
+        if series != ("observed_game",):
+            raise ValueError("invalid_usage_parameters")
+        sort: SortOrder = getattr(parameters, "sort", None) or "count_desc"
+        run = analytics.observed_usage(team=request.filters.get("team"), patch=request.filters.get("patch"), sort=sort)
+        classification: EvidenceClassification = (
+            "verified_derived_calculation" if run.result.sample.eligible_game_count > 0 else "insufficient_evidence"
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=classification,
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.metadata.observed-champion-usage.v1",
+        version=1,
+        calculation_version="lol.metadata.observed-champion-usage/1.0.0",
+        calculation_definition=(
+            "For each team and champion, count distinct eligible completed games with a validated active roster "
+            "assignment for that champion. Duplicate roster rows do not increase the count; roster rows are not "
+            "interpreted as draft pick events."
+        ),
+        unit_of_analysis="One team-champion assignment in an eligible completed game.",
+        eligibility_policy=(
+            *(
+                USAGE_EXCLUSION_DESCRIPTIONS[reason] + " Such games are excluded."
+                for reason in USAGE_EXCLUSION_DESCRIPTIONS
+            ),
+            "Identical repeated roster rows are collapsed and counted once.",
+        ),
+        limitations=(
+            "Synthetic, independently authored records only; says nothing about real teams or GRID data.",
+            "Counts metadata-observed champion assignments, not draft picks, bans, proficiency, or future priority.",
+            "Historical bans and draft order are unavailable.",
+            "No rates, win probabilities, role attribution, or recommendations are calculated.",
             "Evidence records are held in memory and expire on restart or when the bounded store is full.",
         ),
         dataset=DatasetIdentity(

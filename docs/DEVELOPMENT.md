@@ -16,7 +16,8 @@ matchbraid/
 │   │   ├── observability.py       # structured JSON logging (allowlisted fields)
 │   │   ├── registries.py          # games, capabilities, metrics, components, filters, interactions
 │   │   ├── api/                   # /api/v1 routes (catalog/workspaces; query_routes: queries, evidence, filter options), envelopes, middleware
-│   │   ├── analytics/             # in-memory DuckDB store, LoL draft eligibility + metric, metric bindings, Evidence DNA store, synthetic fixture, offline GRID record loader
+│   │   ├── analytics/             # in-memory DuckDB store, shared draft + metadata-usage metrics, metric bindings, Evidence DNA, offline GRID loaders
+│   │   ├── draft_rules/           # deterministic FST 2025 Fearless planner, scenario codecs, synthetic catalog
 │   │   ├── migrations/            # Alembic environment and versioned migrations
 │   │   └── workspaces/            # WorkspaceSpec v1, validation, SQLite store, predefined_tools/*.json
 │   └── tests/                     # unit/, contract/, integration/, fixtures/synthetic/*.json
@@ -82,7 +83,8 @@ After any API model change, regenerate the frontend contract with `pnpm gen:api:
 | Backend quality | `uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy` | Lint, format, strict typing. |
 | Frontend | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | ESLint, `vue-tsc` strict, Vitest (components, client, renderer, stores, Command Center), production build. |
 | End-to-end | `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm test` | Starts the real backend (throwaway DB in `.local/e2e/`) and the production build; synthetic status, AI-disabled operation, create/save/reopen, invalid-spec rejection, the pick/ban explorer (filters, Evidence DNA, save filters, reopen, reset), loopback-only requests. |
-| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Existing synthetic-only utility and adapter tests (59). |
+| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Synthetic metadata gate and adapter tests (76). |
+| Metadata-only local gate | `python3 -m tools.grid_validation metadata-validate --data-dir <external GRID checkout> --report-mode safe-summary-only --confirm-data-authorization` | Reads the five documented CSVs only; never opens compressed event feeds. Add `--confirm-metadata-policy-reviewed` only after the owner approves the participation/completeness policy. |
 
 M1 local results (2026-12-10): backend 120 passed; Ruff, format, and strict mypy clean; frontend 20 passed, with lint, type-check, and production build passing; Playwright 2 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, ports bound to `127.0.0.1`, a workspace survived an API restart, and `MATCHBRAID_DATA_MODE=grid` exited with code 2.
 

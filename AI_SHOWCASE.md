@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M2 (first end-to-end analytical workspace, LoL Opponent Champion Pick & Ban Explorer) is implemented and verified locally on independently authored synthetic data. M3/M3B corrected parser assumptions and prepared an offline normalized draft adapter on one bounded feed, but semantic reconciliation and the real-data gate remain open. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M4A include the synthetic analytical workspaces, Fearless Draft Lab, and metadata-observed champion usage on independently authored synthetic data. M3C adds a separate metadata-only validation path while M3/M3B keep the event-backed draft gate paused. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-11 — M4A Fearless Draft Lab and M3C metadata-first analytics
+
+- **Work:** Added a deterministic FST 2025 Fearless planner (Bo1/Bo3/Bo5), completed/hypothetical lock separation, standard bans, duplicate/limit validation, coach-authored role pools, depleted-pool projections, undo/reset/edit, scenario persistence through `WorkspaceSpec.scenarios`, draft assessment/apply APIs, and Evidence DNA with `hypothetical_scenario` plus rule-source/findings context. Registered the selection-board and validation-summary components and the `lol-metadata-usage-explorer` tool. Added a separate metadata-only gate over the five documented CSVs and the `lol.metadata.observed-champion-usage.v1` metric on the shared DuckDB store, query path, workspace renderer, filters, and Evidence DNA.
+- **Validation:** Backend **218 passed**, Ruff/format/strict mypy clean; discovery utility **76 passed**; frontend **44 passed** across 8 files, with typecheck/lint/production build passing; Playwright **5 passed**, including Fearless save/reopen and metadata usage journeys. The metadata gate reads no compressed feeds and reported `needs_review` with `metadata_eligibility_policy_unreviewed`, `metadata_game_not_finished`, `metadata_session_invalid`, `metadata_winner_unresolved`, `metadata_roster_incomplete`, and `metadata_roster_champion_unresolved`. Eligible games existed locally, but export remained blocked and no restricted values entered AI context. The event-backed `draftActions` gate remains unchanged and blocked.
+- **Status:** Fearless planning is functional on synthetic champions and coach inputs. The metadata metric is functional on synthetic roster assignments; real metadata activation still requires owner review of participation/completeness policy and reconciliation of exclusions. No GRID access was activated, no normalized export was produced, no proficiency/win-probability scores were added, and nothing was committed or pushed.
 
 ### 2026-12-11 — M3B draft-specific GRID validation and offline adapter
 

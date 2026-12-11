@@ -3,6 +3,8 @@ import type { Component } from 'vue'
 import type { components } from '@/api/schema'
 import DataTable from '@/components/analytics/DataTable.vue'
 import DistributionChart from '@/components/analytics/DistributionChart.vue'
+import DraftSelectionBoard from '@/components/draft/DraftSelectionBoard.vue'
+import DraftValidationSummary from '@/components/draft/DraftValidationSummary.vue'
 
 export type ComponentInstance = components['schemas']['ComponentInstance']
 
@@ -20,6 +22,8 @@ export type RendererRegistry = ReadonlyMap<string, Component>
 export const defaultRenderers: RendererRegistry = new Map<string, Component>([
   ['chart.distribution', DistributionChart],
   ['table.data', DataTable],
+  ['draft.selection-board', DraftSelectionBoard],
+  ['draft.validation-summary', DraftValidationSummary],
 ])
 
 export function resolveRenderer(componentId: string, renderers: RendererRegistry): Component | undefined {

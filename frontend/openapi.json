@@ -1,6 +1,66 @@
 {
   "components": {
     "schemas": {
+      "AddSelectionCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "pick",
+              "ban"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "champion_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "game_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "top",
+                  "jungle",
+                  "middle",
+                  "bottom",
+                  "support"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "team_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "add_selection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "game_id",
+          "team_id",
+          "action",
+          "champion_id"
+        ],
+        "title": "AddSelectionCommand",
+        "type": "object"
+      },
       "AppliedFilter": {
         "properties": {
           "filter_id": {
@@ -152,6 +212,52 @@
         "title": "CapabilityEntry",
         "type": "object"
       },
+      "CatalogChampionModel": {
+        "additionalProperties": false,
+        "properties": {
+          "champion_id": {
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "champion_id",
+          "name"
+        ],
+        "title": "CatalogChampionModel",
+        "type": "object"
+      },
+      "CatalogResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_version": {
+            "title": "Catalog Version",
+            "type": "string"
+          },
+          "champions": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogChampionModel"
+            },
+            "title": "Champions",
+            "type": "array"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "catalog_version",
+          "synthetic",
+          "champions"
+        ],
+        "title": "CatalogResponse",
+        "type": "object"
+      },
       "ChampionCount": {
         "properties": {
           "ban_count": {
@@ -178,6 +284,72 @@
           "ban_count"
         ],
         "title": "ChampionCount",
+        "type": "object"
+      },
+      "ChampionUsageResult": {
+        "properties": {
+          "kind": {
+            "const": "lol.metadata.observed-champion-usage",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TeamChampionUsageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          },
+          "series": {
+            "items": {
+              "const": "observed_game",
+              "type": "string"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "sort": {
+            "enum": [
+              "count_desc",
+              "count_asc",
+              "label_asc"
+            ],
+            "title": "Sort",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "series",
+          "sort",
+          "rows",
+          "sample"
+        ],
+        "title": "ChampionUsageResult",
+        "type": "object"
+      },
+      "ClearGameCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "game_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "clear_game",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "game_id"
+        ],
+        "title": "ClearGameCommand",
         "type": "object"
       },
       "ComponentEntry": {
@@ -512,6 +684,251 @@
         "title": "DeletedWorkspace",
         "type": "object"
       },
+      "DraftApplyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "discriminator": {
+              "mapping": {
+                "add_selection": "#/components/schemas/AddSelectionCommand",
+                "clear_game": "#/components/schemas/ClearGameCommand",
+                "mark_completed": "#/components/schemas/MarkCompletedCommand",
+                "remove_selection": "#/components/schemas/RemoveSelectionCommand",
+                "reopen_latest_completed": "#/components/schemas/ReopenLatestCommand",
+                "reset_plan": "#/components/schemas/ResetPlanCommand",
+                "set_pools": "#/components/schemas/SetPoolsCommand"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AddSelectionCommand"
+              },
+              {
+                "$ref": "#/components/schemas/RemoveSelectionCommand"
+              },
+              {
+                "$ref": "#/components/schemas/ClearGameCommand"
+              },
+              {
+                "$ref": "#/components/schemas/MarkCompletedCommand"
+              },
+              {
+                "$ref": "#/components/schemas/ReopenLatestCommand"
+              },
+              {
+                "$ref": "#/components/schemas/ResetPlanCommand"
+              },
+              {
+                "$ref": "#/components/schemas/SetPoolsCommand"
+              }
+            ],
+            "title": "Command"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/DraftScenario"
+          }
+        },
+        "required": [
+          "scenario",
+          "command"
+        ],
+        "title": "DraftApplyRequest",
+        "type": "object"
+      },
+      "DraftApplyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/DraftAssessmentModel"
+          },
+          "command_issues": {
+            "items": {
+              "$ref": "#/components/schemas/RuleIssueModel"
+            },
+            "title": "Command Issues",
+            "type": "array"
+          },
+          "evidence_classification": {
+            "enum": [
+              "directly_observed_event",
+              "verified_derived_calculation",
+              "historical_association",
+              "deterministic_rule_validation",
+              "coach_authored_observation",
+              "ai_generated_interpretation",
+              "hypothetical_scenario",
+              "insufficient_evidence"
+            ],
+            "title": "Evidence Classification",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/DraftScenario"
+          }
+        },
+        "required": [
+          "scenario",
+          "assessment",
+          "command_issues",
+          "evidence_ref",
+          "evidence_classification"
+        ],
+        "title": "DraftApplyResponse",
+        "type": "object"
+      },
+      "DraftAssessmentModel": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_classification": {
+            "enum": [
+              "directly_observed_event",
+              "verified_derived_calculation",
+              "historical_association",
+              "deterministic_rule_validation",
+              "coach_authored_observation",
+              "ai_generated_interpretation",
+              "hypothetical_scenario",
+              "insufficient_evidence"
+            ],
+            "title": "Evidence Classification",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameAvailabilityModel"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RuleIssueModel"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "rules_profile": {
+            "$ref": "#/components/schemas/RulesProfileModel"
+          },
+          "scenario_digest": {
+            "title": "Scenario Digest",
+            "type": "string"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "issues",
+          "games",
+          "rules_profile",
+          "scenario_digest",
+          "evidence_ref",
+          "evidence_classification"
+        ],
+        "title": "DraftAssessmentModel",
+        "type": "object"
+      },
+      "DraftAssessmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/DraftScenario"
+          }
+        },
+        "required": [
+          "scenario"
+        ],
+        "title": "DraftAssessmentRequest",
+        "type": "object"
+      },
+      "DraftBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "instance_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "spec_digest": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Digest"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "title": "DraftBinding",
+        "type": "object"
+      },
       "DraftCountsResult": {
         "properties": {
           "kind": {
@@ -560,6 +977,95 @@
         "title": "DraftCountsResult",
         "type": "object"
       },
+      "DraftScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "best_of": {
+            "enum": [
+              1,
+              3,
+              5
+            ],
+            "title": "Best Of",
+            "type": "integer"
+          },
+          "champion_catalog_version": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Champion Catalog Version",
+            "type": "string"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioGame"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Games",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioPool"
+            },
+            "maxItems": 20,
+            "title": "Pools",
+            "type": "array"
+          },
+          "rules_profile_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Rules Profile Id",
+            "type": "string"
+          },
+          "scenario_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "team_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Team Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "name",
+          "rules_profile_id",
+          "champion_catalog_version",
+          "best_of",
+          "team_ids",
+          "games"
+        ],
+        "title": "DraftScenario",
+        "type": "object"
+      },
+      "Envelope_CatalogResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CatalogResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[CatalogResponse]",
+        "type": "object"
+      },
       "Envelope_DeletedWorkspace_": {
         "properties": {
           "data": {
@@ -574,6 +1080,38 @@
           "meta"
         ],
         "title": "Envelope[DeletedWorkspace]",
+        "type": "object"
+      },
+      "Envelope_DraftApplyResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftApplyResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[DraftApplyResponse]",
+        "type": "object"
+      },
+      "Envelope_DraftAssessmentModel_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftAssessmentModel"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[DraftAssessmentModel]",
         "type": "object"
       },
       "Envelope_EvidenceRecord_": {
@@ -638,6 +1176,22 @@
           "meta"
         ],
         "title": "Envelope[ReadinessStatus]",
+        "type": "object"
+      },
+      "Envelope_RulesProfileModel_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RulesProfileModel"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[RulesProfileModel]",
         "type": "object"
       },
       "Envelope_SystemStatus_": {
@@ -1097,12 +1651,37 @@
             "title": "Registry Version",
             "type": "string"
           },
+          "rule_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleEvidenceContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sample": {
-            "$ref": "#/components/schemas/SampleSummary"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleSummary"
+              },
+              {
+                "$ref": "#/components/schemas/UsageSampleSummary"
+              }
+            ],
+            "title": "Sample"
           },
           "source_references": {
             "items": {
-              "$ref": "#/components/schemas/SourceReference"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SourceReference"
+                },
+                {
+                  "$ref": "#/components/schemas/UsageSourceReference"
+                }
+              ]
             },
             "title": "Source References",
             "type": "array"
@@ -1347,6 +1926,65 @@
         "title": "Game",
         "type": "object"
       },
+      "GameAvailabilityModel": {
+        "additionalProperties": false,
+        "properties": {
+          "available_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Champion Ids",
+            "type": "array"
+          },
+          "confirmed_fearless_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confirmed Fearless Champion Ids",
+            "type": "array"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "game_number": {
+            "title": "Game Number",
+            "type": "integer"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/PoolAvailabilityModel"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
+          "projected_fearless_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projected Fearless Champion Ids",
+            "type": "array"
+          },
+          "unavailable_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unavailable Champion Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "game_id",
+          "game_number",
+          "confirmed_fearless_champion_ids",
+          "projected_fearless_champion_ids",
+          "unavailable_champion_ids",
+          "available_champion_ids",
+          "pools"
+        ],
+        "title": "GameAvailabilityModel",
+        "type": "object"
+      },
       "HealthStatus": {
         "properties": {
           "status": {
@@ -1507,6 +2145,27 @@
         "title": "Layout",
         "type": "object"
       },
+      "MarkCompletedCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "game_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "mark_completed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "game_id"
+        ],
+        "title": "MarkCompletedCommand",
+        "type": "object"
+      },
       "Meta": {
         "properties": {
           "request_id": {
@@ -1637,6 +2296,51 @@
           "template_id"
         ],
         "title": "Origin",
+        "type": "object"
+      },
+      "PoolAvailabilityModel": {
+        "additionalProperties": false,
+        "properties": {
+          "champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champion Ids",
+            "type": "array"
+          },
+          "depleted": {
+            "title": "Depleted",
+            "type": "boolean"
+          },
+          "remaining_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Remaining Champion Ids",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "role",
+          "champion_ids",
+          "remaining_champion_ids",
+          "depleted",
+          "source"
+        ],
+        "title": "PoolAvailabilityModel",
         "type": "object"
       },
       "Position": {
@@ -1833,7 +2537,15 @@
             "type": "integer"
           },
           "result": {
-            "$ref": "#/components/schemas/DraftCountsResult"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftCountsResult"
+              },
+              {
+                "$ref": "#/components/schemas/ChampionUsageResult"
+              }
+            ],
+            "title": "Result"
           },
           "revision": {
             "title": "Revision",
@@ -1904,6 +2616,267 @@
           "migration_revision"
         ],
         "title": "ReadinessStatus",
+        "type": "object"
+      },
+      "RemoveSelectionCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "game_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "selection_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Selection Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "remove_selection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "game_id",
+          "selection_id"
+        ],
+        "title": "RemoveSelectionCommand",
+        "type": "object"
+      },
+      "ReopenLatestCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "reopen_latest_completed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ReopenLatestCommand",
+        "type": "object"
+      },
+      "ResetPlanCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "reset_plan",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ResetPlanCommand",
+        "type": "object"
+      },
+      "RuleEvidenceContext": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/RuleFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "rules_profile_id": {
+            "title": "Rules Profile Id",
+            "type": "string"
+          },
+          "rules_profile_version": {
+            "title": "Rules Profile Version",
+            "type": "integer"
+          },
+          "rules_source_title": {
+            "title": "Rules Source Title",
+            "type": "string"
+          },
+          "rules_source_url": {
+            "title": "Rules Source Url",
+            "type": "string"
+          },
+          "scenario_digest": {
+            "title": "Scenario Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rules_profile_id",
+          "rules_profile_version",
+          "rules_source_title",
+          "rules_source_url",
+          "scenario_digest",
+          "findings"
+        ],
+        "title": "RuleEvidenceContext",
+        "type": "object"
+      },
+      "RuleFinding": {
+        "properties": {
+          "champion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Champion Id"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "game_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "projected": {
+            "title": "Projected",
+            "type": "boolean"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "game_id",
+          "team_id",
+          "champion_id",
+          "projected"
+        ],
+        "title": "RuleFinding",
+        "type": "object"
+      },
+      "RuleIssueModel": {
+        "additionalProperties": false,
+        "properties": {
+          "champion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Champion Id"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "game_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "projected": {
+            "title": "Projected",
+            "type": "boolean"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "game_id",
+          "team_id",
+          "champion_id",
+          "projected"
+        ],
+        "title": "RuleIssueModel",
+        "type": "object"
+      },
+      "RulesProfileModel": {
+        "additionalProperties": false,
+        "properties": {
+          "applicability": {
+            "title": "Applicability",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "picks_per_team": {
+            "title": "Picks Per Team",
+            "type": "integer"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "source_title": {
+            "title": "Source Title",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "standard_bans_per_team": {
+            "title": "Standard Bans Per Team",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profile_id",
+          "name",
+          "source_title",
+          "source_url",
+          "applicability",
+          "standard_bans_per_team",
+          "picks_per_team"
+        ],
+        "title": "RulesProfileModel",
         "type": "object"
       },
       "SampleSummary": {
@@ -1999,6 +2972,178 @@
         "title": "SampleSummary",
         "type": "object"
       },
+      "ScenarioGame": {
+        "additionalProperties": false,
+        "properties": {
+          "blue_team_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Blue Team Id",
+            "type": "string"
+          },
+          "game_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "game_number": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Game Number",
+            "type": "integer"
+          },
+          "red_team_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Red Team Id",
+            "type": "string"
+          },
+          "selections": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioSelection"
+            },
+            "maxItems": 20,
+            "title": "Selections",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "hypothetical",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "game_number",
+          "status",
+          "blue_team_id",
+          "red_team_id"
+        ],
+        "title": "ScenarioGame",
+        "type": "object"
+      },
+      "ScenarioPool": {
+        "additionalProperties": false,
+        "properties": {
+          "champion_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Champion Ids",
+            "type": "array"
+          },
+          "role": {
+            "enum": [
+              "top",
+              "jungle",
+              "middle",
+              "bottom",
+              "support"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "source": {
+            "const": "coach_authored",
+            "default": "coach_authored",
+            "title": "Source",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "role",
+          "champion_ids"
+        ],
+        "title": "ScenarioPool",
+        "type": "object"
+      },
+      "ScenarioSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "pick",
+              "ban"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "champion_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "top",
+                  "jungle",
+                  "middle",
+                  "bottom",
+                  "support"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "selection_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Selection Id",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selection_id",
+          "team_id",
+          "action",
+          "champion_id"
+        ],
+        "title": "ScenarioSelection",
+        "type": "object"
+      },
+      "SetPoolsCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioPool"
+            },
+            "maxItems": 20,
+            "title": "Pools",
+            "type": "array"
+          },
+          "type": {
+            "const": "set_pools",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "pools"
+        ],
+        "title": "SetPoolsCommand",
+        "type": "object"
+      },
       "SharedFilter": {
         "additionalProperties": false,
         "properties": {
@@ -2059,9 +3204,13 @@
                 "$ref": "#/components/schemas/ExclusionReason"
               },
               {
+                "$ref": "#/components/schemas/UsageExclusionReason"
+              },
+              {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Exclusion Reason"
           },
           "ref": {
             "title": "Ref",
@@ -2118,6 +3267,195 @@
           "registry_version"
         ],
         "title": "SystemStatus",
+        "type": "object"
+      },
+      "TeamChampionUsageRow": {
+        "properties": {
+          "champion_id": {
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "champion_name": {
+            "title": "Champion Name",
+            "type": "string"
+          },
+          "observed_game_count": {
+            "title": "Observed Game Count",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "champion_id",
+          "champion_name",
+          "observed_game_count"
+        ],
+        "title": "TeamChampionUsageRow",
+        "type": "object"
+      },
+      "UsageExclusionCount": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/UsageExclusionReason"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "game_count",
+          "description"
+        ],
+        "title": "UsageExclusionCount",
+        "type": "object"
+      },
+      "UsageExclusionReason": {
+        "enum": [
+          "session_invalid",
+          "game_not_finished",
+          "winner_unresolved",
+          "participants_invalid",
+          "metadata_incomplete",
+          "roster_incomplete",
+          "roster_integrity"
+        ],
+        "title": "UsageExclusionReason",
+        "type": "string"
+      },
+      "UsageSampleSummary": {
+        "properties": {
+          "counted_roster_observations": {
+            "title": "Counted Roster Observations",
+            "type": "integer"
+          },
+          "coverage_denominator": {
+            "title": "Coverage Denominator",
+            "type": "integer"
+          },
+          "coverage_numerator": {
+            "title": "Coverage Numerator",
+            "type": "integer"
+          },
+          "duplicate_records_ignored": {
+            "title": "Duplicate Records Ignored",
+            "type": "integer"
+          },
+          "eligible_game_count": {
+            "title": "Eligible Game Count",
+            "type": "integer"
+          },
+          "eligible_patches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible Patches",
+            "type": "array"
+          },
+          "eligible_series_count": {
+            "title": "Eligible Series Count",
+            "type": "integer"
+          },
+          "excluded_game_count": {
+            "title": "Excluded Game Count",
+            "type": "integer"
+          },
+          "exclusion_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/UsageExclusionCount"
+            },
+            "title": "Exclusion Reasons",
+            "type": "array"
+          },
+          "first_played_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Played On"
+          },
+          "in_scope_game_count": {
+            "title": "In Scope Game Count",
+            "type": "integer"
+          },
+          "last_played_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Played On"
+          }
+        },
+        "required": [
+          "in_scope_game_count",
+          "eligible_game_count",
+          "excluded_game_count",
+          "coverage_numerator",
+          "coverage_denominator",
+          "counted_roster_observations",
+          "duplicate_records_ignored",
+          "eligible_series_count",
+          "eligible_patches",
+          "first_played_on",
+          "last_played_on",
+          "exclusion_reasons"
+        ],
+        "title": "UsageSampleSummary",
+        "type": "object"
+      },
+      "UsageSourceReference": {
+        "properties": {
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageExclusionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "eligible",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "exclusion_reason"
+        ],
+        "title": "UsageSourceReference",
         "type": "object"
       },
       "ValidationIssue": {
@@ -2333,6 +3671,14 @@
           },
           "layout": {
             "$ref": "#/components/schemas/Layout"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/DraftScenario"
+            },
+            "maxItems": 4,
+            "title": "Scenarios",
+            "type": "array"
           },
           "schema_version": {
             "const": 1,
@@ -2907,6 +4253,430 @@
         "summary": "Dataset Status",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/draft-rules/apply": {
+      "post": {
+        "operationId": "apply_api_v1_draft_rules_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DraftApplyResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Apply",
+        "tags": [
+          "draft-rules"
+        ]
+      }
+    },
+    "/api/v1/draft-rules/assess": {
+      "post": {
+        "operationId": "assess_api_v1_draft_rules_assess_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftAssessmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DraftAssessmentModel_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Assess",
+        "tags": [
+          "draft-rules"
+        ]
+      }
+    },
+    "/api/v1/draft-rules/catalog": {
+      "get": {
+        "operationId": "catalog_api_v1_draft_rules_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_CatalogResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Catalog",
+        "tags": [
+          "draft-rules"
+        ]
+      }
+    },
+    "/api/v1/draft-rules/profile": {
+      "get": {
+        "operationId": "profile_api_v1_draft_rules_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_RulesProfileModel_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Profile",
+        "tags": [
+          "draft-rules"
         ]
       }
     },

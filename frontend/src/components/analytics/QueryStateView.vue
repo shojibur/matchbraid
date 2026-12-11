@@ -11,18 +11,45 @@ import { Button } from '@/components/ui/button'
 /**
  * Shared analytical states for every metric-backed renderer: loading, error, no eligible games,
  * no matching observations, and the ready content slot with its sample summary and evidence entry.
+ * The result union (draft counts vs metadata usage) controls the sample wording.
  */
 const props = defineProps<{ instanceId: string; state?: QueryState }>()
 const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
 defineSlots<{ default(props: { result: QueryResult }): unknown }>()
 
+type UsageResult = Extract<QueryResult['result'], { kind: 'lol.metadata.observed-champion-usage' }>
+type DraftResult = Extract<QueryResult['result'], { kind: 'lol.draft.observed-counts' }>
+
 const result = computed<QueryResult | null>(() => (props.state?.status === 'ready' ? props.state.result : null))
 const sample = computed(() => result.value?.result.sample ?? null)
+const modeLabel = computed(() => {
+  const current = result.value
+  if (!current) return ''
+  return current.synthetic ? 'Synthetic' : `Data mode: ${current.data_mode}`
+})
+
+function usageSample(value: QueryResult): UsageResult['sample'] {
+  return (value.result as UsageResult).sample
+}
+
+function draftSample(value: QueryResult): DraftResult['sample'] {
+  return (value.result as DraftResult).sample
+}
+
+function dataMode(value: QueryResult): string {
+  return value.synthetic ? 'synthetic' : value.data_mode
+}
+
+function noMatchDescription(value: QueryResult): string {
+  return value.result.kind === 'lol.metadata.observed-champion-usage'
+    ? 'Eligible games exist, but none contain a roster observation for the selected filters.'
+    : 'Eligible games exist, but none contain an action of the selected type.'
+}
 </script>
 
 <template>
   <div class="flex h-full flex-col gap-3" :data-query-state="state?.status ?? 'loading'">
-    <LoadingState v-if="!state || state.status === 'loading'" label="Running synthetic query" />
+    <LoadingState v-if="!state || state.status === 'loading'" label="Running query" />
     <ErrorState v-else-if="state.status === 'error'" title="The query failed" :error="state.error" />
     <template v-else-if="result && sample">
       <EmptyState
@@ -30,7 +57,7 @@ const sample = computed(() => result.value?.result.sample ?? null)
         title="No eligible games"
         :description="
           sample.in_scope_game_count === 0
-            ? 'No synthetic games match the selected filters.'
+            ? `No ${dataMode(result)} games match the selected filters.`
             : `All ${sample.in_scope_game_count} games in scope were excluded. The evidence lists the reasons.`
         "
         data-testid="no-eligible-games"
@@ -38,17 +65,23 @@ const sample = computed(() => result.value?.result.sample ?? null)
       <EmptyState
         v-else-if="result.result.rows.length === 0"
         title="No matching observations"
-        description="Eligible games exist, but none contain an action of the selected type."
+        :description="noMatchDescription(result)"
         data-testid="no-observations"
       />
       <slot v-else :result="result" />
 
       <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-text-secondary">
         <p data-testid="sample-summary">
-          <span class="font-medium text-warning">Synthetic</span> ·
+          <span class="font-medium text-warning">{{ modeLabel }}</span> ·
           {{ sample.eligible_game_count }} eligible of {{ sample.in_scope_game_count }} games in scope
-          ({{ sample.excluded_game_count }} excluded) · {{ sample.counted_pick_actions }} picks and
-          {{ sample.counted_ban_actions }} bans counted
+          ({{ sample.excluded_game_count }} excluded)
+          <template v-if="result.result.kind === 'lol.metadata.observed-champion-usage'">
+            · {{ usageSample(result).counted_roster_observations }} roster observations counted
+          </template>
+          <template v-else>
+            · {{ draftSample(result).counted_pick_actions }} picks and
+            {{ draftSample(result).counted_ban_actions }} bans counted
+          </template>
         </p>
         <Button
           variant="outline"

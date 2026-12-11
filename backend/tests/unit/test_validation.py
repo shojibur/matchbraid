@@ -68,7 +68,7 @@ def test_fixtures_match_the_documented_examples() -> None:
 # Only the LoL observed pick/ban metric is implemented (synthetic mode); other examples stay unavailable.
 _EXPECTED_EXAMPLE_STATUS = {
     "lol_pick_ban_explorer": ("ready", "partial", "synthetic-lol-draft-v1"),
-    "fearless_draft": ("unavailable", "partial", "synthetic-lol-draft-v1"),
+    "fearless_draft": ("ready", "partial", "synthetic-lol-draft-v1"),
     "valorant_map_performance": ("unavailable", "not_configured", None),
     "ai_generated_custom": ("ready", "partial", "synthetic-lol-draft-v1"),
 }
@@ -90,8 +90,10 @@ def test_documented_examples_validate_to_their_honest_current_status(name: str) 
 
 
 def test_all_examples_share_one_contract() -> None:
-    top_level = {frozenset(load_example(name)) for name in EXAMPLE_NAMES}
-    assert top_level == {frozenset(WorkspaceSpec.model_fields)}
+    required = set(WorkspaceSpec.model_fields) - {"scenarios"}
+    for name in EXAMPLE_NAMES:
+        keys = set(load_example(name))
+        assert required <= keys <= set(WorkspaceSpec.model_fields)
 
 
 def test_ready_when_everything_required_is_available(example: Example) -> None:

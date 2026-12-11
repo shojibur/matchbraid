@@ -279,7 +279,7 @@ describe('useWorkspaceQueries', () => {
 describe('analytical renderer states', () => {
   it('shows loading, error, and empty-observation states without stale values', () => {
     const loading = mount(DistributionChart, { props: { instance, state: { status: 'loading', result: null, error: null } } })
-    expect(loading.text()).toContain('Running synthetic query')
+    expect(loading.text()).toContain('Running query')
     expect(loading.find('[data-testid="distribution-chart"]').exists()).toBe(false)
 
     const error = {

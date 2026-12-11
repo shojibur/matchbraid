@@ -14,9 +14,9 @@ test('synthetic-mode Command Center reports real API status with AI disabled', a
   await expect(page.getByTestId('synthetic-mode-banner')).toContainText('Synthetic mode')
   await expect(page.getByText('API connected')).toBeVisible()
   await expect(page.getByTestId('runtime-ai-status')).toHaveText('Runtime AI: disabled')
-  // One synthetic metric is implemented, so League of Legends is partial, never fully ready.
+  // Two synthetic metrics and the deterministic draft rules are available, so coverage is partial.
   await expect(page.getByTestId('data-quality')).toContainText('Partial coverage')
-  await expect(page.getByTestId('data-quality')).toContainText('4 of 28 registered capabilities available')
+  await expect(page.getByTestId('data-quality')).toContainText('11 of 29 registered capabilities available')
   await expect(page.getByTestId('data-quality')).toContainText('Real GRID data: disabled')
   await expect(page.getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(page.getByText('Planned').first()).toBeVisible()
@@ -152,5 +152,150 @@ test('LoL Opponent Pick & Ban Explorer runs end to end on synthetic data', async
   const status = await (await request.get('/api/v1/system/status')).json()
   expect(status.data.runtime_ai.status).toBe('disabled')
   expect(status.data.grid_mode.status).toBe('disabled')
+  expect(new Set(hosts)).toEqual(new Set(['127.0.0.1']))
+})
+
+
+test('Fearless Draft Lab plans games, applies restrictions, saves, and reopens', async ({ page }, testInfo) => {
+  const hosts = trackRequests(page)
+  await page.goto('/')
+
+  await page.getByTestId('tool-select').selectOption('fearless-draft-lab')
+  await page.getByTestId('title-input').fill('E2E Fearless Draft Plan')
+  await page.getByTestId('create-workspace').click()
+  await expect(page).toHaveURL(/\/workspaces\/[a-f0-9]{32}$/)
+  await expect(page.getByTestId('workspace-validation-status')).toHaveText('Ready')
+
+  await expect(page.getByTestId('draft-board')).toBeVisible()
+  await expect(page.getByTestId('draft-validation-summary')).toBeVisible()
+  await expect(page.getByTestId('draft-game-tab-game-1')).toBeVisible()
+  await expect(page.getByTestId('draft-game-tab-game-3')).toBeVisible()
+  await expect(page.getByTestId('draft-profile')).toContainText('2025 First Stand Tournament only')
+  await expect(page.getByTestId('draft-profile-source')).toHaveAttribute(
+    'href',
+    'https://lolesports.com/en-AU/news/fst-2025-primer',
+  )
+
+  // Game 1: a pick and a standard ban. These are coach-authored hypothetical inputs.
+  await page.getByTestId('draft-add-champion').selectOption('synthetic-fearless-01')
+  await page.getByTestId('draft-add-role').selectOption('top')
+  await page.getByTestId('draft-add-selection').click()
+  await expect(page.getByTestId('draft-picks-coach-team-a')).toContainText('Aster (synthetic)')
+
+  await page.getByTestId('draft-add-team').selectOption('coach-team-b')
+  await page.getByTestId('draft-add-action').selectOption('ban')
+  await page.getByTestId('draft-add-champion').selectOption('synthetic-fearless-02')
+  await page.getByTestId('draft-add-selection').click()
+  await expect(page.getByTestId('draft-bans-coach-team-b')).toContainText('Bastion (synthetic)')
+
+  // Game 2 sees the earlier hypothetical pick as a projected Fearless lock.
+  await page.getByTestId('draft-game-tab-game-2').click()
+  await expect(page.getByTestId('draft-projected-locks')).toContainText('Aster (synthetic)')
+  await expect(page.getByTestId('draft-confirmed-locks')).toContainText('None.')
+
+  await page.getByTestId('draft-add-team').selectOption('coach-team-b')
+  await page.getByTestId('draft-add-action').selectOption('pick')
+  await page.getByTestId('draft-add-champion').selectOption('synthetic-fearless-01')
+  await page.getByTestId('draft-add-role').selectOption('middle')
+  await page.getByTestId('draft-add-selection').click()
+  await expect(page.getByTestId('draft-command-issues')).toContainText('projected_fearless_champion_unavailable')
+  await expect(page.getByTestId('draft-picks-coach-team-b')).toContainText('No picks.')
+
+  // A coach-authored pool is labeled as such and is depleted by the projected lock.
+  await page.getByTestId('pool-team').selectOption('coach-team-a')
+  await page.getByTestId('pool-role').selectOption('top')
+  await page.getByTestId('pool-champions').selectOption(['synthetic-fearless-01'])
+  await page.getByTestId('pool-save').click()
+  const pool = page.getByTestId('draft-pool-coach-team-a-top')
+  await expect(pool).toContainText('Aster (synthetic)')
+  await expect(page.getByTestId('draft-pool-status-coach-team-a-top')).toHaveText('Depleted')
+
+  await page.getByTestId('save-scenario').click()
+  await expect(page.getByTestId('scenario-saved')).toHaveText('Scenario saved as revision 2.')
+
+  await page.reload()
+  await expect(page.getByTestId('draft-picks-coach-team-a')).toContainText('Aster (synthetic)')
+  await page.getByTestId('draft-game-tab-game-2').click()
+  await expect(page.getByTestId('draft-projected-locks')).toContainText('Aster (synthetic)')
+  await expect(page.getByTestId('draft-game-status')).toContainText('Hypothetical')
+  await expect(page.getByTestId('draft-pool-coach-team-a-top')).toContainText('Aster (synthetic)')
+
+  await page.getByTestId('draft-evidence-button').click()
+  const drawer = page.getByTestId('evidence-drawer')
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByTestId('evidence-classification')).toHaveText('Hypothetical scenario')
+  await expect(drawer.getByTestId('evidence-rule-context')).toContainText('lol-fst-2025-fearless-v1')
+  await expect(drawer.getByTestId('evidence-scenario-digest')).toContainText('sha256:')
+  await expect(drawer).toContainText('Synthetic data')
+  await page.screenshot({ path: testInfo.outputPath('fearless-draft-lab.png'), fullPage: true })
+  await drawer.getByTestId('close-evidence').click()
+  await expect(drawer).toHaveCount(0)
+
+  expect(new Set(hosts)).toEqual(new Set(['127.0.0.1']))
+})
+
+test('metadata champion usage renders team/champion rows and evidence', async ({ page, request }, testInfo) => {
+  const hosts = trackRequests(page)
+  await page.goto('/')
+
+  await page.getByTestId('tool-select').selectOption('lol-metadata-usage-explorer')
+  await page.getByTestId('title-input').fill('E2E Metadata Usage')
+  await page.getByTestId('create-workspace').click()
+  await expect(page).toHaveURL(/\/workspaces\/[a-f0-9]{32}$/)
+  await expect(page.getByTestId('workspace-validation-status')).toHaveText('Ready')
+
+  const workspaceId = page.url().split('/').pop()!
+  const workspace = await (await request.get(`/api/v1/workspaces/${workspaceId}`)).json()
+  const queryResponse = await request.post('/api/v1/queries', {
+    data: {
+      workspace_id: workspaceId,
+      revision: workspace.data.revision,
+      spec_digest: workspace.data.content_digest,
+      instance_id: 'usage-table',
+      filters: {},
+    },
+  })
+  const query = await queryResponse.json()
+  expect(query.data.result.kind).toBe('lol.metadata.observed-champion-usage')
+  expect(query.data.result.series).toEqual(['observed_game'])
+  const expected = query.data.result.rows[0]
+
+  const table = page.getByTestId('data-table')
+  await expect(table).toBeVisible()
+  await expect(table).toContainText('Team')
+  await expect(table).toContainText('Champion')
+  await expect(table).toContainText('Observed games')
+  await expect(table).not.toContainText('Picks')
+  await expect(table).not.toContainText('Bans')
+
+  const row = table.locator(`[data-team-id="${expected.team_id}"][data-champion-id="${expected.champion_id}"]`)
+  await expect(row).toContainText(expected.team_name)
+  await expect(row).toContainText(expected.champion_name)
+  await expect(row.locator('[data-column="observed_game"]')).toHaveText(String(expected.observed_game_count))
+
+  const chart = page.getByTestId('distribution-chart')
+  await expect(chart).toContainText('Observed games')
+  await expect(chart).not.toContainText('Picks')
+  await expect(chart).not.toContainText('Bans')
+
+  const summaries = page.getByTestId('sample-summary')
+  await expect(summaries).toHaveCount(2)
+  await expect(summaries.first()).toContainText('roster observations counted')
+  await expect(summaries.first()).not.toContainText('picks and')
+
+  await page.getByTestId('filter-opponent').selectOption('syn-aurora')
+  await expect(table.locator('[data-team-id="syn-basalt"]')).toHaveCount(0)
+  await expect(table.locator('[data-team-id="syn-aurora"]').first()).toBeVisible()
+
+  await page.getByTestId('evidence-button-usage-table').click()
+  const drawer = page.getByTestId('evidence-drawer')
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByTestId('evidence-classification')).toHaveText('Verified derived calculation')
+  await expect(drawer.locator('[data-field="counted-roster-observations"]')).toHaveText(/^\d+$/)
+  await expect(drawer).toContainText('Historical bans and draft order are unavailable.')
+  await expect(drawer).not.toContainText('Counted actions')
+  await page.screenshot({ path: testInfo.outputPath('metadata-usage.png'), fullPage: true })
+  await drawer.getByTestId('close-evidence').click()
+
   expect(new Set(hosts)).toEqual(new Set(['127.0.0.1']))
 })
