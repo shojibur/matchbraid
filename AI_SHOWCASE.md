@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M2 (first end-to-end analytical workspace, LoL Opponent Champion Pick & Ban Explorer) implemented and verified locally on independently authored synthetic data. Real GRID mode stays disabled: the bounded validation's first feed check failed, and no metric is validated on real records.
+- **Current phase:** M2 (first end-to-end analytical workspace, LoL Opponent Champion Pick & Ban Explorer) is implemented and verified locally on independently authored synthetic data. M3 real-GRID compatibility investigation has corrected parser assumptions on one bounded feed, but semantic reconciliation and the real-data gate remain open. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,13 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-11 — M3 real GRID compatibility investigation
+
+- **Work:** Reviewed `DATA_SPEC.md`, `DATA_GOVERNANCE.md`, the bounded GRID validation utility, and the current official GRID documentation. Reproduced the single-series safe summary, then used owner-local structural probes that emitted only fixed category/boolean codes. Corrected four parser assumptions: feed-session boundary events can set `includesFullState` without a state payload; sequence numbers are ordered rather than contiguous; pre-game picks/bans can be attributed through the unique game reference in partial `seriesState`/`seriesStateDelta`; and feed/metadata session identity requires ordinal plus per-session final-state game-scope agreement, not merely matching session counts.
+- **Changes:** Added regression coverage for those cases and for regressions, ambiguous/missing game context, and state-referenced reversals. The restricted report now records full-state payload counts, sequence ordering counters, session reconciliation, and `draftActions` structural shape/per-game count comparisons without emitting values into the safe summary. Schema compatibility now reflects only error-severity schema failures; semantic warnings remain separate blockers.
+- **Validation:** `python3 -m unittest discover -s tools/grid_validation/tests -t .` — **49 tests passed**. The bounded safe-summary-only rerun reported `schema_compatibility=compatible`, `validation_status=needs_review`, storage/processing passed, and reconciliation unresolved. `full_state_payload_missing`, `sequence_gap_or_regression`, `draft_without_game_context`, and `feed_to_metadata_session_identity_unverified` were no longer emitted. Local structural checks confirmed session identity and per-game `draftActions`/event count agreement, but did not establish element identity; the state-root `draftActions` collection did not reconcile series-wide.
+- **Status:** Remaining blockers are `draft_actions_element_schema_unresolved`, `draft_event_state_reconciliation_unresolved`, `draft_completeness_unverified`, `partial_state_not_reduced`, `non_draft_reversal_not_reduced`, and `non_draft_event_semantics_not_assessed`. The three-series expansion and owner-local manual reconciliation were not run. No restricted report was written or viewed, no raw identifiers/payloads/counts/names entered AI context, real GRID mode remains disabled, and nothing was committed.
 
 ### 2026-12-11 — M2 first end-to-end analytical workspace (synthetic)
 

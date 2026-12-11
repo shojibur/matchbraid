@@ -109,7 +109,7 @@ Each milestone must ship independently testable working functionality in synthet
 
 `MATCHBRAID_DATA_MODE=grid` and any GRID-backed metric remain disabled until all of the following are recorded:
 
-1. The owner has locally resolved the Phase 2B feed diagnostics listed in [`DATA_SPEC.md`](DATA_SPEC.md) (full-state payload, sequence continuity, draft-to-game attribution, feed/metadata session identity, `draftActions` semantics) against official documentation and authorized records.
+1. The owner has locally resolved the Phase 2B feed diagnostics listed in [`DATA_SPEC.md`](DATA_SPEC.md) (state payloads, sequence ordering, draft-to-game attribution, feed/metadata session identity, `draftActions` semantics and event/state reconciliation) against official documentation and authorized records. Parser corrections and safe summaries alone do not satisfy this gate.
 2. The bounded validation passes for one series, then for three series, with only reviewed safe summaries shared with AI tools.
 3. The metric's eligibility, completeness, and exclusion policy is approved and a small manual reconciliation is complete.
 4. The current GRID license period and authorization are rechecked.

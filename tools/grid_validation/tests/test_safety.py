@@ -52,6 +52,10 @@ class SafetyTests(unittest.TestCase):
                 {
                     "observed_pick_ban_counts": [{"champion_name": private_values[2]}],
                     "evidence_references": [{"event_id": private_values[3]}],
+                    "session_reconciliation": [{"metadata_session_id": private_values[0]}],
+                    "draft_action_state_checks": [
+                        {"game_id": private_values[0], "element_shape": {"element_keys": [private_values[3]]}}
+                    ],
                     "issues": [{"category": "draft_completeness_unverified", "severity": "warning"}],
                 }
             ],

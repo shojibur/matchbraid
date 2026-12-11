@@ -19,7 +19,8 @@ _ALLOWED_CATEGORIES = frozenset(
     draft_actions_element_schema_unresolved draft_character_reference_unresolved draft_completeness_unverified
     draft_count_configuration_incomplete draft_event_state_reconciliation_unresolved draft_expected_count_mismatch
     draft_game_not_eligible draft_reversal_unresolved draft_rules_reference_required draft_team_attribution_unresolved
-    draft_without_game_context duplicate_character_reference duplicate_draft_action duplicate_envelope_conflicting
+    draft_without_game_context draft_game_context_unresolved draft_game_reference_unresolved
+    duplicate_character_reference duplicate_draft_action duplicate_envelope_conflicting
     duplicate_envelope_identical duplicate_event_conflicting duplicate_event_identical duplicate_series_index_row
     edge_case_exceeds_limit edge_case_unavailable envelope_correlation_identity_invalid envelope_events_invalid
     envelope_identity_invalid envelope_json_invalid envelope_limit_reached envelope_not_object
@@ -40,12 +41,13 @@ _ALLOWED_CATEGORIES = frozenset(
     report_path_overlaps_data restarted_game_rolled_back rollback_game_reference_unresolved safe_summary_boundary_violation
     unexpected_utility_failure
     sequence_duplicate sequence_gap_or_regression sequence_not_starting_at_one sequence_number_invalid
+    sequence_regression
     series_not_in_metadata session_boundary_count_unresolved session_boundary_duplicate session_boundary_order_unresolved
     session_end_without_start session_full_state_missing session_restarted_without_end session_start_missing
     session_validity_unresolved source_byte_limit source_file_unavailable source_path_escape source_read_failed
     source_symlink_rejected storage_reserve_not_met storage_unavailable team_filter_no_draft_events
     team_filter_not_in_metadata team_identity_unresolved unsupported_feed_format
-    event_schema_unresolved full_state_flag_invalid full_state_payload_missing
+    event_schema_unresolved full_state_flag_invalid full_state_payload_missing series_state_payload_invalid
     """.split()
 )
 _SUMMARY_KEYS = frozenset(

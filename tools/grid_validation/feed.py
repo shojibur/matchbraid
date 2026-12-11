@@ -21,6 +21,7 @@ GAME_END = "series-ended-game"
 GAME_ROLLBACK = "series-!started-game"
 PICK_EVENT = "team-picked-character"
 BAN_EVENT = "team-banned-character"
+SESSION_BOUNDARY_EVENTS = frozenset({SESSION_START, SESSION_END})
 
 
 @dataclass
@@ -36,8 +37,16 @@ class FeedValidation:
     session_total: int = 0
     partial_state_total: int = 0
     full_state_event_total: int = 0
+    full_state_payload_total: int = 0
+    session_boundary_full_state_without_payload_total: int = 0
     full_state_draft_actions_seen: bool = False
     last_full_state_draft_actions_present: bool | None = None
+    session_identity_status: str = "unverified"
+    session_reconciliation: list[dict[str, Any]] = field(default_factory=list)
+    sequence_forward_gap_total: int = 0
+    sequence_regression_total: int = 0
+    sequence_duplicate_total: int = 0
+    draft_action_state_checks: list[dict[str, Any]] = field(default_factory=list)
     reconciliation_status: str = "unresolved"
     issue_category_counts: dict[str, int] = field(default_factory=dict)
     issue_severities: dict[str, str] = field(default_factory=dict)
@@ -53,6 +62,65 @@ def _sequence_number(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         return None
     return value
+
+
+def _state_game_ids(value: Any) -> set[str]:
+    if not isinstance(value, dict):
+        return set()
+    games = value.get("games")
+    if not isinstance(games, list):
+        return set()
+    return {
+        game["id"]
+        for game in games
+        if isinstance(game, dict) and isinstance(game.get("id"), str) and game["id"]
+    }
+
+
+def _json_type(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "number"
+    if isinstance(value, dict):
+        return "object"
+    if isinstance(value, list):
+        return "list"
+    return "other"
+
+
+def _draft_action_shape(value: Any) -> dict[str, Any]:
+    """Describe only container/key/type structure for the restricted local report."""
+    if isinstance(value, list):
+        keys: set[str] = set()
+        key_types: dict[str, set[str]] = defaultdict(set)
+        non_object_elements = 0
+        for element in value:
+            if not isinstance(element, dict):
+                non_object_elements += 1
+                continue
+            for key, item in element.items():
+                key_text = str(key)
+                keys.add(key_text)
+                key_types[key_text].add(_json_type(item))
+        shape: dict[str, Any] = {
+            "container": "list",
+            "element_count": len(value),
+            "element_keys": sorted(keys)[:100],
+            "element_key_types": {key: sorted(key_types[key]) for key in sorted(key_types)[:100]},
+        }
+        if non_object_elements:
+            shape["non_object_element_count"] = non_object_elements
+        return shape
+    if isinstance(value, dict):
+        return {"container": "object", "key_count": len(value)}
+    return {"container": _json_type(value)}
 
 
 def _event_schema(event: Any) -> tuple[bool, str | None]:
@@ -75,7 +143,13 @@ def _event_schema(event: Any) -> tuple[bool, str | None]:
         return False, "event_type_invariant_failed"
     if not isinstance(event["includesFullState"], bool):
         return False, "full_state_flag_invalid"
-    if event.get("includesFullState") is True and not isinstance(event.get("seriesState"), dict):
+    if "seriesState" in event and not isinstance(event["seriesState"], dict):
+        return False, "series_state_payload_invalid"
+    if (
+        event.get("includesFullState") is True
+        and event.get("type") not in SESSION_BOUNDARY_EVENTS
+        and not isinstance(event.get("seriesState"), dict)
+    ):
         return False, "full_state_payload_missing"
     if "seriesStateDelta" in event and not isinstance(event["seriesStateDelta"], dict):
         return False, "partial_state_delta_invalid"
@@ -112,6 +186,10 @@ def validate_feed(
     fatal_categories: set[str] = set()
     warning_categories: set[str] = set()
     session_sequences: set[int] = set()
+    session_records: list[dict[str, Any]] = []
+    current_session: dict[str, Any] | None = None
+    draft_action_shapes: dict[str, dict[str, Any]] = {}
+    contextual_action_counts: Counter[str] = Counter()
     event_total = 0
     ended_sessions = 0
     issue_detail_limit = max(1, min(1000, max_report_bytes // 512))
@@ -142,6 +220,25 @@ def validate_feed(
             fatal_categories.add(category)
         else:
             warning_categories.add(category)
+
+    def state_game_context(event: dict[str, Any]) -> tuple[str | None, str | None]:
+        state_ids = _state_game_ids(event.get("seriesState"))
+        delta_ids = _state_game_ids(event.get("seriesStateDelta"))
+        if state_ids and delta_ids and state_ids != delta_ids:
+            return None, "draft_game_context_unresolved"
+        context_ids = state_ids or delta_ids
+        if not context_ids:
+            return None, "draft_without_game_context"
+        if len(context_ids) != 1:
+            return None, "draft_game_context_unresolved"
+        game_id = next(iter(context_ids))
+        if game_id not in game_lookup:
+            return None, "draft_game_reference_unresolved"
+        return game_id, None
+
+    def remember_game(game_id: str | None) -> None:
+        if current_session is not None and game_id is not None:
+            current_session["observed_game_ids"].add(game_id)
 
     if not candidate.filename:
         add_issue("feed_filename_unresolved")
@@ -226,18 +323,29 @@ def validate_feed(
                 session_full_state_seen = False
                 result.last_full_state_draft_actions_present = None
                 result.session_total += 1
+                current_session = {
+                    "ordinal": result.session_total,
+                    "full_state_seen": False,
+                    "observed_game_ids": set(),
+                    "final_state_game_ids": set(),
+                }
+                session_records.append(current_session)
                 active_game = None
             if not active_session:
                 add_issue("events_outside_session", line=line_number, sequence=sequence, reference=envelope_id)
             else:
-                if last_sequence is None and sequence != 1:
-                    add_issue("sequence_not_starting_at_one", line=line_number, sequence=sequence, reference=envelope_id)
+                if last_sequence is None:
+                    if sequence != 1:
+                        add_issue("sequence_not_starting_at_one", line=line_number, sequence=sequence, reference=envelope_id)
                 elif sequence in session_sequences:
-                    category = "sequence_duplicate"
-                    add_issue(category, line=line_number, sequence=sequence, reference=envelope_id)
-                elif last_sequence is not None and sequence != last_sequence + 1:
-                    category = "sequence_gap_or_regression"
-                    add_issue(category, line=line_number, sequence=sequence, reference=envelope_id)
+                    result.sequence_duplicate_total += 1
+                    add_issue("sequence_duplicate", line=line_number, sequence=sequence, reference=envelope_id)
+                elif sequence < last_sequence:
+                    result.sequence_regression_total += 1
+                    add_issue("sequence_regression", line=line_number, sequence=sequence, reference=envelope_id)
+                elif sequence > last_sequence + 1:
+                    # The documented contract orders envelopes; it does not promise contiguous numbers.
+                    result.sequence_forward_gap_total += 1
                 last_sequence = sequence
                 session_sequences.add(sequence)
 
@@ -269,12 +377,47 @@ def validate_feed(
                     add_issue("partial_state_not_reduced", severity="warning", line=line_number, sequence=sequence)
                 if event.get("includesFullState") is True:
                     result.full_state_event_total += 1
-                    session_full_state_seen = True
                     state = event.get("seriesState")
-                    result.last_full_state_draft_actions_present = "draftActions" in state
-                    if isinstance(state, dict) and "draftActions" in state:
-                        result.full_state_draft_actions_seen = True
-                        add_issue("draft_actions_element_schema_unresolved", severity="warning", line=line_number, sequence=sequence, reference=event_id)
+                    if not isinstance(state, dict):
+                        # Feed-session control markers can set the flag without a state payload.
+                        result.session_boundary_full_state_without_payload_total += 1
+                    else:
+                        result.full_state_payload_total += 1
+                        session_full_state_seen = True
+                        state_game_ids = _state_game_ids(state)
+                        if current_session is not None:
+                            current_session["full_state_seen"] = True
+                            current_session["observed_game_ids"].update(state_game_ids)
+                            current_session["final_state_game_ids"] = set(state_game_ids)
+                        result.last_full_state_draft_actions_present = "draftActions" in state
+                        if "draftActions" in state:
+                            result.full_state_draft_actions_seen = True
+                            add_issue(
+                                "draft_actions_element_schema_unresolved",
+                                severity="warning",
+                                line=line_number,
+                                sequence=sequence,
+                                reference=event_id,
+                            )
+                        games = state.get("games")
+                        if isinstance(games, list):
+                            for state_game in games:
+                                if (
+                                    isinstance(state_game, dict)
+                                    and isinstance(state_game.get("id"), str)
+                                    and "draftActions" in state_game
+                                ):
+                                    draft_action_shapes[state_game["id"]] = _draft_action_shape(
+                                        state_game["draftActions"]
+                                    )
+                                    result.full_state_draft_actions_seen = True
+                                    add_issue(
+                                        "draft_actions_element_schema_unresolved",
+                                        severity="warning",
+                                        line=line_number,
+                                        sequence=sequence,
+                                        reference=event_id,
+                                    )
 
                 event_type = event["type"]
                 actor = event["actor"]
@@ -288,6 +431,7 @@ def validate_feed(
                     game_id = target.get("id") if target.get("type") == "game" else None
                     if game_id in game_lookup:
                         invalid_games.add(game_id)
+                        remember_game(game_id)
                         if active_game == game_id:
                             active_game = None
                     else:
@@ -297,8 +441,12 @@ def validate_feed(
 
                 if action.startswith("!"):
                     if actor.get("type") == "team" and target.get("type") == "character":
-                        if active_game:
-                            invalid_games.add(active_game)
+                        reversal_game = active_game
+                        if reversal_game is None:
+                            reversal_game, _context_issue = state_game_context(event)
+                        if reversal_game is not None:
+                            invalid_games.add(reversal_game)
+                            remember_game(reversal_game)
                         add_issue("draft_reversal_unresolved", line=line_number, sequence=sequence, reference=event_id)
                     else:
                         add_issue("non_draft_reversal_not_reduced", severity="warning", line=line_number, sequence=sequence, reference=event_id)
@@ -313,8 +461,10 @@ def validate_feed(
                         add_issue("nested_game_window", line=line_number, sequence=sequence, reference=event_id)
                         invalid_games.add(active_game)
                         active_game = game_id
+                        remember_game(game_id)
                     else:
                         active_game = game_id
+                        remember_game(game_id)
                     continue
 
                 if event_type == GAME_END:
@@ -329,26 +479,37 @@ def validate_feed(
                 if event_type not in {PICK_EVENT, BAN_EVENT}:
                     add_issue("non_draft_event_semantics_not_assessed", severity="warning", line=line_number, sequence=sequence)
                     continue
-                if active_game is None:
-                    add_issue("draft_without_game_context", line=line_number, sequence=sequence, reference=event_id)
-                    continue
-                metadata = game_lookup.get(active_game)
+                draft_game = active_game
+                if draft_game is None:
+                    context_game, context_issue = state_game_context(event)
+                    if context_game is None:
+                        add_issue(
+                            context_issue or "draft_without_game_context",
+                            line=line_number,
+                            sequence=sequence,
+                            reference=event_id,
+                        )
+                        continue
+                    draft_game = context_game
+                contextual_action_counts[draft_game] += 1
+                metadata = game_lookup.get(draft_game)
                 if metadata is None or metadata.finished is not True or metadata.session_valid is not True:
-                    invalid_games.add(active_game)
+                    invalid_games.add(draft_game)
                     add_issue("draft_game_not_eligible", line=line_number, sequence=sequence, reference=event_id)
                     continue
                 team_id = actor.get("id")
                 champion_id = target.get("id")
                 if actor.get("type") != "team" or team_id not in metadata.team_ids:
-                    invalid_games.add(active_game)
+                    invalid_games.add(draft_game)
                     add_issue("draft_team_attribution_unresolved", line=line_number, sequence=sequence, reference=event_id)
                     continue
                 if target.get("type") != "character" or champion_id not in character_names:
-                    invalid_games.add(active_game)
+                    invalid_games.add(draft_game)
                     add_issue("draft_character_reference_unresolved", line=line_number, sequence=sequence, reference=event_id)
                     continue
+                remember_game(draft_game)
                 observation = {
-                    "game_id": active_game,
+                    "game_id": draft_game,
                     "team_id": team_id,
                     "action": "pick" if event_type == PICK_EVENT else "ban",
                     "champion_id": champion_id,
@@ -386,8 +547,41 @@ def validate_feed(
         add_issue("session_start_missing")
     if result.session_total > 1:
         add_issue("multiple_feed_sessions")
-    if result.session_total == 1 and len(candidate.sessions) == 1:
+    metadata_sessions = set(candidate.sessions)
+    ordinal_sessions = {str(index) for index in range(1, len(metadata_sessions) + 1)}
+    if (
+        metadata_sessions
+        and metadata_sessions == ordinal_sessions
+        and len(session_records) == len(metadata_sessions)
+    ):
+        identity_verified = True
+        for ordinal, record in enumerate(session_records, start=1):
+            expected_games = {
+                game.game_id for game in candidate.games if game.session_id == str(ordinal)
+            }
+            if (
+                not expected_games
+                or record["full_state_seen"] is not True
+                or record["final_state_game_ids"] != expected_games
+                or not record["observed_game_ids"] <= expected_games
+            ):
+                identity_verified = False
+                break
+        if identity_verified:
+            result.session_identity_status = "verified"
+    if result.session_identity_status != "verified":
         add_issue("feed_to_metadata_session_identity_unverified", severity="warning")
+    for ordinal, record in enumerate(session_records, start=1):
+        metadata_session_id = str(ordinal) if str(ordinal) in metadata_sessions else None
+        result.session_reconciliation.append(
+            {
+                "ordinal": ordinal,
+                "metadata_session_id": metadata_session_id,
+                "full_state_seen": record["full_state_seen"],
+                "observed_game_ids": sorted(record["observed_game_ids"]),
+                "final_state_game_ids": sorted(record["final_state_game_ids"]),
+            }
+        )
     if ended_sessions != result.session_total:
         add_issue("session_boundary_count_unresolved")
     if active_game is not None:
@@ -399,6 +593,24 @@ def validate_feed(
         add_issue("multiple_metadata_sessions")
     if result.full_state_draft_actions_seen:
         add_issue("draft_event_state_reconciliation_unresolved", severity="warning")
+    for game_id in sorted(set(draft_action_shapes) | set(contextual_action_counts)):
+        shape = draft_action_shapes.get(game_id)
+        state_count = (
+            shape.get("element_count")
+            if shape is not None and shape.get("container") == "list"
+            else None
+        )
+        event_count = contextual_action_counts.get(game_id, 0)
+        check: dict[str, Any] = {
+            "game_id": game_id,
+            "in_final_full_state": shape is not None,
+            "state_draft_action_count": state_count,
+            "event_draft_action_count": event_count,
+            "count_matches": state_count is not None and state_count == event_count,
+        }
+        if shape is not None:
+            check["element_shape"] = shape
+        result.draft_action_state_checks.append(check)
     if expected_picks_per_game is None or expected_bans_per_game is None:
         add_issue("draft_completeness_unverified", severity="warning")
     else:

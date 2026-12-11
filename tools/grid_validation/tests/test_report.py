@@ -8,6 +8,9 @@ import re
 import unittest
 from pathlib import Path
 
+from tools.grid_validation.cli import _validate_report
+from tools.grid_validation.feed import FeedValidation
+from tools.grid_validation.metadata import MetadataInventory
 from tools.grid_validation.report import _ALLOWED_CATEGORIES, print_safe_summary, safe_summary
 
 
@@ -97,6 +100,41 @@ class SafeSummaryTests(unittest.TestCase):
 
         self.assertNotIn("synthetic-private-value", output.getvalue())
         self.assertNotIn("restricted_record", output.getvalue())
+
+    def test_semantic_warning_does_not_make_envelope_schema_incompatible(self) -> None:
+        inventory = MetadataInventory(
+            candidates={}, character_names={}, metadata_digests={}, row_counts={}, issues=[]
+        )
+        feed = FeedValidation("synthetic-series", "synthetic-feed", "needs_review")
+        feed.issue_category_counts["draft_actions_element_schema_unresolved"] = 1
+        feed.issue_severities["draft_actions_element_schema_unresolved"] = "warning"
+        report = _validate_report(
+            inventory,
+            [],
+            [feed],
+            data_root=Path.cwd(),
+            source_files=[],
+            source_bytes=0,
+            free_bytes=0,
+            metadata_issues=[],
+            validation_parameters={},
+        )
+        self.assertEqual("compatible", report["schema_compatibility"])
+
+        feed.issue_category_counts["event_required_field_missing"] = 1
+        feed.issue_severities["event_required_field_missing"] = "error"
+        report = _validate_report(
+            inventory,
+            [],
+            [feed],
+            data_root=Path.cwd(),
+            source_files=[],
+            source_bytes=0,
+            free_bytes=0,
+            metadata_issues=[],
+            validation_parameters={},
+        )
+        self.assertEqual("incompatible", report["schema_compatibility"])
 
 
 if __name__ == "__main__":

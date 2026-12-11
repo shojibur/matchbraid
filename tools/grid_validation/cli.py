@@ -148,7 +148,16 @@ def _validate_report(
     unresolved = any("unresolved" in str(category) or "unverified" in str(category) for category in categories)
     statuses = {result.reconciliation_status for result in feed_results}
     reconciliation = "passed" if statuses == {"passed"} and not unresolved and not failed else "unresolved"
-    schema_issues = [category for category in categories if "schema" in str(category) or "required_field" in str(category) or "type_invariant" in str(category)]
+    error_categories = {
+        str(issue.get("category"))
+        for issue in all_issues
+        if issue.get("severity") == "error" and issue.get("category")
+    }
+    schema_issues = [
+        category
+        for category in error_categories
+        if "schema" in category or "required_field" in category or "type_invariant" in category
+    ]
     schema_status = "incompatible" if schema_issues else "compatible"
     limit_categories = {
         "event_limit_reached",
@@ -196,8 +205,18 @@ def _validate_report(
                 "feed_session_count": result.session_total,
                 "partial_state_event_count": result.partial_state_total,
                 "full_state_event_count": result.full_state_event_total,
+                "full_state_payload_count": result.full_state_payload_total,
+                "session_boundary_full_state_without_payload_count": (
+                    result.session_boundary_full_state_without_payload_total
+                ),
                 "full_state_draft_actions_present": result.full_state_draft_actions_seen,
                 "last_full_state_draft_actions_present": result.last_full_state_draft_actions_present,
+                "session_identity_status": result.session_identity_status,
+                "session_reconciliation": result.session_reconciliation,
+                "sequence_forward_gap_count": result.sequence_forward_gap_total,
+                "sequence_regression_count": result.sequence_regression_total,
+                "sequence_duplicate_count": result.sequence_duplicate_total,
+                "draft_action_state_checks": result.draft_action_state_checks,
                 "reconciliation_status": result.reconciliation_status,
                 "issue_category_counts": [
                     {

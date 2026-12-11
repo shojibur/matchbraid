@@ -16,6 +16,7 @@ from tools.grid_validation.tests.synthetic import (
     GAME_ID,
     SERIES_ID,
     TEAM_A,
+    TEAM_B,
     candidate,
     envelope,
     event,
@@ -42,8 +43,17 @@ class FeedValidationTests(unittest.TestCase):
         series_candidate=None,
         max_events: int = 100,
         max_envelopes: int = 100,
+        sequences: list[int] | None = None,
     ):
-        write_jsonl(self.feed_path, events)
+        if sequences is None:
+            write_jsonl(self.feed_path, events)
+        else:
+            self.assertEqual(len(events), len(sequences))
+            with self.feed_path.open("w", encoding="utf-8", newline="\n") as destination:
+                for sequence, item in zip(sequences, events, strict=True):
+                    destination.write(
+                        json.dumps(envelope(sequence, item), sort_keys=True, separators=(",", ":")) + "\n"
+                    )
         digest, _ = sha256_file(self.feed_path, 1024 * 1024)
         return validate_feed(
             self.feed_path,
@@ -310,6 +320,165 @@ class FeedValidationTests(unittest.TestCase):
         lines = list(iter_jsonl_lines(compressed, max_line_bytes=64 * 1024, max_decompressed_bytes=1024 * 1024, backend="zstd-cli"))
         self.assertEqual(6, len(lines))
         self.assertEqual(SERIES_ID, json.loads(lines[0][1])["seriesId"])
+
+
+    def test_session_boundary_full_state_flags_without_payload_are_control_markers(self) -> None:
+        events = valid_events()
+        events[0].pop("seriesState")
+        events[-1].pop("seriesState")
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertNotIn("full_state_payload_missing", categories)
+        self.assertEqual(2, result.session_boundary_full_state_without_payload_total)
+        self.assertEqual(4, result.full_state_payload_total)
+        self.assertEqual(2, len(result.counts))
+
+    def test_non_boundary_full_state_flag_without_payload_still_fails(self) -> None:
+        events = valid_events()
+        events[1].pop("seriesState")
+        result = self.run_feed(events)
+        self.assertIn("full_state_payload_missing", {issue["category"] for issue in result.issues})
+        self.assertEqual([], result.counts)
+
+    def test_non_object_series_state_is_rejected(self) -> None:
+        events = valid_events()
+        events[1]["seriesState"] = []
+        result = self.run_feed(events)
+        self.assertIn("series_state_payload_invalid", {issue["category"] for issue in result.issues})
+        self.assertEqual([], result.counts)
+
+    def test_forward_sequence_gaps_do_not_violate_documented_ordering(self) -> None:
+        result = self.run_feed(valid_events(), sequences=[1, 2, 4, 7, 8, 9])
+        categories = {issue["category"] for issue in result.issues}
+        self.assertNotIn("sequence_gap_or_regression", categories)
+        self.assertNotIn("sequence_regression", categories)
+        self.assertEqual(2, result.sequence_forward_gap_total)
+        self.assertEqual(2, len(result.counts))
+
+    def test_sequence_regression_is_rejected(self) -> None:
+        result = self.run_feed(valid_events(), sequences=[1, 2, 4, 3, 5, 6])
+        self.assertIn("sequence_regression", {issue["category"] for issue in result.issues})
+        self.assertEqual(1, result.sequence_regression_total)
+        self.assertEqual([], result.counts)
+
+    def test_pre_game_draft_uses_state_and_delta_game_references(self) -> None:
+        base = valid_events()
+        state = {"games": [{"id": GAME_ID}]}
+        pick = event(
+            "synthetic-pick",
+            "team",
+            TEAM_A,
+            "picked",
+            "character",
+            CHAMPION_A,
+            includesFullState=False,
+            seriesState=state,
+        )
+        ban = event(
+            "synthetic-ban",
+            "team",
+            TEAM_B,
+            "banned",
+            "character",
+            CHAMPION_B,
+            includesFullState=False,
+            seriesStateDelta=state,
+        )
+        events = [base[0], pick, ban, base[1], base[4], base[5]]
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertNotIn("draft_without_game_context", categories)
+        self.assertNotIn("draft_game_context_unresolved", categories)
+        self.assertEqual(2, len(result.counts))
+        self.assertEqual({GAME_ID}, {row["game_id"] for row in result.counts})
+
+    def test_pre_game_draft_without_state_game_reference_remains_unresolved(self) -> None:
+        base = valid_events()
+        pick = event(
+            "synthetic-pick",
+            "team",
+            TEAM_A,
+            "picked",
+            "character",
+            CHAMPION_A,
+            includesFullState=False,
+        )
+        events = [base[0], pick, base[1], base[4], base[5]]
+        result = self.run_feed(events)
+        self.assertIn("draft_without_game_context", {issue["category"] for issue in result.issues})
+        self.assertEqual([], result.counts)
+
+    def test_pre_game_draft_with_multiple_state_games_is_unresolved(self) -> None:
+        base = valid_events()
+        pick = event(
+            "synthetic-pick",
+            "team",
+            TEAM_A,
+            "picked",
+            "character",
+            CHAMPION_A,
+            includesFullState=False,
+            seriesState={"games": [{"id": GAME_ID}, {"id": "synthetic-game-2"}]},
+        )
+        events = [base[0], pick, base[1], base[4], base[5]]
+        result = self.run_feed(events)
+        self.assertIn("draft_game_context_unresolved", {issue["category"] for issue in result.issues})
+        self.assertEqual([], result.counts)
+
+    def test_session_identity_is_verified_by_ordinal_and_game_scope(self) -> None:
+        events = valid_events()
+        for item in events:
+            item["seriesState"] = {"games": [{"id": GAME_ID}]}
+        result = self.run_feed(events, series_candidate=candidate(session_id="1"))
+        self.assertEqual("verified", result.session_identity_status)
+        self.assertNotIn(
+            "feed_to_metadata_session_identity_unverified",
+            {issue["category"] for issue in result.issues},
+        )
+        self.assertEqual("passed", result.status)
+        self.assertEqual("passed", result.reconciliation_status)
+
+    def test_session_identity_remains_unverified_when_final_game_scope_differs(self) -> None:
+        events = valid_events()
+        for item in events:
+            item["seriesState"] = {"games": [{"id": GAME_ID}]}
+        events[-1]["seriesState"] = {"games": [{"id": "synthetic-other-game"}]}
+        result = self.run_feed(events, series_candidate=candidate(session_id="1"))
+        self.assertEqual("unverified", result.session_identity_status)
+        self.assertIn(
+            "feed_to_metadata_session_identity_unverified",
+            {issue["category"] for issue in result.issues},
+        )
+
+    def test_pre_game_reversal_excludes_the_state_referenced_game(self) -> None:
+        base = valid_events()
+        state = {"games": [{"id": GAME_ID}]}
+        pick = event(
+            "synthetic-pick",
+            "team",
+            TEAM_A,
+            "picked",
+            "character",
+            CHAMPION_A,
+            includesFullState=False,
+            seriesState=state,
+        )
+        reversal = event(
+            "synthetic-reversal",
+            "team",
+            TEAM_A,
+            "!picked",
+            "character",
+            CHAMPION_A,
+            includesFullState=False,
+            seriesState=state,
+        )
+        events = [base[0], pick, reversal, base[1], base[4], base[5]]
+        result = self.run_feed(events)
+        categories = {issue["category"] for issue in result.issues}
+        self.assertIn("draft_reversal_unresolved", categories)
+        self.assertNotIn("draft_without_game_context", categories)
+        self.assertEqual([], result.counts)
 
 
 if __name__ == "__main__":
