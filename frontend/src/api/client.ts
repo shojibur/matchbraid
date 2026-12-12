@@ -50,6 +50,10 @@ export type GameAvailability = Schemas['GameAvailabilityModel']
 export type PoolAvailability = Schemas['PoolAvailabilityModel']
 export type DraftCatalog = Schemas['CatalogResponse']
 export type CatalogChampion = Schemas['CatalogChampionModel']
+export type StudioStatus = Schemas['StudioStatus']
+export type StudioGenerationRequest = Schemas['StudioGenerationRequest']
+export type StudioGenerationResult = Schemas['StudioGenerationResult']
+export type StudioUnsupportedReason = Schemas['StudioUnsupportedReason']
 
 /** Error codes produced by the client itself when no typed server error is available. */
 export type ClientErrorCode = 'NETWORK_UNAVAILABLE' | 'UNEXPECTED_RESPONSE'
@@ -172,6 +176,10 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
     query: (body: QueryRequest) => unwrap(client.POST('/api/v1/queries', { body })),
     evidence: (reference: string) =>
       unwrap(client.GET('/api/v1/evidence/{evidence_ref}', { params: { path: { evidence_ref: reference } } })),
+    studioStatus: () => unwrap(client.GET('/api/v1/studio/status')),
+    studioManifest: () => unwrap(client.GET('/api/v1/studio/manifest')),
+    generateWorkspace: (body: Schemas['StudioGenerationRequest']) =>
+      unwrap(client.POST('/api/v1/studio/generate', { body })),
     draftProfile: () => unwrap(client.GET('/api/v1/draft-rules/profile')),
     draftCatalog: () => unwrap(client.GET('/api/v1/draft-rules/catalog')),
     assessDraft: (body: Schemas['DraftAssessmentRequest']) =>

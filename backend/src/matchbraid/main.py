@@ -28,10 +28,12 @@ from matchbraid.api.envelopes import install_error_handlers
 from matchbraid.api.middleware import LocalRequestGuardMiddleware, RequestContextMiddleware
 from matchbraid.api.query_routes import router as query_router
 from matchbraid.api.routes import router
+from matchbraid.api.studio_routes import router as studio_router
 from matchbraid.config import ConfigError, Settings
 from matchbraid.db import create_app_engine, upgrade_to_head
 from matchbraid.observability import configure_logging
 from matchbraid.registries import Registry, default_registry
+from matchbraid.studio.service import StudioService
 from matchbraid.workspaces.predefined import load_predefined_tools
 from matchbraid.workspaces.store import WorkspaceStore
 
@@ -76,10 +78,12 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     app.state.predefined_tools = predefined_tools
     app.state.metric_implementations = metric_implementations
     app.state.evidence_store = EvidenceStore()
+    app.state.studio_service = StudioService.from_settings(active_settings, active_registry)
     install_error_handlers(app)
     app.include_router(router)
     app.include_router(query_router)
     app.include_router(draft_router)
+    app.include_router(studio_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(active_settings.cors_origins),

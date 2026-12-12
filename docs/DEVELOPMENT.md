@@ -11,13 +11,14 @@ matchbraid/
 ├── backend/                       # uv project, Python 3.13 (pyproject.toml, uv.lock, Dockerfile)
 │   ├── src/matchbraid/
 │   │   ├── main.py                # app factory, lifespan, entry points (matchbraid-api, matchbraid-openapi)
-│   │   ├── config.py              # environment validation (synthetic only, AI disabled, loopback, DB location)
+│   │   ├── config.py              # environment validation (synthetic only, AI disabled by default, loopback, DB location)
 │   │   ├── db.py                  # SQLite engine and Alembic upgrade/readiness
 │   │   ├── observability.py       # structured JSON logging (allowlisted fields)
 │   │   ├── registries.py          # games, capabilities, metrics, components, filters, interactions
 │   │   ├── api/                   # /api/v1 routes (catalog/workspaces; query_routes: queries, evidence, filter options), envelopes, middleware
 │   │   ├── analytics/             # in-memory DuckDB store, shared draft + metadata-usage metrics, metric bindings, Evidence DNA, offline GRID loaders
 │   │   ├── draft_rules/           # deterministic FST 2025 Fearless planner, scenario codecs, synthetic catalog
+│   │   ├── studio/                # provider-neutral manifest, OpenAI adapter, generation service, deterministic test provider
 │   │   ├── migrations/            # Alembic environment and versioned migrations
 │   │   └── workspaces/            # WorkspaceSpec v1, validation, SQLite store, predefined_tools/*.json
 │   └── tests/                     # unit/, contract/, integration/, fixtures/synthetic/*.json
@@ -49,7 +50,10 @@ All settings are non-secret and documented with defaults in [`.env.example`](../
 | Setting | Default | Rule |
 |---|---|---|
 | `MATCHBRAID_DATA_MODE` | `synthetic` | `grid` is rejected (`GRID_MODE_DISABLED`) until the real-data gate in §6 passes. |
-| `MATCHBRAID_AI_PROVIDER` | `disabled` | Any other value is rejected; no provider exists in M1. |
+| `MATCHBRAID_AI_PROVIDER` | `disabled` | `openai` enables the server-side structured-output provider and requires `MATCHBRAID_AI_API_KEY`. `test` is a deterministic provider allowed only with `MATCHBRAID_ALLOW_TEST_PROVIDER=true` for automated tests; it is not for production. |
+| `MATCHBRAID_AI_API_KEY` | unset | Server-side OpenAI key only; never returned by the API, logged, or sent in prompts. Required when `MATCHBRAID_AI_PROVIDER=openai`. |
+| `MATCHBRAID_AI_MODEL` | `gpt-4o-mini` | Bounded model identifier used only by the OpenAI provider. |
+| `MATCHBRAID_AI_TIMEOUT_SECONDS` / `MATCHBRAID_AI_MAX_OUTPUT_TOKENS` / `MATCHBRAID_AI_MAX_OUTPUT_BYTES` / `MATCHBRAID_AI_MAX_INTENT_CHARS` | `20` / `4096` / `262144` / `4000` | Bounded provider timeout, output size, and intent size. There are no automatic retries or provider fallbacks. |
 | `MATCHBRAID_API_HOST` / `MATCHBRAID_API_PORT` | `127.0.0.1` / `8000` | Loopback only. Containers may bind `0.0.0.0` only with `MATCHBRAID_BIND_ALL_INTERFACES=true`, behind a loopback-only host port. |
 | `MATCHBRAID_APP_DB` | `.local/app/matchbraid.sqlite` | Relative paths resolve from the repository root. Inside the repository the file must be under the ignored `.local/`; directory `0700`, file `0600`. |
 | `MATCHBRAID_CORS_ORIGINS` | `http://127.0.0.1:5173,http://localhost:5173` | Loopback `http` origins only. |

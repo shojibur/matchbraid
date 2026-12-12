@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpen, ClipboardList, FlaskConical, House, LayoutGrid, LibraryBig, Settings } from '@lucide/vue'
+import { BookOpen, ClipboardList, FlaskConical, House, LayoutGrid, LibraryBig, Settings, Sparkles } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { useConnectionStore } from '@/stores/connection'
@@ -13,6 +13,7 @@ const connection = useConnectionStore()
 // Only implemented routes are navigable; the rest of the roadmap is shown as planned.
 const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
+  { label: 'Braid Studio', icon: Sparkles, to: '/studio' },
   { label: 'Prepare', icon: ClipboardList },
   { label: 'Workspaces', icon: LayoutGrid },
   { label: 'Templates', icon: LibraryBig },

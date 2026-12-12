@@ -127,11 +127,7 @@ def _verify_binding(
             "The bound source scenario does not match the saved workspace scenario.",
             field_path="binding.source_scenario_digest",
         )
-    if (
-        binding.scenario_digest is None
-        and binding.source_scenario_digest is None
-        and submitted_digest != saved_digest
-    ):
+    if binding.scenario_digest is None and binding.source_scenario_digest is None and submitted_digest != saved_digest:
         raise AppError(
             409,
             ErrorCode.WORKSPACE_STALE,

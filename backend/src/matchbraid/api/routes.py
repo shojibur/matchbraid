@@ -204,13 +204,19 @@ def ready(request: Request) -> Envelope[ReadinessStatus]:
 
 @router.get("/system/status", tags=["system"])
 def system_status(request: Request, registry: RegistryDep) -> Envelope[SystemStatus]:
+    settings = request.app.state.settings
+    runtime_ai = (
+        ModeStatus(status="enabled", reason="runtime_ai_provider_configured")
+        if settings.ai_provider != "disabled"
+        else ModeStatus(status="disabled", reason="runtime_ai_disabled_by_default")
+    )
     return Envelope(
         data=SystemStatus(
             version=__version__,
             data_mode="synthetic",
             synthetic_mode=ModeStatus(status="enabled", reason="default_development_mode"),
             grid_mode=_GRID_DISABLED,
-            runtime_ai=ModeStatus(status="disabled", reason="runtime_ai_disabled_by_default"),
+            runtime_ai=runtime_ai,
             registry_version=registry.version,
         ),
         meta=meta(request),

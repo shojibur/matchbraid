@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M4B include the synthetic analytical workspaces, Fearless Draft Lab, and metadata-observed champion usage on independently authored synthetic data. Metadata activation has a separate source-bound attestation gate; the event-backed draft gate stays paused. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M5A include the synthetic analytical workspaces, Fearless Draft Lab, metadata-observed champion usage, and a Braid Studio vertical slice with a provider-neutral manifest/validation boundary. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,13 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M5A Braid Studio vertical slice
+
+- **Work:** Added a provider-neutral Studio service and `/api/v1/studio/status`, `/manifest`, and `/generate` endpoints. The manifest is derived from public registries and includes metrics, components, parameter schemas, filters, availability, rules profile, and bounded limits. OpenAI uses server-side Structured Outputs with a configurable model/key, timeout, output/intent limits, token accounting, and no retries or provider fallback. Studio compiles only a typed `WorkspaceSpec` candidate, then runs the existing server-side validator; unsupported, malformed, and unavailable-capability responses are explicit. The Vue Studio view uses the existing shell and `WorkspaceCanvas`, supports generation, follow-up revision, specification editing/validation, and explicit save through the normal workspace API. Saved workspaces query normally with runtime AI disabled.
+- **Privacy/boundaries:** Provider requests contain only the coach's intent, the public manifest, and sanitized analytical configuration for revisions; scenarios, evidence, query results, local files, and credentials are excluded. API keys stay in server-side `SecretStr` configuration and the Authorization header. No SQL, code execution, external tools, RAG, autonomous agents, or paid live requests were added.
+- **Validation:** Backend **238 passed**, Ruff/format/strict mypy clean; frontend **50 passed** across 9 files, with typecheck/lint/build clean; Playwright **7 passed**, including Studio generation, revision, unsupported historical-ban feedback, explicit save, and reopen. Deterministic provider tests are clearly separated from live AI verification; no live OpenAI request has been made. Existing Fearless and analytical journeys remain green.
+- **Status:** AI remains disabled by default. The deterministic provider requires explicit test opt-in. Real GRID and metadata activation remain disabled; no restricted data entered AI context or Git. Nothing was committed or pushed.
 
 ### 2026-12-12 — M3D/M4B metadata activation readiness and Fearless corrections
 

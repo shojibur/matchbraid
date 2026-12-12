@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -26,7 +27,14 @@ class Settings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     data_mode: Literal["synthetic"] = "synthetic"
-    ai_provider: Literal["disabled"] = "disabled"
+    ai_provider: Literal["disabled", "openai", "test"] = "disabled"
+    ai_allow_test_provider: bool = False
+    ai_model: str = "gpt-4o-mini"
+    ai_api_key: SecretStr | None = None
+    ai_timeout_seconds: float = Field(default=20.0, ge=1.0, le=120.0)
+    ai_max_output_tokens: int = Field(default=4096, ge=256, le=16384)
+    ai_max_output_bytes: int = Field(default=262144, ge=16384, le=1048576)
+    ai_max_intent_chars: int = Field(default=4000, ge=100, le=16000)
     app_db: Path
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
@@ -48,11 +56,44 @@ class Settings(BaseModel):
             raise ConfigError("DATA_MODE_INVALID", "MATCHBRAID_DATA_MODE must be 'synthetic'.")
 
         ai_provider = values.get("MATCHBRAID_AI_PROVIDER", "disabled").strip().lower()
-        if ai_provider != "disabled":
+        ai_model = values.get("MATCHBRAID_AI_MODEL", "gpt-4o-mini").strip()
+        ai_api_key: SecretStr | None = None
+        if ai_provider == "disabled":
+            pass
+        elif ai_provider == "test":
+            allow_test_provider = values.get("MATCHBRAID_ALLOW_TEST_PROVIDER", "false").strip().lower()
+            if allow_test_provider != "true":
+                raise ConfigError(
+                    "AI_PROVIDER_NOT_IMPLEMENTED",
+                    "The deterministic test provider requires MATCHBRAID_ALLOW_TEST_PROVIDER=true.",
+                )
+        elif ai_provider == "openai":
+            raw_key = values.get("MATCHBRAID_AI_API_KEY", "").strip()
+            if not raw_key:
+                raise ConfigError(
+                    "AI_API_KEY_REQUIRED",
+                    "MATCHBRAID_AI_API_KEY is required when MATCHBRAID_AI_PROVIDER=openai.",
+                )
+            if len(raw_key) > 512:
+                raise ConfigError("AI_API_KEY_INVALID", "The configured AI API key is too long.")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}", ai_model):
+                raise ConfigError(
+                    "AI_MODEL_INVALID",
+                    "MATCHBRAID_AI_MODEL must be a bounded model identifier.",
+                )
+            ai_api_key = SecretStr(raw_key)
+        else:
             raise ConfigError(
                 "AI_PROVIDER_NOT_IMPLEMENTED",
-                "Runtime AI providers are not implemented; MATCHBRAID_AI_PROVIDER must be 'disabled'.",
+                "MATCHBRAID_AI_PROVIDER must be 'disabled' or 'openai'.",
             )
+        try:
+            ai_timeout_seconds = float(values.get("MATCHBRAID_AI_TIMEOUT_SECONDS", "20"))
+            ai_max_output_tokens = int(values.get("MATCHBRAID_AI_MAX_OUTPUT_TOKENS", "4096"))
+            ai_max_output_bytes = int(values.get("MATCHBRAID_AI_MAX_OUTPUT_BYTES", "262144"))
+            ai_max_intent_chars = int(values.get("MATCHBRAID_AI_MAX_INTENT_CHARS", "4000"))
+        except ValueError as error:
+            raise ConfigError("AI_SETTING_INVALID", "AI numeric settings must be numbers.") from error
 
         api_host = values.get("MATCHBRAID_API_HOST", "127.0.0.1").strip()
         bind_all = values.get("MATCHBRAID_BIND_ALL_INTERFACES", "false").strip().lower() == "true"
@@ -94,7 +135,14 @@ class Settings(BaseModel):
         try:
             return cls(
                 data_mode="synthetic",
-                ai_provider="disabled",
+                ai_provider=ai_provider,  # type: ignore[arg-type]
+                ai_allow_test_provider=values.get("MATCHBRAID_ALLOW_TEST_PROVIDER", "false").strip().lower() == "true",
+                ai_model=ai_model,
+                ai_api_key=ai_api_key,
+                ai_timeout_seconds=ai_timeout_seconds,
+                ai_max_output_tokens=ai_max_output_tokens,
+                ai_max_output_bytes=ai_max_output_bytes,
+                ai_max_intent_chars=ai_max_intent_chars,
                 app_db=app_db,
                 api_host=api_host,
                 api_port=api_port,

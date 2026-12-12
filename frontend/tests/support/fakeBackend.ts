@@ -11,6 +11,8 @@ import {
   type QueryRequest,
   type QueryResult,
   type RuleIssue,
+  type StudioGenerationResult,
+  type StudioStatus,
   type RulesProfile,
   type TeamChampionUsageRow,
   type WorkspaceRecord,
@@ -903,5 +905,141 @@ export function syntheticRecord(overrides: Partial<WorkspaceRecord> = {}): Works
     spec: { ...syntheticSpec, workspace: { ...syntheticSpec.workspace, id: 'a'.repeat(32) } },
     validation: unavailableValidation(),
     ...overrides,
+  }
+}
+
+export const studioStatus: StudioStatus = {
+  enabled: true,
+  provider: 'deterministic-test',
+  model: 'deterministic-test-v1',
+  reason: 'configured',
+  manifest_version: 'sha256:' + '0'.repeat(64),
+  limits: { max_intent_chars: 4000, max_output_bytes: 262144, timeout_seconds: 20, max_output_tokens: 4096 },
+  usage: { request_count: 0, prompt_tokens: 0, completion_tokens: 0 },
+}
+
+export const studioCandidateSpec: WorkspaceSpec = {
+  schema_version: 1,
+  workspace: {
+    id: null,
+    title: 'Studio Champion Usage',
+    description: 'Synthetic generated workspace for champion usage.',
+    game: 'lol',
+    revision: 1,
+    origin: { kind: 'ai_generated', template_id: null },
+  },
+  data_requirements: {
+    capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+    metrics: ['lol.metadata.observed-champion-usage.v1'],
+    coverage_policy: 'require_all',
+  },
+  layout: { columns: 12, row_height: 24, gap: 16 },
+  components: [
+    {
+      instance_id: 'usage-chart',
+      component_id: 'chart.distribution',
+      component_version: 1,
+      metric_id: 'lol.metadata.observed-champion-usage.v1',
+      parameters: { measure: 'count', split_by: ['observed_game'] },
+      position: { x: 0, y: 0, w: 8, h: 10 },
+      required_capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+      evidence_policy: { required: true, allowed_classifications: ['verified_derived_calculation', 'insufficient_evidence'] },
+    },
+    {
+      instance_id: 'usage-table',
+      component_id: 'table.data',
+      component_version: 1,
+      metric_id: 'lol.metadata.observed-champion-usage.v1',
+      parameters: { sort: 'count_desc', show_sample_status: true },
+      position: { x: 8, y: 0, w: 4, h: 10 },
+      required_capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+      evidence_policy: { required: true, allowed_classifications: ['verified_derived_calculation', 'insufficient_evidence'] },
+    },
+  ],
+  shared_filters: [
+    { filter_id: 'opponent', kind: 'team', label: 'Team', default: null, component_scope: ['usage-chart', 'usage-table'] },
+    { filter_id: 'patch', kind: 'patch', label: 'Patch', default: null, component_scope: ['usage-chart', 'usage-table'] },
+  ],
+  interactions: [
+    { interaction_id: 'opponent-requery', source_filter_id: 'opponent', event: 'filter.changed', targets: ['usage-chart', 'usage-table'], action: 'requery' },
+    { interaction_id: 'patch-requery', source_filter_id: 'patch', event: 'filter.changed', targets: ['usage-chart', 'usage-table'], action: 'requery' },
+  ],
+  evidence_references: [],
+  scenarios: [],
+}
+
+export function studioGenerationFor(intent: string, baseSpec?: WorkspaceSpec): StudioGenerationResult {
+  const lowered = intent.toLowerCase()
+  if (lowered.includes('historical ban') || lowered.includes('draft order')) {
+    return {
+      status: 'unsupported',
+      candidate: null,
+      validation: null,
+      unsupported_reasons: [
+        {
+          code: 'historical_bans_unavailable',
+          message: 'Historical bans and draft order are not validated for real data.',
+          missing_capability: 'CAP-LOL-006',
+        },
+      ],
+      provider: 'deterministic-test',
+      model: 'deterministic-test-v1',
+      manifest_version: studioStatus.manifest_version,
+      usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
+      warnings: [],
+    }
+  }
+  const candidate = JSON.parse(JSON.stringify(baseSpec ?? studioCandidateSpec)) as WorkspaceSpec
+  if (baseSpec) {
+    candidate.workspace = { ...candidate.workspace, title: `${candidate.workspace.title} — revised` }
+    const table = candidate.components.find((component) => component.component_id === 'table.data')
+    if (table) table.parameters = { ...table.parameters, sort: 'count_asc' }
+  }
+  return {
+    status: 'candidate',
+    candidate,
+    validation: readyValidation(candidate),
+    unsupported_reasons: [],
+    provider: 'deterministic-test',
+    model: 'deterministic-test-v1',
+    manifest_version: studioStatus.manifest_version,
+    usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
+    warnings: [],
+  }
+}
+
+export function studioRoutes() {
+  return {
+    'GET /api/v1/studio/status': () => envelope(studioStatus),
+    'GET /api/v1/studio/manifest': () => envelope({ data_mode: 'synthetic', real_grid_enabled: false, metrics: [], components: [] }),
+    'POST /api/v1/studio/generate': async (request: Request) => {
+      const body = (await request.json()) as { intent: string; base_spec?: WorkspaceSpec }
+      return envelope(studioGenerationFor(body.intent, body.base_spec))
+    },
+    'GET /api/v1/components': () =>
+      envelope([
+        { component_id: 'chart.distribution', version: 1, name: 'Distribution chart', games: ['lol'], metric_mode: 'required', filter_kinds: ['team', 'patch'], evidence_classifications: ['verified_derived_calculation'], availability: { synthetic: 'available', grid: 'unverified' }, parameter_schema: {} },
+        { component_id: 'table.data', version: 1, name: 'Data table', games: ['lol'], metric_mode: 'required', filter_kinds: ['team', 'patch'], evidence_classifications: ['verified_derived_calculation'], availability: { synthetic: 'available', grid: 'unverified' }, parameter_schema: {} },
+      ]),
+    'POST /api/v1/workspaces/validate': async (request: Request) => {
+      const spec = (await request.json()) as WorkspaceSpec
+      return envelope(readyValidation(spec))
+    },
+    'POST /api/v1/workspaces': async (request: Request) => {
+      const spec = (await request.json()) as WorkspaceSpec
+      return envelope(
+        {
+          id: 'c'.repeat(32),
+          revision: 1,
+          schema_version: 1,
+          content_digest: 'sha256:' + 'd'.repeat(64),
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+          spec: { ...spec, workspace: { ...spec.workspace, id: 'c'.repeat(32) } },
+          validation: readyValidation(spec),
+        },
+        201,
+      )
+    },
   }
 }

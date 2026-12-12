@@ -356,3 +356,157 @@ test('Fearless Draft Lab completes a legal Bo5 and reopens it', async ({ page })
   await expect(page.getByTestId('draft-picks-coach-team-a').locator('li')).toHaveCount(5)
   await expect(page.getByTestId('draft-picks-coach-team-b').locator('li')).toHaveCount(5)
 })
+
+test('Braid Studio generates, revises, rejects unsupported intent, saves, and reopens', async ({ page }) => {
+  const candidate = {
+    schema_version: 1,
+    workspace: {
+      id: null,
+      title: 'Studio Champion Usage',
+      description: 'Synthetic generated workspace for champion usage.',
+      game: 'lol',
+      revision: 1,
+      origin: { kind: 'ai_generated', template_id: null },
+    },
+    data_requirements: {
+      capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+      metrics: ['lol.metadata.observed-champion-usage.v1'],
+      coverage_policy: 'require_all',
+    },
+    layout: { columns: 12, row_height: 24, gap: 16 },
+    components: [
+      {
+        instance_id: 'usage-chart',
+        component_id: 'chart.distribution',
+        component_version: 1,
+        metric_id: 'lol.metadata.observed-champion-usage.v1',
+        parameters: { measure: 'count', split_by: ['observed_game'] },
+        position: { x: 0, y: 0, w: 8, h: 10 },
+        required_capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+        evidence_policy: { required: true, allowed_classifications: ['verified_derived_calculation', 'insufficient_evidence'] },
+      },
+      {
+        instance_id: 'usage-table',
+        component_id: 'table.data',
+        component_version: 1,
+        metric_id: 'lol.metadata.observed-champion-usage.v1',
+        parameters: { sort: 'count_desc', show_sample_status: true },
+        position: { x: 8, y: 0, w: 4, h: 10 },
+        required_capabilities: ['CAP-LOL-001', 'CAP-LOL-022'],
+        evidence_policy: { required: true, allowed_classifications: ['verified_derived_calculation', 'insufficient_evidence'] },
+      },
+    ],
+    shared_filters: [
+      { filter_id: 'opponent', kind: 'team', label: 'Team', default: null, component_scope: ['usage-chart', 'usage-table'] },
+      { filter_id: 'patch', kind: 'patch', label: 'Patch', default: null, component_scope: ['usage-chart', 'usage-table'] },
+    ],
+    interactions: [
+      { interaction_id: 'opponent-requery', source_filter_id: 'opponent', event: 'filter.changed', targets: ['usage-chart', 'usage-table'], action: 'requery' },
+      { interaction_id: 'patch-requery', source_filter_id: 'patch', event: 'filter.changed', targets: ['usage-chart', 'usage-table'], action: 'requery' },
+    ],
+    evidence_references: [],
+    scenarios: [],
+  }
+  const validation = {
+    status: 'ready',
+    spec_digest: 'sha256:' + 'a'.repeat(64),
+    schema_version: 1,
+    registry_version: 'm4a-m3c.0',
+    data_mode: 'synthetic',
+    dataset_status: 'partial',
+    dataset_version: 'synthetic-lol-draft-v1',
+    issues: [],
+    components: candidate.components.map((component) => ({
+      instance_id: component.instance_id,
+      status: 'available',
+      executable: true,
+    })),
+  }
+  const envelope = (data: unknown) => ({
+    data,
+    meta: { request_id: 'e2e-studio' },
+  })
+  await page.route('**/api/v1/studio/status', (route) =>
+    route.fulfill({
+      json: envelope({
+        enabled: true,
+        provider: 'deterministic-test',
+        model: 'deterministic-test-v1',
+        reason: 'configured',
+        manifest_version: 'sha256:' + 'b'.repeat(64),
+        limits: { max_intent_chars: 4000, max_output_bytes: 262144, timeout_seconds: 20, max_output_tokens: 4096 },
+        usage: { request_count: 0, prompt_tokens: 0, completion_tokens: 0 },
+      }),
+    }),
+  )
+  await page.route('**/api/v1/studio/manifest', (route) =>
+    route.fulfill({ json: envelope({ data_mode: 'synthetic', real_grid_enabled: false, metrics: [], components: [] }) }),
+  )
+  await page.route('**/api/v1/studio/generate', (route) => {
+    const body = route.request().postDataJSON() as { intent: string; base_spec?: typeof candidate }
+    if (body.intent.toLowerCase().includes('historical ban')) {
+      return route.fulfill({
+        json: envelope({
+          status: 'unsupported',
+          candidate: null,
+          validation: null,
+          unsupported_reasons: [
+            {
+              code: 'historical_bans_unavailable',
+              message: 'Historical bans and draft order are not validated for real data.',
+              missing_capability: 'CAP-LOL-006',
+            },
+          ],
+          provider: 'deterministic-test',
+          model: 'deterministic-test-v1',
+          manifest_version: 'sha256:' + 'b'.repeat(64),
+          usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
+          warnings: [],
+        }),
+      })
+    }
+    const next = JSON.parse(JSON.stringify(body.base_spec ?? candidate)) as typeof candidate
+    if (body.base_spec) {
+      next.workspace.title = `${next.workspace.title} — revised`
+      const table = next.components.find((component) => component.component_id === 'table.data')
+      if (table) table.parameters = { ...table.parameters, sort: 'count_asc' }
+    }
+    return route.fulfill({
+      json: envelope({
+        status: 'candidate',
+        candidate: next,
+        validation,
+        unsupported_reasons: [],
+        provider: 'deterministic-test',
+        model: 'deterministic-test-v1',
+        manifest_version: 'sha256:' + 'b'.repeat(64),
+        usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
+        warnings: [],
+      }),
+    })
+  })
+
+  await page.goto('/studio')
+  await expect(page.getByTestId('studio-status')).toContainText('deterministic-test')
+  await page.getByTestId('studio-request').fill('Create a champion usage workspace with chart, table and filters')
+  await page.getByTestId('studio-generate').click()
+  await expect(page.getByTestId('studio-validation')).toContainText('Candidate: ready')
+  await expect(page.getByTestId('workspace-canvas')).toBeVisible()
+
+  await page.getByTestId('studio-request').fill('Revise the table to ascending order')
+  await page.getByTestId('studio-generate').click()
+  await expect(page.getByTestId('studio-spec-editor')).toHaveValue(/count_asc/)
+
+  await page.getByTestId('studio-request').fill('Show historical bans and draft order')
+  await page.getByTestId('studio-generate').click()
+  await expect(page.getByTestId('studio-unsupported')).toContainText('historical_bans_unavailable')
+
+  await page.getByTestId('studio-request').fill('Create a champion usage workspace with chart, table and filters')
+  await page.getByTestId('studio-generate').click()
+  await expect(page.getByTestId('studio-validation')).toContainText('Candidate: ready')
+  await page.getByTestId('studio-save').click()
+  await expect(page).toHaveURL(/\/workspaces\/[a-f0-9]{32}$/)
+  await expect(page.getByTestId('workspace-validation-status')).toHaveText('Ready')
+  await expect(page.getByTestId('workspace-canvas')).toBeVisible()
+  await expect(page.getByTestId('runtime-status')).toContainText('Runtime AI disabled')
+})

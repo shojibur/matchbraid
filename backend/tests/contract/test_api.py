@@ -372,6 +372,9 @@ def test_openapi_contract_exposes_only_registered_operations() -> None:
         "/api/v1/draft-rules/catalog",
         "/api/v1/draft-rules/assess",
         "/api/v1/draft-rules/apply",
+        "/api/v1/studio/status",
+        "/api/v1/studio/manifest",
+        "/api/v1/studio/generate",
     }
     for path in ("/api/v1/workspaces", "/api/v1/workspaces/validate"):
         body = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]

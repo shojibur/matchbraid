@@ -30,11 +30,47 @@ def test_unknown_data_mode_is_rejected() -> None:
     assert error.value.code == "DATA_MODE_INVALID"
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic", "local"])
-def test_runtime_ai_providers_are_not_enabled_in_m1(provider: str) -> None:
+def test_deterministic_provider_requires_explicit_test_opt_in() -> None:
+    with pytest.raises(ConfigError) as error:
+        Settings.from_env({"MATCHBRAID_AI_PROVIDER": "test"})
+    assert error.value.code == "AI_PROVIDER_NOT_IMPLEMENTED"
+    settings = Settings.from_env(
+        {
+            "MATCHBRAID_AI_PROVIDER": "test",
+            "MATCHBRAID_ALLOW_TEST_PROVIDER": "true",
+        }
+    )
+    assert settings.ai_provider == "test"
+    assert settings.ai_allow_test_provider is True
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "local"])
+def test_unsupported_runtime_ai_providers_are_rejected(provider: str) -> None:
     with pytest.raises(ConfigError) as error:
         Settings.from_env({"MATCHBRAID_AI_PROVIDER": provider})
     assert error.value.code == "AI_PROVIDER_NOT_IMPLEMENTED"
+
+
+def test_openai_provider_requires_a_server_side_key() -> None:
+    with pytest.raises(ConfigError) as error:
+        Settings.from_env({"MATCHBRAID_AI_PROVIDER": "openai"})
+    assert error.value.code == "AI_API_KEY_REQUIRED"
+
+
+def test_openai_configuration_is_bounded_and_keeps_the_key_secret() -> None:
+    settings = Settings.from_env(
+        {
+            "MATCHBRAID_AI_PROVIDER": "openai",
+            "MATCHBRAID_AI_API_KEY": "sk-test-secret-key",
+            "MATCHBRAID_AI_MODEL": "gpt-4o-mini",
+        }
+    )
+    assert settings.ai_provider == "openai"
+    assert settings.ai_model == "gpt-4o-mini"
+    assert settings.ai_api_key is not None
+    assert settings.ai_api_key.get_secret_value() == "sk-test-secret-key"
+    assert "sk-test-secret-key" not in str(settings)
+    assert "sk-test-secret-key" not in repr(settings)
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "192.168.1.20", "example.com"])  # noqa: S104
