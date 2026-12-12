@@ -47,13 +47,16 @@ class RuleEvidenceContext(BaseModel):
     rules_source_title: str
     rules_source_url: str
     scenario_digest: str
+    source_scenario_digest: str | None = None
+    workspace_binding_verified: bool = False
+    scenario_persisted: bool = False
     findings: list[RuleFinding]
 
 
 class EvidenceRecord(BaseModel):
     evidence_ref: str
     classification: EvidenceClassification
-    data_mode: Literal["synthetic"]
+    data_mode: Literal["synthetic", "grid_metadata"]
     synthetic: bool
     metric_id: str
     metric_name: str

@@ -58,17 +58,18 @@ class Champion:
 class Game:
     game_id: str
     series_id: str
-    game_number: int
+    game_number: int | None
     patch: str
     played_on: str
-    session_valid: bool
-    finished: bool
+    session_valid: bool | None
+    finished: bool | None
     blue_team_id: str
     red_team_id: str
     source_ref: str
     session_id: str | None = None
     winner_team_id: str | None = None
     participant_team_ids: tuple[str, ...] = ()
+    usage_exclusion_reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,7 @@ class RosterEntry:
     player_id: str
     champion_id: str
     source_ref: str
+    game_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +276,26 @@ class UsageExclusionReason(StrEnum):
     METADATA_INCOMPLETE = "metadata_incomplete"
     ROSTER_INCOMPLETE = "roster_incomplete"
     ROSTER_INTEGRITY = "roster_integrity"
+    METADATA_GAME_IDENTITY_UNRESOLVED = "metadata_game_identity_unresolved"
+    METADATA_SESSION_INVALID = "metadata_session_invalid"
+    METADATA_GAME_NOT_FINISHED = "metadata_game_not_finished"
+    METADATA_WINNER_UNRESOLVED = "metadata_winner_unresolved"
+    METADATA_ROSTER_INCOMPLETE = "metadata_roster_incomplete"
+    METADATA_ROSTER_INTEGRITY = "metadata_roster_integrity"
+    METADATA_SESSION_IDENTITY_UNRESOLVED = "metadata_session_identity_unresolved"
+    METADATA_SESSION_CONSISTENCY_UNRESOLVED = "metadata_session_consistency_unresolved"
+    METADATA_SERIES_JOIN_UNRESOLVED = "metadata_series_join_unresolved"
+    METADATA_TEAM_IDENTITY_UNRESOLVED = "metadata_team_identity_unresolved"
+    METADATA_TEAM_REFERENCE_UNRESOLVED = "metadata_team_reference_unresolved"
+    METADATA_ROSTER_JOIN_UNRESOLVED = "metadata_roster_join_unresolved"
+    METADATA_ROSTER_SESSION_MISMATCH = "metadata_roster_session_mismatch"
+    METADATA_ROSTER_GAME_NUMBER_MISMATCH = "metadata_roster_game_number_mismatch"
+    METADATA_ROSTER_TEAM_NOT_IN_GAME = "metadata_roster_team_not_in_game"
+    METADATA_ROSTER_PLAYER_IDENTITY_UNRESOLVED = "metadata_roster_player_identity_unresolved"
+    METADATA_ROSTER_CHAMPION_UNRESOLVED = "metadata_roster_champion_unresolved"
+    METADATA_PARTICIPATION_STATUS_UNRESOLVED = "metadata_participation_status_unresolved"
+    METADATA_ROSTER_CONFLICTING_DUPLICATE = "metadata_roster_conflicting_duplicate"
+    METADATA_ROSTER_CHAMPION_REPEATED = "metadata_roster_champion_repeated"
 
 
 class UsageExclusionCount(BaseModel):

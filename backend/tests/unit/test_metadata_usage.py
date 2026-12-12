@@ -35,6 +35,7 @@ def _game(
     session_valid: bool = True,
     finished: bool = True,
     winner: str | None = None,
+    exclusion_reasons: tuple[str, ...] = (),
 ) -> Game:
     return Game(
         game_id=game_id,
@@ -50,6 +51,7 @@ def _game(
         session_id=f"{game_id}:session",
         winner_team_id=winner or teams[0],
         participant_team_ids=teams,
+        usage_exclusion_reasons=exclusion_reasons,
     )
 
 
@@ -133,6 +135,53 @@ def test_usage_team_and_patch_filters_are_deterministic() -> None:
     patch_run = analytics.observed_usage(team=None, patch="synthetic-patch-2", sort="count_asc")
     assert {row.team_id for row in patch_run.result.rows} == {"synthetic-team-b", "synthetic-team-c"}
     assert all(row.observed_game_count == 1 for row in patch_run.result.rows)
+
+
+def test_explicit_exclusions_preserve_scope_and_reason() -> None:
+    eligible_game = _game("synthetic-game-1")
+    excluded_game = _game(
+        "synthetic-game-2",
+        session_valid=False,
+        exclusion_reasons=("metadata_session_invalid",),
+    )
+    entries = (
+        *_entries(eligible_game.game_id, "synthetic-team-a", (1, 2, 3, 4, 5)),
+        *_entries(eligible_game.game_id, "synthetic-team-b", (6, 7, 8, 9, 10)),
+        *_entries(excluded_game.game_id, "synthetic-team-a", (11, 12, 13, 14, 15)),
+        *_entries(excluded_game.game_id, "synthetic-team-b", (16, 17, 18, 19, 20)),
+    )
+    analytics = LolChampionUsageAnalytics(_dataset((eligible_game, excluded_game), entries))
+    run = analytics.observed_usage(team=None, patch=None, sort="count_desc")
+    assert run.result.sample.in_scope_game_count == 2
+    assert run.result.sample.eligible_game_count == 1
+    assert run.result.sample.excluded_game_count == 1
+    assert run.result.sample.coverage_denominator == 2
+    assert run.result.sample.exclusion_reasons[0].code == UsageExclusionReason.METADATA_SESSION_INVALID
+    assert {row.champion_id for row in run.result.rows} == {f"synthetic-champion-{index:02d}" for index in range(1, 11)}
+    assert len(run.source_references) == 2
+    assert {reference.status for reference in run.source_references} == {"eligible", "excluded"}
+
+
+def test_roster_deduplication_key_includes_game_number() -> None:
+    game = _game("synthetic-game-1")
+    entries = [
+        *_entries(game.game_id, "synthetic-team-a", (1, 2, 3, 4, 5)),
+        *_entries(game.game_id, "synthetic-team-b", (6, 7, 8, 9, 10)),
+    ]
+    first = entries[0]
+    entries.append(
+        RosterEntry(
+            game_id=first.game_id,
+            team_id=first.team_id,
+            player_id=first.player_id,
+            champion_id=first.champion_id,
+            source_ref="synthetic://usage/roster/different-game-number",
+            game_number=2,
+        )
+    )
+    assessments = assess_usage_dataset(_dataset((game,), tuple(entries)))
+    assert assessments[0].duplicate_records_ignored == 0
+    assert assessments[0].exclusion_reason == UsageExclusionReason.ROSTER_INTEGRITY
 
 
 def test_usage_exclusions_are_independent_of_draft_rules() -> None:

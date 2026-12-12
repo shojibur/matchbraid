@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -13,8 +15,16 @@ from . import __version__
 from .feed import FeedValidation, validate_feed
 from .metadata import MetadataInventory, SeriesCandidate, load_inventory, select_candidates
 from .metadata_gate import (
+    ATTESTATION_FORMAT,
+    ATTESTATION_STATEMENT,
     DEFAULT_METADATA_POLICY,
+    MetadataAttestationError,
+    MetadataIssue,
+    MetadataPolicyAttestation,
+    _attestation_digest,
+    apply_attestation,
     load_and_validate_metadata,
+    load_attestation,
     print_safe_metadata_summary,
     safe_metadata_summary,
 )
@@ -52,7 +62,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    for command in ("inventory", "validate", "metadata-validate"):
+    for command in ("inventory", "validate", "metadata-validate", "metadata-attest"):
         sub = subparsers.add_parser(command)
         sub.add_argument("--data-dir", help=f"External GRID repository (default: STL_DATA_DIR or {DEFAULT_DATA_DIR}).")
         sub.add_argument("--report-dir", help="New private output directory outside MatchBraid and the GRID checkout.")
@@ -88,9 +98,30 @@ def _parser() -> argparse.ArgumentParser:
 
     metadata_validate = subparsers.choices["metadata-validate"]
     metadata_validate.add_argument(
-        "--confirm-metadata-policy-reviewed",
+        "--policy-attestation",
+        help="External owner attestation JSON matching this policy and the five metadata digests.",
+    )
+
+    metadata_attest = subparsers.choices["metadata-attest"]
+    metadata_attest.add_argument(
+        "--report",
+        required=True,
+        help="External restricted report previously reviewed by the owner.",
+    )
+    metadata_attest.add_argument(
+        "--output",
+        required=True,
+        help="New external path for the owner attestation JSON.",
+    )
+    metadata_attest.add_argument(
+        "--reviewer",
+        required=True,
+        help="Local owner/reviewer name recorded in the attestation (never printed by validation).",
+    )
+    metadata_attest.add_argument(
+        "--confirm-review",
         action="store_true",
-        help="Attest that the active/inactive participation and five-player completeness policy is owner-reviewed.",
+        help="Confirm the restricted report and every exclusion were reviewed locally.",
     )
     return parser
 
@@ -369,15 +400,33 @@ def _run_metadata_validation(args: argparse.Namespace) -> tuple[Any, dict[str, A
     paths = resolve_data_paths(args.data_dir)
     report_dir = _validate_output_dir(args, paths.root)
     check_storage(paths.root, args.min_free_bytes)
-    policy = replace(
-        DEFAULT_METADATA_POLICY,
-        reviewed=args.confirm_metadata_policy_reviewed,
-    )
+    policy = replace(DEFAULT_METADATA_POLICY)
     result = load_and_validate_metadata(
         paths,
         max_metadata_bytes=args.max_metadata_file_bytes,
         policy=policy,
     )
+    if args.policy_attestation:
+        try:
+            attestation = load_attestation(
+                Path(args.policy_attestation),
+                project_root=Path(__file__).resolve().parents[2],
+                data_root=paths.root,
+                policy=policy,
+                metadata_digests=result.metadata_digests,
+            )
+        except MetadataAttestationError:
+            result.issues.append(
+                MetadataIssue(
+                    category="metadata_policy_attestation_invalid",
+                    severity="error",
+                    reference=None,
+                    scope="dataset",
+                )
+            )
+            result.status = "failed"
+        else:
+            apply_attestation(result, policy=policy, attestation=attestation)
     report = result.to_report()
     report.update(
         {
@@ -385,12 +434,79 @@ def _run_metadata_validation(args: argparse.Namespace) -> tuple[Any, dict[str, A
             "mode": "metadata_usage_validation",
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
             "policy_version": policy.policy_version,
-            "policy_reviewed": policy.reviewed,
+            "policy_reviewed": result.policy_reviewed,
+            "attestation_verified": result.attestation_verified,
             "storage_status": "within_limits",
             "processing_status": "completed",
         }
     )
     return result, report, (0 if result.status == "passed" else 1), report_dir
+
+
+def _external_file(path_value: str, *, data_root: Path, must_exist: bool) -> Path:
+    resolved = Path(path_value).expanduser().resolve()
+    project_root = Path(__file__).resolve().parents[2]
+    for root in (project_root.resolve(), data_root.resolve()):
+        if resolved == root or resolved.is_relative_to(root):
+            raise UtilityError("report_location_forbidden", "Use a path outside the project and data roots.")
+    if must_exist:
+        if not resolved.is_file() or resolved.is_symlink():
+            raise UtilityError("report_location_invalid", "Provide a regular external file.")
+    elif resolved.exists():
+        raise UtilityError("report_location_forbidden", "The output path must not already exist.")
+    return resolved
+
+
+def _run_metadata_attestation(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    _require_authorization(args)
+    if not args.confirm_review:
+        raise UtilityError(
+            "attestation_review_required",
+            "Confirm the restricted report was reviewed locally before attesting.",
+        )
+    paths = resolve_data_paths(args.data_dir)
+    report_path = _external_file(args.report, data_root=paths.root, must_exist=True)
+    if report_path.stat().st_size > 16 * 1024 * 1024:
+        raise UtilityError("report_location_invalid", "The restricted report is too large.")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise UtilityError("report_location_invalid", "The restricted report is unreadable.") from exc
+    if not isinstance(report, dict) or report.get("format") != "matchbraid-metadata-restricted-v1":
+        raise UtilityError("report_location_invalid", "Provide a metadata restricted report.")
+    if report.get("status") == "failed":
+        raise UtilityError("attestation_source_failed", "Resolve dataset-level failures before attesting.")
+    digests = report.get("metadata_digests")
+    if not isinstance(digests, dict) or not digests:
+        raise UtilityError("report_location_invalid", "The report has no source digests.")
+    output = _external_file(args.output, data_root=paths.root, must_exist=False)
+    if not output.parent.is_dir():
+        raise UtilityError("report_location_invalid", "The output parent directory does not exist.")
+    attestation = MetadataPolicyAttestation(
+        format=ATTESTATION_FORMAT,
+        policy_version=str(report.get("policy_version") or DEFAULT_METADATA_POLICY.policy_version),
+        metadata_digests={str(key): str(value) for key, value in digests.items()},
+        reviewed_by=args.reviewer,
+        reviewed_at=datetime.now(timezone.utc).isoformat(),
+        statement=ATTESTATION_STATEMENT,
+    )
+    payload = {
+        "format": attestation.format,
+        "policy_version": attestation.policy_version,
+        "metadata_digests": attestation.metadata_digests,
+        "reviewed_by": attestation.reviewed_by,
+        "reviewed_at": attestation.reviewed_at,
+        "statement": attestation.statement,
+    }
+    descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(descriptor, (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    finally:
+        os.close(descriptor)
+    return {
+        "status": "created",
+        "attestation_digest": _attestation_digest(attestation),
+    }, 0
 
 
 def _blocked_report(category: str) -> dict[str, Any]:
@@ -423,6 +539,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         metadata_result = None
+        if args.command == "metadata-attest":
+            attestation_summary, exit_code = _run_metadata_attestation(args)
+            print(json.dumps(attestation_summary, sort_keys=True, separators=(",", ":")))
+            return exit_code
         if args.command == "inventory":
             report, exit_code, report_dir = _run_inventory(args)
         elif args.command == "metadata-validate":

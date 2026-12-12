@@ -201,4 +201,19 @@ def bind_implementations(
     for metric in registry.metrics.values():
         if metric.availability.synthetic == "available" and metric.metric_id not in bound:
             raise MetricBindingError("available_metric_without_implementation")
+    identities: dict[str, set[tuple[bool, str, str]]] = {}
+    for implementation in bound.values():
+        game = registry.metrics[implementation.metric_id].game
+        identities.setdefault(game, set()).add(
+            (
+                implementation.dataset.synthetic,
+                implementation.dataset.dataset_id,
+                implementation.dataset.dataset_version,
+            )
+        )
+    for values in identities.values():
+        if len({value[0] for value in values}) > 1:
+            raise MetricBindingError("mixed_data_modes")
+        if len({(value[1], value[2]) for value in values}) > 1:
+            raise MetricBindingError("mixed_dataset_identities")
     return bound

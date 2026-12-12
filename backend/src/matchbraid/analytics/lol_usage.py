@@ -33,6 +33,34 @@ USAGE_EXCLUSION_DESCRIPTIONS = {
     UsageExclusionReason.METADATA_INCOMPLETE: "Required patch, date, session, or source metadata is missing.",
     UsageExclusionReason.ROSTER_INCOMPLETE: "A participating team does not have five distinct active players.",
     UsageExclusionReason.ROSTER_INTEGRITY: "The roster contains conflicting or repeated player/champion assignments.",
+    UsageExclusionReason.METADATA_GAME_IDENTITY_UNRESOLVED: "The game identity or game number is missing or invalid.",
+    UsageExclusionReason.METADATA_SESSION_INVALID: "GRID marks the session invalid.",
+    UsageExclusionReason.METADATA_GAME_NOT_FINISHED: "The game is not marked finished.",
+    UsageExclusionReason.METADATA_WINNER_UNRESOLVED: "The recorded winner is not one of the two participants.",
+    UsageExclusionReason.METADATA_ROSTER_INCOMPLETE: "A participating team does not have five distinct active players.",
+    UsageExclusionReason.METADATA_ROSTER_INTEGRITY: (
+        "The roster contains conflicting or repeated player/champion assignments."
+    ),
+    UsageExclusionReason.METADATA_SESSION_IDENTITY_UNRESOLVED: (
+        "The session identity or validity is missing or invalid."
+    ),
+    UsageExclusionReason.METADATA_SESSION_CONSISTENCY_UNRESOLVED: (
+        "Session validity conflicts within the same series session."
+    ),
+    UsageExclusionReason.METADATA_SERIES_JOIN_UNRESOLVED: "The game does not resolve to the LoL series index.",
+    UsageExclusionReason.METADATA_TEAM_IDENTITY_UNRESOLVED: "The game does not have two distinct participants.",
+    UsageExclusionReason.METADATA_TEAM_REFERENCE_UNRESOLVED: "A game participant is absent from the team catalog.",
+    UsageExclusionReason.METADATA_ROSTER_JOIN_UNRESOLVED: "A roster row does not resolve to its game or series.",
+    UsageExclusionReason.METADATA_ROSTER_SESSION_MISMATCH: "A roster row's session does not match its game.",
+    UsageExclusionReason.METADATA_ROSTER_GAME_NUMBER_MISMATCH: "A roster row's game number does not match its game.",
+    UsageExclusionReason.METADATA_ROSTER_TEAM_NOT_IN_GAME: "A roster row names a team outside its game.",
+    UsageExclusionReason.METADATA_ROSTER_PLAYER_IDENTITY_UNRESOLVED: "A roster row has no player identity.",
+    UsageExclusionReason.METADATA_ROSTER_CHAMPION_UNRESOLVED: "A roster row has no resolvable champion identity.",
+    UsageExclusionReason.METADATA_PARTICIPATION_STATUS_UNRESOLVED: "A roster row has an unknown participation status.",
+    UsageExclusionReason.METADATA_ROSTER_CONFLICTING_DUPLICATE: "A player has conflicting roster rows in one game.",
+    UsageExclusionReason.METADATA_ROSTER_CHAMPION_REPEATED: (
+        "Two active players are assigned the same champion in one game."
+    ),
 }
 
 
@@ -86,19 +114,32 @@ def assess_usage_dataset(dataset: DraftDataset) -> list[UsageGameAssessment]:
         participants = _participants(game)
         entries = entries_by_game[game.game_id]
         duplicates = 0
-        seen_rows: set[tuple[str, str, str, str]] = set()
+        seen_rows: set[tuple[object, ...]] = set()
         player_champions: dict[tuple[str, str], set[str]] = {}
+        player_rows: dict[tuple[str, str], set[tuple[int | None, str]]] = {}
         champion_players: dict[tuple[str, str], set[str]] = {}
         for entry in entries:
-            row_key = (entry.game_id, entry.team_id, entry.player_id, entry.champion_id)
+            row_key = (
+                entry.game_id,
+                entry.game_number,
+                entry.team_id,
+                entry.player_id,
+                entry.champion_id,
+            )
             if row_key in seen_rows:
                 duplicates += 1
                 continue
             seen_rows.add(row_key)
             player_champions.setdefault((entry.team_id, entry.player_id), set()).add(entry.champion_id)
+            player_rows.setdefault((entry.team_id, entry.player_id), set()).add((entry.game_number, entry.champion_id))
             champion_players.setdefault((entry.team_id, entry.champion_id), set()).add(entry.player_id)
         reason: UsageExclusionReason | None = None
-        if (
+        if game.usage_exclusion_reasons:
+            try:
+                reason = UsageExclusionReason(game.usage_exclusion_reasons[0])
+            except ValueError as exc:
+                raise UsageDatasetIntegrityError("usage_exclusion_reason_unresolved") from exc
+        elif (
             len(participants) != 2
             or len(set(participants)) != 2
             or any(team_id not in teams for team_id in participants)
@@ -110,7 +151,7 @@ def assess_usage_dataset(dataset: DraftDataset) -> list[UsageGameAssessment]:
             reason = UsageExclusionReason.GAME_NOT_FINISHED
         elif game.winner_team_id not in participants:
             reason = UsageExclusionReason.WINNER_UNRESOLVED
-        elif game.patch is None or game.played_on is None or game.session_id is None:
+        elif not game.patch or not game.played_on or not game.session_id:
             reason = UsageExclusionReason.METADATA_INCOMPLETE
         else:
             incomplete = False
@@ -119,15 +160,11 @@ def assess_usage_dataset(dataset: DraftDataset) -> list[UsageGameAssessment]:
                 team_players = {
                     player_id
                     for (entry_team, player_id), champions in player_champions.items()
-                    if entry_team == team_id and len(champions) == 1
+                    if entry_team == team_id and len(champions) == 1 and len(player_rows[(entry_team, player_id)]) == 1
                 }
                 if len(team_players) != 5:
                     incomplete = True
-                if any(
-                    len(champions) > 1
-                    for (entry_team, _), champions in player_champions.items()
-                    if entry_team == team_id
-                ):
+                if any(len(rows) > 1 for (entry_team, _), rows in player_rows.items() if entry_team == team_id):
                     conflicted = True
                 if any(
                     len(players) > 1 for (entry_team, _), players in champion_players.items() if entry_team == team_id

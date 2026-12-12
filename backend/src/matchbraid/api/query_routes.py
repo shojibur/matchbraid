@@ -62,7 +62,7 @@ class QueryRequest(BaseModel):
 
 class QueryResult(BaseModel):
     status: Literal["ok", "no_eligible_games"]
-    data_mode: Literal["synthetic"]
+    data_mode: Literal["synthetic", "grid_metadata"]
     synthetic: bool
     workspace_id: str
     revision: int
@@ -83,6 +83,7 @@ class FilterOptions(BaseModel):
     game: GameId
     dataset_status: DatasetState
     dataset_version: str | None
+    data_mode: Literal["synthetic", "grid_metadata"]
     synthetic: bool
     options: dict[str, list[FilterOption]]
 
@@ -97,17 +98,27 @@ def filter_options(
         if game is not None and game_id != game:
             continue
         options: dict[str, list[FilterOption]] = {}
-        for implementation in implementations.values():
-            if registry.metrics[implementation.metric_id].game == game_id:
-                for kind, values in implementation.filter_options().items():
-                    options.setdefault(kind, values)
+        game_implementations = [
+            implementation
+            for implementation in implementations.values()
+            if registry.metrics[implementation.metric_id].game == game_id
+        ]
+        for implementation in game_implementations:
+            for kind, values in implementation.filter_options().items():
+                options.setdefault(kind, values)
         descriptor = registry.dataset(game_id)
+        synthetic = (
+            all(implementation.dataset.synthetic for implementation in game_implementations)
+            if game_implementations
+            else True
+        )
         entries.append(
             FilterOptions(
                 game=entry.game_id,
                 dataset_status=descriptor.status,
                 dataset_version=descriptor.dataset_version,
-                synthetic=True,
+                data_mode="synthetic" if synthetic else "grid_metadata",
+                synthetic=synthetic,
                 options=options,
             )
         )
@@ -234,7 +245,7 @@ def run_query(
         EvidenceRecord(
             evidence_ref=reference,
             classification=output.classification,
-            data_mode="synthetic",
+            data_mode="synthetic" if dataset.synthetic else "grid_metadata",
             synthetic=dataset.synthetic,
             metric_id=metric.metric_id,
             metric_name=metric.name,
@@ -263,7 +274,7 @@ def run_query(
     return Envelope(
         data=QueryResult(
             status="ok" if output.result.sample.eligible_game_count > 0 else "no_eligible_games",
-            data_mode="synthetic",
+            data_mode="synthetic" if dataset.synthetic else "grid_metadata",
             synthetic=dataset.synthetic,
             workspace_id=stored.id,
             revision=stored.revision,

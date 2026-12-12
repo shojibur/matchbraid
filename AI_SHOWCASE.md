@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M4A include the synthetic analytical workspaces, Fearless Draft Lab, and metadata-observed champion usage on independently authored synthetic data. M3C adds a separate metadata-only validation path while M3/M3B keep the event-backed draft gate paused. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M4B include the synthetic analytical workspaces, Fearless Draft Lab, and metadata-observed champion usage on independently authored synthetic data. Metadata activation has a separate source-bound attestation gate; the event-backed draft gate stays paused. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M3D/M4B metadata activation readiness and Fearless corrections
+
+- **Work:** Reworked the metadata gate into dataset-level blockers, isolated game exclusions, and informational duplicate collapse. Excluded games and categorized reasons now remain in normalized scope and Evidence DNA coverage; roster deduplication includes `game_number`. Added source-bound owner attestation (`metadata-attest` + `--policy-attestation`) instead of a boolean review flag, and kept metadata activation separate from the event-backed draft gate. Hardened draft evidence so workspace/revision/scenario bindings must match a real saved scenario chain and unsaved derivatives are labeled. Expanded the synthetic catalog to 80 champions and added a full legal Bo5 regression.
+- **Validation:** Backend **224 passed**, Ruff/format/strict mypy clean; discovery utility **81 passed**; frontend **44 passed**, typecheck/lint/build clean; Playwright **6 passed**, including a complete Bo5 and save/reopen. The real metadata gate reported `needs_review`, `coverage_status=partial`, `policy_reviewed=false`, and categories `metadata_policy_attestation_required`, `metadata_game_not_finished`, `metadata_incomplete`, `metadata_session_invalid`, `metadata_winner_unresolved`, `metadata_roster_incomplete`, and `metadata_roster_champion_unresolved`. No dataset blocker was found; eligible games existed, and a synthetic-only attestation test verified export/exclusion preservation without claiming owner authorization.
+- **Status:** Real metadata activation remains blocked on owner-issued attestation and local reconciliation of exclusions. Data Dragon was verified as versioned public catalog JSON, but Riot's terms require appropriate authorization/licensing for app/commercial use; no runtime catalog dependency was added. Braid Studio's non-AI workspace/validation/renderer/persistence foundation is ready, while AI generation and provider configuration remain unimplemented. No GRID event feeds were processed, no real export was written, and nothing was committed or pushed.
 
 ### 2026-12-11 — M4A Fearless Draft Lab and M3C metadata-first analytics
 

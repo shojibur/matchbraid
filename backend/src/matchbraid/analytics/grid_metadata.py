@@ -43,17 +43,18 @@ class _UsageGameRecord(BaseModel):
 
     game_id: StrictStr = Field(min_length=1)
     series_id: StrictStr = Field(min_length=1)
-    game_number: StrictInt = Field(ge=1)
-    patch: StrictStr = Field(min_length=1)
-    played_on: StrictStr = Field(min_length=1)
-    session_id: StrictStr = Field(min_length=1)
-    session_valid: StrictBool
-    finished: StrictBool
-    team_ids: tuple[StrictStr, StrictStr]
-    blue_team_id: StrictStr = Field(min_length=1)
-    red_team_id: StrictStr = Field(min_length=1)
-    winner_team_id: StrictStr = Field(min_length=1)
+    game_number: StrictInt | None = Field(default=None, ge=1)
+    patch: StrictStr
+    played_on: StrictStr
+    session_id: StrictStr
+    session_valid: StrictBool | None
+    finished: StrictBool | None
+    team_ids: tuple[StrictStr, ...]
+    blue_team_id: StrictStr
+    red_team_id: StrictStr
+    winner_team_id: StrictStr
     source_ref: StrictStr = Field(min_length=1)
+    exclusion_reasons: tuple[StrictStr, ...] = ()
 
 
 class _RosterEntryRecord(BaseModel):
@@ -64,6 +65,7 @@ class _RosterEntryRecord(BaseModel):
     player_id: StrictStr = Field(min_length=1)
     champion_id: StrictStr = Field(min_length=1)
     source_ref: StrictStr = Field(min_length=1)
+    game_number: StrictInt | None = Field(default=None, ge=1)
 
 
 class _UsageRecords(BaseModel):
@@ -105,6 +107,7 @@ def load_grid_metadata_records(payload: Any) -> DraftDataset:
                 session_id=game.session_id,
                 winner_team_id=game.winner_team_id,
                 participant_team_ids=tuple(game.team_ids),
+                usage_exclusion_reasons=tuple(game.exclusion_reasons),
             )
             for game in records.games
         ),
@@ -116,6 +119,7 @@ def load_grid_metadata_records(payload: Any) -> DraftDataset:
                 player_id=entry.player_id,
                 champion_id=entry.champion_id,
                 source_ref=entry.source_ref,
+                game_number=entry.game_number,
             )
             for entry in records.roster_entries
         ),

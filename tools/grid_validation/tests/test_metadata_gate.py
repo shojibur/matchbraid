@@ -5,15 +5,19 @@ import io
 import json
 import tempfile
 import unittest
+from dataclasses import asdict
 from contextlib import redirect_stdout
 from pathlib import Path
 
 from tools.grid_validation.cli import main
 from tools.grid_validation.metadata_adapter import build_normalized_usage
 from tools.grid_validation.metadata_gate import (
+    DEFAULT_METADATA_POLICY,
     METADATA_ALLOWED_CATEGORIES,
     MetadataEligibilityPolicy,
+    apply_attestation,
     load_and_validate_metadata,
+    make_attestation,
     safe_metadata_summary,
 )
 from tools.grid_validation.paths import DataPaths
@@ -140,11 +144,23 @@ class MetadataGateTests(unittest.TestCase):
                 )
         return rows
 
-    def validate(self, *, policy: MetadataEligibilityPolicy | None = None):
-        return load_and_validate_metadata(
-            self.paths,
-            policy=policy or MetadataEligibilityPolicy(reviewed=True),
-        )
+    def validate(
+        self,
+        *,
+        policy: MetadataEligibilityPolicy | None = None,
+        attested: bool = True,
+    ):
+        selected = policy or DEFAULT_METADATA_POLICY
+        result = load_and_validate_metadata(self.paths, policy=selected)
+        if attested:
+            attestation = make_attestation(
+                result,
+                policy=selected,
+                reviewed_by="synthetic-reviewer",
+                reviewed_at="2026-01-01T00:00:00Z",
+            )
+            apply_attestation(result, policy=selected, attestation=attestation)
+        return result
 
     def test_valid_metadata_produces_one_usage_record_per_team_champion(self) -> None:
         result = self.validate()
@@ -184,6 +200,7 @@ class MetadataGateTests(unittest.TestCase):
                 **row,
                 "game_id": "synthetic-game-2",
                 "game_number": "2",
+                "session": "2",
                 "player_id": f"synthetic-player-b-{index}",
             }
             for index, row in enumerate(self.roster_rows())
@@ -249,7 +266,7 @@ class MetadataGateTests(unittest.TestCase):
         rows = self.roster_rows()
         self.write_csv(self.root / "meta" / "rosters.csv", ROSTER_FIELDS, [*rows, rows[0]])
         result = self.validate()
-        self.assertEqual("needs_review", result.status)
+        self.assertEqual("passed", result.status)
         self.assertIn("metadata_duplicate_roster_rows_ignored", result.diagnostic_categories)
         self.assertEqual(10, len(result.usage_records))
 
@@ -291,10 +308,10 @@ class MetadataGateTests(unittest.TestCase):
         self.assertIn("metadata_participation_status_unresolved", result.diagnostic_categories)
         self.assertEqual([], result.usage_records)
 
-    def test_default_real_policy_requires_owner_review(self) -> None:
+    def test_default_real_policy_requires_owner_attestation(self) -> None:
         result = load_and_validate_metadata(self.paths)
         self.assertEqual("needs_review", result.status)
-        self.assertIn("metadata_eligibility_policy_unreviewed", result.diagnostic_categories)
+        self.assertIn("metadata_policy_attestation_required", result.diagnostic_categories)
         self.assertEqual(10, len(result.usage_records))
 
     def test_normalized_usage_export_is_ready_only_after_reviewed_gate(self) -> None:
@@ -313,18 +330,80 @@ class MetadataGateTests(unittest.TestCase):
         unreviewed = load_and_validate_metadata(self.paths)
         blocked = build_normalized_usage(unreviewed)
         self.assertEqual("blocked", blocked.status)
-        self.assertIn("metadata_usage_gate_not_passed", blocked.issues)
+        self.assertIn("metadata_policy_attestation_required", blocked.issues)
         self.assertIsNone(blocked.records)
 
-    def test_normalized_usage_export_requires_complete_game_fields(self) -> None:
-        result = self.validate()
-        result.eligible_games[0] = type(result.eligible_games[0])(
-            **{**result.eligible_games[0].__dict__, "started_at": None}
+    def test_normalized_export_preserves_excluded_game_scope_and_reason(self) -> None:
+        other_game = self.game_row(
+            game_id="synthetic-game-2",
+            game_number="2",
+            session="2",
+            session_valid="false",
         )
+        self.write_csv(
+            self.root / "meta" / "games.csv",
+            GAME_FIELDS,
+            [self.game_row(), other_game],
+        )
+        rows = self.roster_rows()
+        rows.extend(
+            {
+                **row,
+                "game_id": "synthetic-game-2",
+                "game_number": "2",
+                "session": "2",
+                "player_id": f"synthetic-player-b-{index}",
+            }
+            for index, row in enumerate(self.roster_rows())
+        )
+        self.write_csv(self.root / "meta" / "rosters.csv", ROSTER_FIELDS, rows)
+        result = self.validate()
+        self.assertEqual("passed", result.status)
+        self.assertEqual("partial", result.coverage_status)
         export = build_normalized_usage(result)
-        self.assertEqual("blocked", export.status)
-        self.assertIn("normalized_game_metadata_incomplete", export.issues)
-        self.assertIsNone(export.records)
+        self.assertEqual("ready", export.status)
+        assert export.records is not None
+        games = {game["game_id"]: game for game in export.records["games"]}
+        self.assertEqual(2, len(games))
+        self.assertIn("metadata_session_invalid", games["synthetic-game-2"]["exclusion_reasons"])
+        self.assertEqual(
+            {"synthetic-game-1", "synthetic-game-2"},
+            {entry["game_id"] for entry in export.records["roster_entries"]},
+        )
+
+    def test_dataset_level_roster_ambiguity_blocks_execution(self) -> None:
+        rows = self.roster_rows()
+        rows.append({**rows[0], "game_id": "synthetic-unknown-game"})
+        self.write_csv(self.root / "meta" / "rosters.csv", ROSTER_FIELDS, rows)
+        result = self.validate()
+        self.assertEqual("failed", result.status)
+        self.assertIn("metadata_roster_join_unresolved", result.diagnostic_categories)
+
+    def test_game_number_is_part_of_roster_deduplication_identity(self) -> None:
+        rows = self.roster_rows()
+        rows.append({**rows[0], "game_number": "2"})
+        self.write_csv(self.root / "meta" / "rosters.csv", ROSTER_FIELDS, rows)
+        result = self.validate()
+        self.assertIn("metadata_roster_game_number_mismatch", result.diagnostic_categories)
+        self.assertNotIn("metadata_duplicate_roster_rows_ignored", result.diagnostic_categories)
+        self.assertEqual([], result.usage_records)
+
+    def test_attestation_must_match_source_and_policy_digests(self) -> None:
+        result = self.validate(attested=False)
+        attestation = make_attestation(
+            result,
+            reviewed_by="synthetic-reviewer",
+            reviewed_at="2026-01-01T00:00:00Z",
+        )
+        attestation = type(attestation)(
+            **{
+                **attestation.__dict__,
+                "metadata_digests": {**attestation.metadata_digests, "games.csv": "sha256:stale"},
+            }
+        )
+        apply_attestation(result, attestation=attestation)
+        self.assertEqual("failed", result.status)
+        self.assertIn("metadata_policy_attestation_invalid", result.diagnostic_categories)
 
     def test_cli_metadata_validate_emits_only_the_allowlisted_summary(self) -> None:
         output = io.StringIO()
@@ -348,6 +427,11 @@ class MetadataGateTests(unittest.TestCase):
                 "format",
                 "schema_compatibility",
                 "validation_status",
+                "coverage_status",
+                "gate_version",
+                "policy_version",
+                "policy_reviewed",
+                "attestation_verified",
                 "storage_status",
                 "processing_status",
                 "restricted_report_written",
@@ -360,6 +444,74 @@ class MetadataGateTests(unittest.TestCase):
         self.assertNotIn(self.game_id, serialized)
         self.assertNotIn(self.series_id, serialized)
         self.assertNotIn("synthetic-player", serialized)
+
+    def test_cli_attestation_file_enables_reviewed_gate(self) -> None:
+        result = load_and_validate_metadata(self.paths)
+        attestation = make_attestation(
+            result,
+            reviewed_by="synthetic-reviewer",
+            reviewed_at="2026-01-01T00:00:00Z",
+        )
+        with tempfile.TemporaryDirectory() as attestation_dir:
+            path = Path(attestation_dir) / "attestation.json"
+            path.write_text(json.dumps(asdict(attestation)), encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                exit_code = main(
+                    [
+                        "metadata-validate",
+                        "--data-dir",
+                        str(self.root),
+                        "--report-mode",
+                        "safe-summary-only",
+                        "--confirm-data-authorization",
+                        "--min-free-bytes",
+                        "1",
+                        "--policy-attestation",
+                        str(path),
+                    ]
+                )
+        self.assertEqual(0, exit_code)
+        summary = json.loads(output.getvalue())
+        self.assertEqual("passed", summary["validation_status"])
+        self.assertTrue(summary["policy_reviewed"])
+        self.assertTrue(summary["attestation_verified"])
+        self.assertEqual("complete", summary["coverage_status"])
+
+    def test_metadata_attest_command_writes_external_artifact(self) -> None:
+        result = self.validate()
+        with (
+            tempfile.TemporaryDirectory() as report_dir,
+            tempfile.TemporaryDirectory() as output_dir,
+        ):
+            report_path = Path(report_dir) / "restricted-report.json"
+            output_path = Path(output_dir) / "attestation.json"
+            report_path.write_text(json.dumps(result.to_report()), encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                exit_code = main(
+                    [
+                        "metadata-attest",
+                        "--data-dir",
+                        str(self.root),
+                        "--confirm-data-authorization",
+                        "--report",
+                        str(report_path),
+                        "--output",
+                        str(output_path),
+                        "--reviewer",
+                        "synthetic-reviewer",
+                        "--confirm-review",
+                    ]
+                )
+            self.assertEqual(0, exit_code)
+            summary = json.loads(output.getvalue())
+            self.assertEqual("created", summary["status"])
+            self.assertTrue(summary["attestation_digest"].startswith("sha256:"))
+            self.assertTrue(output_path.is_file())
+            attestation = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual("synthetic-reviewer", attestation["reviewed_by"])
+            self.assertEqual(result.metadata_digests, attestation["metadata_digests"])
 
     def test_safe_summary_is_category_only_and_allowlisted(self) -> None:
         result = self.validate()

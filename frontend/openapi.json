@@ -777,6 +777,16 @@
             "title": "Evidence Ref",
             "type": "string"
           },
+          "rule_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleEvidenceContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scenario": {
             "$ref": "#/components/schemas/DraftScenario"
           }
@@ -825,6 +835,16 @@
             },
             "title": "Issues",
             "type": "array"
+          },
+          "rule_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleEvidenceContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rules_profile": {
             "$ref": "#/components/schemas/RulesProfileModel"
@@ -900,6 +920,30 @@
               }
             ],
             "title": "Revision"
+          },
+          "scenario_digest": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Digest"
+          },
+          "source_scenario_digest": {
+            "anyOf": [
+              {
+                "pattern": "^sha256:[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Scenario Digest"
           },
           "spec_digest": {
             "anyOf": [
@@ -1592,7 +1636,10 @@
             "type": "string"
           },
           "data_mode": {
-            "const": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
             "title": "Data Mode",
             "type": "string"
           },
@@ -1839,6 +1886,14 @@
       },
       "FilterOptions": {
         "properties": {
+          "data_mode": {
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
           "dataset_status": {
             "enum": [
               "not_configured",
@@ -1889,6 +1944,7 @@
           "game",
           "dataset_status",
           "dataset_version",
+          "data_mode",
           "synthetic",
           "options"
         ],
@@ -2498,7 +2554,10 @@
             "type": "string"
           },
           "data_mode": {
-            "const": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
             "title": "Data Mode",
             "type": "string"
           },
@@ -2703,6 +2762,27 @@
           "scenario_digest": {
             "title": "Scenario Digest",
             "type": "string"
+          },
+          "scenario_persisted": {
+            "default": false,
+            "title": "Scenario Persisted",
+            "type": "boolean"
+          },
+          "source_scenario_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Scenario Digest"
+          },
+          "workspace_binding_verified": {
+            "default": false,
+            "title": "Workspace Binding Verified",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3332,7 +3412,27 @@
           "participants_invalid",
           "metadata_incomplete",
           "roster_incomplete",
-          "roster_integrity"
+          "roster_integrity",
+          "metadata_game_identity_unresolved",
+          "metadata_session_invalid",
+          "metadata_game_not_finished",
+          "metadata_winner_unresolved",
+          "metadata_roster_incomplete",
+          "metadata_roster_integrity",
+          "metadata_session_identity_unresolved",
+          "metadata_session_consistency_unresolved",
+          "metadata_series_join_unresolved",
+          "metadata_team_identity_unresolved",
+          "metadata_team_reference_unresolved",
+          "metadata_roster_join_unresolved",
+          "metadata_roster_session_mismatch",
+          "metadata_roster_game_number_mismatch",
+          "metadata_roster_team_not_in_game",
+          "metadata_roster_player_identity_unresolved",
+          "metadata_roster_champion_unresolved",
+          "metadata_participation_status_unresolved",
+          "metadata_roster_conflicting_duplicate",
+          "metadata_roster_champion_repeated"
         ],
         "title": "UsageExclusionReason",
         "type": "string"

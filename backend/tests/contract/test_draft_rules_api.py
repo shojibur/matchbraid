@@ -30,7 +30,7 @@ def test_profile_and_catalog_are_synthetic_and_source_specific(client: TestClien
     catalog = _success(client.get("/api/v1/draft-rules/catalog"))
     assert catalog["catalog_version"] == CATALOG_VERSION
     assert catalog["synthetic"] is True
-    assert len(catalog["champions"]) == 40
+    assert len(catalog["champions"]) == 80
     assert all(champion["name"].endswith("(synthetic)") for champion in catalog["champions"])
 
 
@@ -119,6 +119,123 @@ def test_apply_enforces_fearless_and_projected_restrictions(client: TestClient) 
     assert projected["command_issues"][0]["code"] == "projected_fearless_champion_unavailable"
     assert projected["command_issues"][0]["projected"] is True
     assert projected["scenario"] == first["scenario"]
+
+
+def test_evidence_binding_verifies_workspace_revision_and_scenario(client: TestClient) -> None:
+    spec = _fearless_spec(client)
+    created = _success(client.post("/api/v1/workspaces", json=spec), 201)
+    scenario = created["spec"]["scenarios"][0]
+    binding = {
+        "workspace_id": created["id"],
+        "revision": created["revision"],
+        "spec_digest": created["content_digest"],
+        "instance_id": "draft-board",
+    }
+    assessed = _success(client.post("/api/v1/draft-rules/assess", json={"scenario": scenario, "binding": binding}))
+    evidence = _success(client.get(f"/api/v1/evidence/{assessed['evidence_ref']}"))
+    assert evidence["rule_context"]["workspace_binding_verified"] is True
+    assert evidence["rule_context"]["scenario_persisted"] is True
+    assert evidence["rule_context"]["source_scenario_digest"] == assessed["scenario_digest"]
+
+    stale = {**binding, "revision": 999}
+    response = client.post("/api/v1/draft-rules/assess", json={"scenario": scenario, "binding": stale})
+    assert response.status_code == 409
+
+    wrong_instance = {**binding, "instance_id": "draft-validation"}
+    response = client.post("/api/v1/draft-rules/assess", json={"scenario": scenario, "binding": wrong_instance})
+    assert response.status_code == 422
+
+    other_spec = _fearless_spec(client)
+    other_spec["scenarios"][0]["name"] = "Unrelated scenario"
+    other = _success(client.post("/api/v1/workspaces", json=other_spec), 201)
+    unrelated = {
+        "workspace_id": other["id"],
+        "revision": other["revision"],
+        "spec_digest": other["content_digest"],
+        "instance_id": "draft-board",
+    }
+    response = client.post("/api/v1/draft-rules/assess", json={"scenario": scenario, "binding": unrelated})
+    assert response.status_code == 409
+
+
+def test_unsaved_derived_scenarios_keep_a_verified_workspace_source(client: TestClient) -> None:
+    spec = _fearless_spec(client)
+    created = _success(client.post("/api/v1/workspaces", json=spec), 201)
+    scenario = created["spec"]["scenarios"][0]
+    binding = {
+        "workspace_id": created["id"],
+        "revision": created["revision"],
+        "spec_digest": created["content_digest"],
+        "instance_id": "draft-board",
+    }
+    first = _success(
+        client.post(
+            "/api/v1/draft-rules/apply",
+            json={
+                "scenario": scenario,
+                "command": {
+                    "type": "add_selection",
+                    "game_id": "game-1",
+                    "team_id": "coach-team-a",
+                    "action": "pick",
+                    "champion_id": "synthetic-fearless-01",
+                    "role": "top",
+                },
+                "binding": binding,
+            },
+        )
+    )
+    first_evidence = _success(client.get(f"/api/v1/evidence/{first['assessment']['evidence_ref']}"))
+    assert first_evidence["rule_context"]["workspace_binding_verified"] is True
+    assert first_evidence["rule_context"]["scenario_persisted"] is False
+    source_digest = first_evidence["rule_context"]["source_scenario_digest"]
+    assert source_digest != first["assessment"]["scenario_digest"]
+
+    chained_binding = {
+        **binding,
+        "scenario_digest": first["assessment"]["scenario_digest"],
+        "source_scenario_digest": source_digest,
+    }
+    second = _success(
+        client.post(
+            "/api/v1/draft-rules/apply",
+            json={
+                "scenario": first["scenario"],
+                "command": {
+                    "type": "add_selection",
+                    "game_id": "game-1",
+                    "team_id": "coach-team-b",
+                    "action": "ban",
+                    "champion_id": "synthetic-fearless-02",
+                },
+                "binding": chained_binding,
+            },
+        )
+    )
+    second_evidence = _success(client.get(f"/api/v1/evidence/{second['assessment']['evidence_ref']}"))
+    assert second_evidence["rule_context"]["workspace_binding_verified"] is True
+    assert second_evidence["rule_context"]["scenario_persisted"] is False
+    assert second_evidence["rule_context"]["source_scenario_digest"] == source_digest
+
+    bad_binding = {**chained_binding, "source_scenario_digest": "sha256:" + "0" * 64}
+    response = client.post(
+        "/api/v1/draft-rules/apply",
+        json={
+            "scenario": first["scenario"],
+            "command": {"type": "clear_game", "game_id": "game-1"},
+            "binding": bad_binding,
+        },
+    )
+    assert response.status_code == 409
+
+
+def test_unbound_evidence_does_not_claim_a_workspace(client: TestClient) -> None:
+    scenario = _fearless_spec(client)["scenarios"][0]
+    assessed = _success(client.post("/api/v1/draft-rules/assess", json={"scenario": scenario}))
+    evidence = _success(client.get(f"/api/v1/evidence/{assessed['evidence_ref']}"))
+    assert evidence["rule_context"]["workspace_binding_verified"] is False
+    assert evidence["rule_context"]["scenario_persisted"] is False
+    assert evidence["workspace_id"] == "0" * 32
 
 
 def test_incomplete_games_cannot_be_completed(client: TestClient) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from fastapi import APIRouter, Request
 
 from matchbraid.analytics.evidence import (
@@ -40,8 +42,110 @@ from matchbraid.draft_rules.lol_fearless import (
 )
 from matchbraid.registries import Registry
 from matchbraid.workspaces.spec import DraftScenario
+from matchbraid.workspaces.store import WorkspaceNotFoundError
 
 router = APIRouter(prefix="/api/v1/draft-rules", tags=["draft-rules"], responses=ERROR_RESPONSES)
+
+
+@dataclass(frozen=True)
+class VerifiedBinding:
+    workspace_id: str
+    revision: int
+    spec_digest: str
+    instance_id: str
+    scenario_persisted: bool
+    source_scenario_digest: str
+
+
+def _verify_binding(
+    request: Request,
+    scenario: DraftScenario,
+    binding: DraftBinding | None,
+) -> VerifiedBinding | None:
+    if binding is None or binding.workspace_id is None:
+        return None
+    if binding.revision is None or binding.spec_digest is None or binding.instance_id is None:
+        raise AppError(
+            422,
+            ErrorCode.REQUEST_INVALID,
+            "A workspace binding requires workspace, revision, digest, and instance.",
+            field_path="binding",
+        )
+    store = request.app.state.store
+    try:
+        stored = store.get(binding.workspace_id)
+    except WorkspaceNotFoundError as error:
+        raise AppError(
+            404,
+            ErrorCode.WORKSPACE_NOT_FOUND,
+            "The bound workspace does not exist.",
+            field_path="binding.workspace_id",
+        ) from error
+    if stored.revision != binding.revision or stored.content_digest != binding.spec_digest:
+        raise AppError(
+            409,
+            ErrorCode.WORKSPACE_STALE,
+            "The bound workspace revision or digest is stale.",
+            field_path="binding.revision",
+        )
+    instance = next(
+        (item for item in stored.spec.components if item.instance_id == binding.instance_id),
+        None,
+    )
+    if instance is None or instance.component_id != "draft.selection-board":
+        raise AppError(
+            422,
+            ErrorCode.REQUEST_INVALID,
+            "The bound instance is not a draft selection board in this workspace.",
+            field_path="binding.instance_id",
+        )
+    saved_scenario = next(
+        (item for item in stored.spec.scenarios if item.scenario_id == scenario.scenario_id),
+        None,
+    )
+    if saved_scenario is None:
+        raise AppError(
+            422,
+            ErrorCode.REQUEST_INVALID,
+            "The scenario is not part of the bound workspace.",
+            field_path="binding.scenario_digest",
+        )
+    saved_digest = scenario_digest(saved_scenario)
+    submitted_digest = scenario_digest(scenario)
+    if binding.scenario_digest is not None and binding.scenario_digest != submitted_digest:
+        raise AppError(
+            409,
+            ErrorCode.WORKSPACE_STALE,
+            "The submitted scenario does not match the bound scenario digest.",
+            field_path="binding.scenario_digest",
+        )
+    source_digest = binding.source_scenario_digest or saved_digest
+    if source_digest != saved_digest:
+        raise AppError(
+            409,
+            ErrorCode.WORKSPACE_STALE,
+            "The bound source scenario does not match the saved workspace scenario.",
+            field_path="binding.source_scenario_digest",
+        )
+    if (
+        binding.scenario_digest is None
+        and binding.source_scenario_digest is None
+        and submitted_digest != saved_digest
+    ):
+        raise AppError(
+            409,
+            ErrorCode.WORKSPACE_STALE,
+            "The scenario has unsaved changes; supply its current scenario digest.",
+            field_path="binding.scenario_digest",
+        )
+    return VerifiedBinding(
+        workspace_id=stored.id,
+        revision=stored.revision,
+        spec_digest=stored.content_digest,
+        instance_id=binding.instance_id,
+        scenario_persisted=submitted_digest == saved_digest,
+        source_scenario_digest=saved_digest,
+    )
 
 
 def _profile_model() -> RulesProfileModel:
@@ -72,6 +176,7 @@ def _assessment_model(
     *,
     digest: str,
     evidence_ref: str,
+    rule_context: RuleEvidenceContext | None = None,
 ) -> DraftAssessmentModel:
     return DraftAssessmentModel(
         valid=assessment.valid,
@@ -102,6 +207,7 @@ def _assessment_model(
         scenario_digest=digest,
         evidence_ref=evidence_ref,
         evidence_classification="hypothetical_scenario",
+        rule_context=rule_context,
     )
 
 
@@ -133,13 +239,15 @@ def _record_evidence(
     scenario: DraftScenario,
     assessment: DraftPlanAssessment,
     digest: str,
-    binding: DraftBinding | None,
+    binding: VerifiedBinding | None,
+    scenario_persisted: bool,
+    source_scenario_digest: str,
 ) -> str:
     registry: Registry = request.app.state.registry
-    workspace_id = binding.workspace_id if binding and binding.workspace_id else "0" * 32
-    revision = binding.revision if binding and binding.revision else 1
-    spec_digest = binding.spec_digest if binding and binding.spec_digest else digest
-    instance_id = binding.instance_id if binding and binding.instance_id else "draft-board"
+    workspace_id = binding.workspace_id if binding else "0" * 32
+    revision = binding.revision if binding else 1
+    spec_digest = binding.spec_digest if binding else digest
+    instance_id = binding.instance_id if binding else "draft-board"
     record = EvidenceRecord(
         evidence_ref="",
         classification="hypothetical_scenario",
@@ -211,6 +319,9 @@ def _record_evidence(
             rules_source_title=FST_2025_FEARLESS.source_title,
             rules_source_url=FST_2025_FEARLESS.source_url,
             scenario_digest=digest,
+            source_scenario_digest=source_scenario_digest,
+            workspace_binding_verified=binding is not None,
+            scenario_persisted=scenario_persisted,
             findings=[
                 RuleFinding(
                     code=issue.code,
@@ -246,12 +357,25 @@ def assess(body: DraftAssessmentRequest, request: Request) -> Envelope[DraftAsse
         assessment = assess_scenario(body.scenario)
     except DraftRuleError as error:
         raise AppError(422, ErrorCode.REQUEST_INVALID, error.issues[0].message, field_path="body.scenario") from error
+    verified = _verify_binding(request, body.scenario, body.binding)
     digest = scenario_digest(body.scenario)
     reference = _record_evidence(
-        request, scenario=body.scenario, assessment=assessment, digest=digest, binding=body.binding
+        request,
+        scenario=body.scenario,
+        assessment=assessment,
+        digest=digest,
+        binding=verified,
+        scenario_persisted=verified.scenario_persisted if verified else False,
+        source_scenario_digest=verified.source_scenario_digest if verified else digest,
     )
+    record = request.app.state.evidence_store.get(reference)
     return Envelope(
-        data=_assessment_model(assessment, digest=digest, evidence_ref=reference),
+        data=_assessment_model(
+            assessment,
+            digest=digest,
+            evidence_ref=reference,
+            rule_context=record.rule_context,
+        ),
         meta=meta(request),
     )
 
@@ -262,6 +386,7 @@ def apply(body: DraftApplyRequest, request: Request) -> Envelope[DraftApplyRespo
         current_assessment = assess_scenario(body.scenario)
     except DraftRuleError as error:
         raise AppError(422, ErrorCode.REQUEST_INVALID, error.issues[0].message, field_path="body.scenario") from error
+    verified = _verify_binding(request, body.scenario, body.binding)
     command_issues: list[RuleIssue] = []
     try:
         plan = apply_command(body.scenario, body.command)
@@ -272,11 +397,26 @@ def apply(body: DraftApplyRequest, request: Request) -> Envelope[DraftApplyRespo
         updated = body.scenario
         assessment = current_assessment
     digest = scenario_digest(updated)
-    reference = _record_evidence(request, scenario=updated, assessment=assessment, digest=digest, binding=body.binding)
+    reference = _record_evidence(
+        request,
+        scenario=updated,
+        assessment=assessment,
+        digest=digest,
+        binding=verified,
+        scenario_persisted=(
+            verified.scenario_persisted and digest == scenario_digest(body.scenario) if verified else False
+        ),
+        source_scenario_digest=verified.source_scenario_digest if verified else digest,
+    )
     return Envelope(
         data=DraftApplyResponse(
             scenario=updated,
-            assessment=_assessment_model(assessment, digest=digest, evidence_ref=reference),
+            assessment=_assessment_model(
+                assessment,
+                digest=digest,
+                evidence_ref=reference,
+                rule_context=request.app.state.evidence_store.get(reference).rule_context,
+            ),
             command_issues=[_issue_model(issue) for issue in command_issues],
             evidence_ref=reference,
             evidence_classification="hypothetical_scenario",

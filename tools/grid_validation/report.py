@@ -14,7 +14,7 @@ from .paths import UtilityError
 _SAFE_TOKEN = re.compile(r"^[a-z0-9_:-]{1,80}$")
 _ALLOWED_CATEGORIES = frozenset(
     """
-    authorization_confirmation_required candidate_limit_reached character_reference_incomplete
+    authorization_confirmation_required attestation_review_required attestation_source_failed candidate_limit_reached character_reference_incomplete
     data_directory_unavailable data_path_inside_project decompression_failed decompressor_unavailable
     draft_actions_element_schema_unresolved draft_character_reference_unresolved draft_completeness_unverified
     draft_count_configuration_incomplete draft_event_state_reconciliation_unresolved draft_expected_count_mismatch
@@ -37,7 +37,7 @@ _ALLOWED_CATEGORIES = frozenset(
     missing_session_metadata multiple_feed_sessions multiple_metadata_sessions nested_game_window no_series_selected
     non_draft_event_semantics_not_assessed non_draft_reversal_not_reduced output_size_limit_reached
     partial_state_delta_invalid partial_state_not_reduced plain_jsonl_not_allowed report_directory_exists
-    report_location_required report_parent_unavailable report_path_in_ai_context report_path_inside_project
+    report_location_required report_location_invalid report_location_forbidden report_parent_unavailable report_path_in_ai_context report_path_inside_project
     report_path_overlaps_data restarted_game_rolled_back rollback_game_reference_unresolved safe_summary_boundary_violation
     unexpected_utility_failure
     sequence_duplicate sequence_gap_or_regression sequence_not_starting_at_one sequence_number_invalid

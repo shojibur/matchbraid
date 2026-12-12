@@ -212,7 +212,6 @@ test('Fearless Draft Lab plans games, applies restrictions, saves, and reopens',
 
   await page.getByTestId('save-scenario').click()
   await expect(page.getByTestId('scenario-saved')).toHaveText('Scenario saved as revision 2.')
-
   await page.reload()
   await expect(page.getByTestId('draft-picks-coach-team-a')).toContainText('Aster (synthetic)')
   await page.getByTestId('draft-game-tab-game-2').click()
@@ -298,4 +297,62 @@ test('metadata champion usage renders team/champion rows and evidence', async ({
   await drawer.getByTestId('close-evidence').click()
 
   expect(new Set(hosts)).toEqual(new Set(['127.0.0.1']))
+})
+
+test('Fearless Draft Lab completes a legal Bo5 and reopens it', async ({ page }) => {
+  test.setTimeout(120000)
+  await page.goto('/')
+  await page.getByTestId('tool-select').selectOption('fearless-draft-lab')
+  await page.getByTestId('title-input').fill('E2E Fearless Bo5')
+  await page.getByTestId('create-workspace').click()
+  await expect(page.getByTestId('workspace-validation-status')).toHaveText('Ready')
+  await page.getByTestId('draft-best-of').selectOption('5')
+  await expect(page.getByTestId('draft-game-tab-game-5')).toBeVisible()
+
+  const champion = (index: number) => `synthetic-fearless-${String(index).padStart(2, '0')}`
+  const addSelection = async (team: string, action: 'pick' | 'ban', championId: string) => {
+    await page.getByTestId('draft-add-team').selectOption(team)
+    await page.getByTestId('draft-add-action').selectOption(action)
+    await page.getByTestId('draft-add-champion').selectOption(championId)
+    if (action === 'pick') await page.getByTestId('draft-add-role').selectOption('top')
+    const listTestId = action === 'pick' ? `draft-picks-${team}` : `draft-bans-${team}`
+    const previousCount = await page
+      .getByTestId(listTestId)
+      .locator('li[data-testid^="draft-selection-"]')
+      .count()
+    await page.getByTestId('draft-add-selection').click()
+    const selectionRows = page
+      .getByTestId(listTestId)
+      .locator('li[data-testid^="draft-selection-"]')
+    await expect.poll(() => selectionRows.count()).toBe(previousCount + 1)
+  }
+
+  for (let game = 1; game <= 5; game += 1) {
+    await page.getByTestId(`draft-game-tab-game-${game}`).click()
+    for (const [index, team] of ['coach-team-a', 'coach-team-b'].entries()) {
+      for (let offset = 0; offset < 5; offset += 1) {
+        await addSelection(team, 'ban', champion(index * 5 + offset + 1))
+      }
+    }
+    const firstPick = 11 + (game - 1) * 10
+    for (const [index, team] of ['coach-team-a', 'coach-team-b'].entries()) {
+      for (let offset = 0; offset < 5; offset += 1) {
+        await addSelection(team, 'pick', champion(firstPick + index * 5 + offset))
+      }
+    }
+    await page.getByTestId('draft-mark-completed').click()
+    await expect(page.getByTestId('draft-game-status')).toContainText('Completed')
+  }
+
+  await expect(page.getByTestId('draft-validity')).toHaveText('Valid coach-authored plan')
+  await expect(page.getByTestId('draft-picks-coach-team-a').locator('li')).toHaveCount(5)
+  await expect(page.getByTestId('draft-picks-coach-team-b').locator('li')).toHaveCount(5)
+  await page.getByTestId('save-scenario').click()
+  await expect(page.getByTestId('scenario-saved')).toHaveText('Scenario saved as revision 2.')
+  await page.reload()
+  await expect(page.getByTestId('draft-validity')).toHaveText('Valid coach-authored plan')
+  await page.getByTestId('draft-game-tab-game-5').click()
+  await expect(page.getByTestId('draft-game-status')).toContainText('Completed')
+  await expect(page.getByTestId('draft-picks-coach-team-a').locator('li')).toHaveCount(5)
+  await expect(page.getByTestId('draft-picks-coach-team-b').locator('li')).toHaveCount(5)
 })

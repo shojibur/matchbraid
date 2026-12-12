@@ -83,8 +83,9 @@ After any API model change, regenerate the frontend contract with `pnpm gen:api:
 | Backend quality | `uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy` | Lint, format, strict typing. |
 | Frontend | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | ESLint, `vue-tsc` strict, Vitest (components, client, renderer, stores, Command Center), production build. |
 | End-to-end | `cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm test` | Starts the real backend (throwaway DB in `.local/e2e/`) and the production build; synthetic status, AI-disabled operation, create/save/reopen, invalid-spec rejection, the pick/ban explorer (filters, Evidence DNA, save filters, reopen, reset), loopback-only requests. |
-| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Synthetic metadata gate and adapter tests (76). |
-| Metadata-only local gate | `python3 -m tools.grid_validation metadata-validate --data-dir <external GRID checkout> --report-mode safe-summary-only --confirm-data-authorization` | Reads the five documented CSVs only; never opens compressed event feeds. Add `--confirm-metadata-policy-reviewed` only after the owner approves the participation/completeness policy. |
+| Discovery utility | `python3 -m unittest discover -s tools/grid_validation/tests -t .` | Synthetic metadata gate, attestation, and adapter tests (81). |
+| Metadata-only local gate | `python3 -m tools.grid_validation metadata-validate --data-dir <external GRID checkout> --report-mode safe-summary-only --confirm-data-authorization` | Reads the five documented CSVs only; never opens compressed event feeds. It separates dataset blockers, isolated game exclusions, and informational duplicate collapse. |
+| Owner policy attestation | `python3 -m tools.grid_validation metadata-attest --data-dir <external GRID checkout> --report <reviewed external restricted-report.json> --output <new external attestation.json> --reviewer <name> --confirm-review` | Run only after local review of every exclusion. Then pass `--policy-attestation <attestation.json>` to `metadata-validate`; no boolean flag can substitute for the source-bound attestation. |
 
 M1 local results (2026-12-10): backend 120 passed; Ruff, format, and strict mypy clean; frontend 20 passed, with lint, type-check, and production build passing; Playwright 2 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, ports bound to `127.0.0.1`, a workspace survived an API restart, and `MATCHBRAID_DATA_MODE=grid` exited with code 2.
 
@@ -119,6 +120,14 @@ Each milestone must ship independently testable working functionality in synthet
 4. The current GRID license period and authorization are rechecked.
 
 Never weaken validation, enlarge the sample, or relabel synthetic output to bypass the gate.
+
+### Metadata-specific activation gate (M3D, separate from event-backed drafts)
+
+The metadata metric has its own gate. Dataset-level structural/identity failures block execution. Reliably isolated game failures exclude only those games and remain in the normalized scope with categorized reasons and Evidence DNA coverage. Identical roster rows are collapsed as informational observations. The gate requires all five CSV schemas and source digests, consistent session/game/team/champion joins, explicit active/inactive participation and five-player completeness policy, no unresolved roster ambiguity, and at least one eligible game.
+
+Activation additionally requires an owner-issued attestation file matching `metadata-usage-gate-v2`, policy `lol-metadata-usage-v1`, and all five source digests. The attestation is created only after reviewing the external restricted report and its exclusions; it is not a command-line boolean. Only `lol.metadata.observed-champion-usage.v1` may be enabled by this gate, through the existing metric binding/query/renderer path. Draft metrics, historical bans, draft order, and the event-backed `grid` mode stay unavailable, and the event-backed `draftActions` gate is unchanged.
+
+**Current status:** the owner attestation has not been issued and the exclusions have not been owner-reconciled, so real metadata mode remains disabled. Synthetic metadata mode is active only with independently authored fixtures.
 
 ### Proposed pick/ban-specific gate (owner approval required)
 

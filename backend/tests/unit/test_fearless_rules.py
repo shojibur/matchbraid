@@ -22,6 +22,7 @@ from matchbraid.draft_rules import (
     reset_plan,
     set_coach_pools,
 )
+from matchbraid.draft_rules.catalog import CHAMPION_IDS
 
 TEAMS = ("synthetic-team-a", "synthetic-team-b")
 CATALOG = frozenset(f"synthetic-champion-{index:02d}" for index in range(1, 61))
@@ -217,6 +218,49 @@ def test_availability_and_coach_pool_depletion_are_derived() -> None:
     assert top_pool.depleted is True
     jungle_pool = next(pool for pool in availability.pools if pool.team_id == TEAMS[1])
     assert jungle_pool.depleted is False
+
+
+def test_complete_legal_bo5_is_possible_with_the_expanded_catalog() -> None:
+    plan = create_plan(
+        session_id="synthetic-bo5",
+        best_of=5,
+        team_ids=TEAMS,
+        champion_ids=CHAMPION_IDS,
+    )
+    ban_champions = sorted(CHAMPION_IDS)[:10]
+    pick_champions = sorted(CHAMPION_IDS)[10:60]
+    for game_number in range(1, 6):
+        game_id = f"game-{game_number}"
+        for team_id, bans in zip(TEAMS, (ban_champions[:5], ban_champions[5:]), strict=True):
+            for champion_id in bans:
+                plan = add_selection(
+                    plan,
+                    game_id=game_id,
+                    team_id=team_id,
+                    action=ActionKind.BAN,
+                    champion_id=champion_id,
+                )
+        start = (game_number - 1) * 10
+        for team_id, picks in zip(
+            TEAMS,
+            (pick_champions[start : start + 5], pick_champions[start + 5 : start + 10]),
+            strict=True,
+        ):
+            for champion_id in picks:
+                plan = add_selection(
+                    plan,
+                    game_id=game_id,
+                    team_id=team_id,
+                    action=ActionKind.PICK,
+                    champion_id=champion_id,
+                )
+        plan = mark_game_completed(plan, game_id=game_id)
+    assessment = assess_plan(plan)
+    assert assessment.valid is True
+    assert [game.status for game in plan.games] == [GameStatus.COMPLETED] * 5
+    confirmed, projected = fearless_locks(plan, 5)
+    assert len(confirmed) == 50
+    assert projected == frozenset()
 
 
 def test_coach_pools_validate_team_and_catalog() -> None:

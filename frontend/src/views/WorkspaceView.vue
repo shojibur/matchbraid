@@ -65,12 +65,21 @@ function resetDraft(): void {
 
 function syncDraftFromRecord(opened: WorkspaceRecord): void {
   const board = opened.spec.components.find((item) => item.component_id === 'draft.selection-board')
-  draftStore.initialize(opened.spec, board?.parameters, {
-    workspace_id: opened.id,
-    revision: opened.revision,
-    spec_digest: opened.content_digest,
-    instance_id: board?.instance_id ?? null,
-  })
+  const hasSavedScenarios = (opened.spec.scenarios?.length ?? 0) > 0
+  draftStore.initialize(
+    opened.spec,
+    board?.parameters,
+    hasSavedScenarios
+      ? {
+          workspace_id: opened.id,
+          revision: opened.revision,
+          spec_digest: opened.content_digest,
+          instance_id: board?.instance_id ?? null,
+          scenario_digest: null,
+          source_scenario_digest: null,
+        }
+      : null,
+  )
   if (board) {
     void draftStore.loadReferenceData(api)
     void draftStore.assess(api)

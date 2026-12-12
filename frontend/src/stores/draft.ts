@@ -136,6 +136,15 @@ export const useDraftStore = defineStore('draft', () => {
     binding.value = next
   }
 
+  function prepareLocalScenarioBinding(): void {
+    if (!binding.value) return
+    if (binding.value.source_scenario_digest) {
+      binding.value = { ...binding.value, scenario_digest: null }
+    } else {
+      binding.value = null
+    }
+  }
+
   async function loadReferenceData(api: Api): Promise<void> {
     try {
       const [rulesProfile, draftCatalog] = await Promise.all([api.draftProfile(), api.draftCatalog()])
@@ -158,6 +167,16 @@ export const useDraftStore = defineStore('draft', () => {
       const result = await api.assessDraft({ scenario: clone(current), binding: binding.value })
       if (ticket !== assessmentTicket) return
       assessment.value = result
+      if (binding.value) {
+        binding.value = {
+          ...binding.value,
+          scenario_digest: result.scenario_digest,
+          source_scenario_digest:
+            result.rule_context?.source_scenario_digest ??
+            binding.value.source_scenario_digest ??
+            result.scenario_digest,
+        }
+      }
       status.value = 'ready'
     } catch (caught) {
       if (ticket !== assessmentTicket) return
@@ -181,6 +200,16 @@ export const useDraftStore = defineStore('draft', () => {
       replaceActive(response.scenario)
       assessment.value = response.assessment
       commandIssues.value = response.command_issues
+      if (binding.value) {
+        binding.value = {
+          ...binding.value,
+          scenario_digest: response.assessment.scenario_digest,
+          source_scenario_digest:
+            response.assessment.rule_context?.source_scenario_digest ??
+            binding.value.source_scenario_digest ??
+            response.assessment.scenario_digest,
+        }
+      }
       status.value = 'ready'
     } catch (caught) {
       if (ticket !== commandTicket) return
@@ -197,6 +226,7 @@ export const useDraftStore = defineStore('draft', () => {
     undoStack.value = undoStack.value.slice(0, -1)
     replaceActive(clone(entry.scenario))
     commandIssues.value = []
+    prepareLocalScenarioBinding()
     await assess(api)
   }
 
@@ -241,6 +271,7 @@ export const useDraftStore = defineStore('draft', () => {
     undoStack.value = [...undoStack.value, { scenarioId: current.scenario_id, scenario: clone(current) }]
     replaceActive({ ...clone(current), best_of: format, games })
     commandIssues.value = []
+    prepareLocalScenarioBinding()
     await assess(api)
   }
 
@@ -262,22 +293,37 @@ export const useDraftStore = defineStore('draft', () => {
     }
     const updated = await api.updateWorkspace(record.id, record.revision, spec)
     savedSnapshot.value = JSON.stringify(scenarios.value)
+    const instanceId =
+      spec.components.find((component) => component.component_id === 'draft.selection-board')
+        ?.instance_id ?? null
     binding.value = {
       workspace_id: updated.id,
       revision: updated.revision,
       spec_digest: updated.content_digest,
-      instance_id: binding.value?.instance_id ?? null,
+      instance_id: instanceId,
+      scenario_digest: null,
+      source_scenario_digest: null,
     }
+    await assess(api)
     return updated
   }
 
   function markSaved(record: WorkspaceRecord): void {
     savedSnapshot.value = JSON.stringify(scenarios.value)
+    const instanceId =
+      record.spec.components.find(
+        (component) => component.component_id === 'draft.selection-board',
+      )?.instance_id ?? null
     binding.value = {
       workspace_id: record.id,
       revision: record.revision,
       spec_digest: record.content_digest,
-      instance_id: binding.value?.instance_id ?? null,
+      instance_id: instanceId,
+      scenario_digest: assessment.value?.scenario_digest ?? null,
+      source_scenario_digest:
+        assessment.value?.rule_context?.source_scenario_digest ??
+        assessment.value?.scenario_digest ??
+        null,
     }
   }
 

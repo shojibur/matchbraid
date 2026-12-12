@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from matchbraid.analytics.evidence import RuleEvidenceContext
 from matchbraid.registries import EvidenceClassification
 from matchbraid.workspaces.spec import (
     DraftScenario,
@@ -26,6 +27,19 @@ class DraftBinding(BaseModel):
     revision: Annotated[int, Field(ge=1, le=1_000_000)] | None = None
     spec_digest: Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")] | None = None
     instance_id: LocalId | None = None
+    scenario_digest: Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")] | None = None
+    source_scenario_digest: Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")] | None = None
+
+    @model_validator(mode="after")
+    def _complete_binding(self) -> DraftBinding:
+        core = (self.workspace_id, self.revision, self.spec_digest, self.instance_id)
+        if any(value is not None for value in core) and not all(value is not None for value in core):
+            raise ValueError("binding_requires_workspace_revision_digest_instance")
+        if (self.scenario_digest is not None or self.source_scenario_digest is not None) and not all(
+            value is not None for value in core
+        ):
+            raise ValueError("binding_requires_workspace_revision_digest_instance")
+        return self
 
 
 class DraftAssessmentRequest(BaseModel):
@@ -91,6 +105,7 @@ class DraftAssessmentModel(BaseModel):
     scenario_digest: str
     evidence_ref: str
     evidence_classification: EvidenceClassification
+    rule_context: RuleEvidenceContext | None = None
 
 
 class CatalogChampionModel(BaseModel):
@@ -188,6 +203,7 @@ class DraftApplyResponse(BaseModel):
     command_issues: list[RuleIssueModel]
     evidence_ref: str
     evidence_classification: EvidenceClassification
+    rule_context: RuleEvidenceContext | None = None
 
 
 class ProfileCatalogReference(BaseModel):

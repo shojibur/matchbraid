@@ -639,6 +639,7 @@ export interface components {
             evidence_classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
             /** Evidence Ref */
             evidence_ref: string;
+            rule_context?: components["schemas"]["RuleEvidenceContext"] | null;
             scenario: components["schemas"]["DraftScenario"];
         };
         /** DraftAssessmentModel */
@@ -654,6 +655,7 @@ export interface components {
             games: components["schemas"]["GameAvailabilityModel"][];
             /** Issues */
             issues: components["schemas"]["RuleIssueModel"][];
+            rule_context?: components["schemas"]["RuleEvidenceContext"] | null;
             rules_profile: components["schemas"]["RulesProfileModel"];
             /** Scenario Digest */
             scenario_digest: string;
@@ -671,6 +673,10 @@ export interface components {
             instance_id?: string | null;
             /** Revision */
             revision?: number | null;
+            /** Scenario Digest */
+            scenario_digest?: string | null;
+            /** Source Scenario Digest */
+            source_scenario_digest?: string | null;
             /** Spec Digest */
             spec_digest?: string | null;
             /** Workspace Id */
@@ -881,9 +887,9 @@ export interface components {
             component_id: string;
             /**
              * Data Mode
-             * @constant
+             * @enum {string}
              */
-            data_mode: "synthetic";
+            data_mode: "synthetic" | "grid_metadata";
             /** Dataset Digest */
             dataset_digest: string;
             /** Dataset Id */
@@ -962,6 +968,11 @@ export interface components {
         };
         /** FilterOptions */
         FilterOptions: {
+            /**
+             * Data Mode
+             * @enum {string}
+             */
+            data_mode: "synthetic" | "grid_metadata";
             /**
              * Dataset Status
              * @enum {string}
@@ -1189,9 +1200,9 @@ export interface components {
             component_id: string;
             /**
              * Data Mode
-             * @constant
+             * @enum {string}
              */
-            data_mode: "synthetic";
+            data_mode: "synthetic" | "grid_metadata";
             /** Dataset Version */
             dataset_version: string;
             /**
@@ -1280,6 +1291,18 @@ export interface components {
             rules_source_url: string;
             /** Scenario Digest */
             scenario_digest: string;
+            /**
+             * Scenario Persisted
+             * @default false
+             */
+            scenario_persisted: boolean;
+            /** Source Scenario Digest */
+            source_scenario_digest?: string | null;
+            /**
+             * Workspace Binding Verified
+             * @default false
+             */
+            workspace_binding_verified: boolean;
         };
         /** RuleFinding */
         RuleFinding: {
@@ -1484,7 +1507,7 @@ export interface components {
          * UsageExclusionReason
          * @enum {string}
          */
-        UsageExclusionReason: "session_invalid" | "game_not_finished" | "winner_unresolved" | "participants_invalid" | "metadata_incomplete" | "roster_incomplete" | "roster_integrity";
+        UsageExclusionReason: "session_invalid" | "game_not_finished" | "winner_unresolved" | "participants_invalid" | "metadata_incomplete" | "roster_incomplete" | "roster_integrity" | "metadata_game_identity_unresolved" | "metadata_session_invalid" | "metadata_game_not_finished" | "metadata_winner_unresolved" | "metadata_roster_incomplete" | "metadata_roster_integrity" | "metadata_session_identity_unresolved" | "metadata_session_consistency_unresolved" | "metadata_series_join_unresolved" | "metadata_team_identity_unresolved" | "metadata_team_reference_unresolved" | "metadata_roster_join_unresolved" | "metadata_roster_session_mismatch" | "metadata_roster_game_number_mismatch" | "metadata_roster_team_not_in_game" | "metadata_roster_player_identity_unresolved" | "metadata_roster_champion_unresolved" | "metadata_participation_status_unresolved" | "metadata_roster_conflicting_duplicate" | "metadata_roster_champion_repeated";
         /** UsageSampleSummary */
         UsageSampleSummary: {
             /** Counted Roster Observations */
