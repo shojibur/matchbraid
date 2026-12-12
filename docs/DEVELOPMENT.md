@@ -17,7 +17,8 @@ matchbraid/
 │   │   ├── registries.py          # games, capabilities, metrics, components, filters, interactions
 │   │   ├── api/                   # /api/v1 routes (catalog/workspaces; query_routes: queries, evidence, filter options), envelopes, middleware
 │   │   ├── analytics/             # in-memory DuckDB store, shared draft + metadata-usage metrics, metric bindings, Evidence DNA, offline GRID loaders
-│   │   ├── draft_rules/           # deterministic FST 2025 Fearless planner, scenario codecs, synthetic catalog
+│   │   ├── draft_rules/           # deterministic FST 2025 Fearless planner, scenario codecs, comparison, synthetic catalog
+│   │   ├── preparation/           # persistent sessions, workspace links, saved evidence snapshots, Coach Brief
 │   │   ├── studio/                # provider-neutral manifest, OpenAI adapter, generation service, deterministic test provider
 │   │   ├── migrations/            # Alembic environment and versioned migrations
 │   │   └── workspaces/            # WorkspaceSpec v1, validation, SQLite store, predefined_tools/*.json
@@ -97,6 +98,14 @@ M1 local results (2026-12-10): backend 120 passed; Ruff, format, and strict mypy
 M2 local results (2026-12-11): backend 183 passed; Ruff, format, and strict mypy clean; frontend 32 passed, with lint, type-check, and production build passing; Playwright 3 passed; discovery utility 37 passed. Docker Compose smoke: both services healthy, a query and its evidence resolved through the proxy, bad Host 400, cross-origin query 403.
 
 M3B local results (2026-12-11): backend 189 passed; Ruff, format, and strict mypy clean; discovery utility 59 passed. The offline normalized export was exercised into the existing DuckDB metric engine on synthetic records only. Frontend/E2E were not rerun because they were untouched.
+
+M4A/M3C local results (2026-12-11): backend 218 passed; discovery utility 76 passed; frontend 44 passed; Playwright 5 passed. Fearless planning and metadata-observed champion usage were added on synthetic data.
+
+M5A local results (2026-12-12): backend 239 passed; frontend 50 passed; Playwright 7 passed. Braid Studio was added behind the disabled-by-default runtime AI boundary; deterministic provider tests only, no paid live AI request.
+
+M4C/M5B local results (2026-12-12): backend 249 passed; frontend 52 passed; Playwright 8 passed. Studio hardening and Fearless scenario branching/comparison were added; Docker Compose built both images healthy and reported runtime AI disabled.
+
+M7A local results (2026-12-12): backend 258 passed; Ruff, format, and strict mypy clean. Added migration `0002` and persistent preparation sessions, workspace links, server-captured evidence snapshots, and Coach Brief APIs. Frontend/E2E/Docker verification is recorded after the preparation UI pass.
 
 [`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. The owner reported that all five jobs passed on GitHub for M1 commit `4cb338a`; M2 changes have not run on GitHub. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 

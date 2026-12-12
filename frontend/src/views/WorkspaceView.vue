@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useWorkspaceQueries } from '@/analytics/useWorkspaceQueries'
 import {
@@ -14,6 +14,7 @@ import { useApi } from '@/api/inject'
 import ContextFilterBar from '@/components/analytics/ContextFilterBar.vue'
 import EvidenceDrawer from '@/components/analytics/EvidenceDrawer.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import SaveFindingDialog from '@/components/findings/SaveFindingDialog.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { validationPresentation } from '@/components/status'
@@ -21,11 +22,13 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import WorkspaceCanvas from '@/renderer/WorkspaceCanvas.vue'
+import type { FindingCapture } from '@/findings/findingCapture'
 import { useDraftStore } from '@/stores/draft'
 
 const props = defineProps<{ id: string }>()
 const api = useApi()
 const router = useRouter()
+const route = useRoute()
 
 type Tab = 'canvas' | 'specification'
 const tab = ref<Tab>('canvas')
@@ -35,6 +38,7 @@ const record = ref<WorkspaceRecord | null>(null)
 const catalog = ref<ComponentEntry[]>([])
 const filterOptions = ref<Record<string, FilterOption[]>>({})
 const evidenceRef = ref<string | null>(null)
+const findingCapture = ref<FindingCapture | null>(null)
 const filterMessage = ref<string | null>(null)
 const queries = useWorkspaceQueries(api, record)
 const draftStore = useDraftStore()
@@ -96,6 +100,7 @@ async function load(): Promise<void> {
     catalog.value = components
     filterOptions.value = options.find((entry) => entry.game === game)?.options ?? {}
     evidenceRef.value = null
+    findingCapture.value = null
     record.value = opened
     resetDraft()
     syncDraftFromRecord(opened)
@@ -201,6 +206,10 @@ const hasDraftScenario = computed(
 )
 
 const hasQueries = computed(() => queries.executable.value.length > 0)
+const preparationId = computed(() => {
+  const value = route.query.preparation
+  return typeof value === 'string' ? value : null
+})
 
 /** Persist the active filter values as the shared filter defaults (a normal revisioned save). */
 async function saveFilters(): Promise<void> {
@@ -309,8 +318,10 @@ async function saveFilters(): Promise<void> {
         :catalog="catalog"
         :queries="queries.states.value"
         :scenario="draftStore.scenario"
+        :workspace-id="record.id"
         @inspect-evidence="evidenceRef = $event"
         @scenario-updated="onScenarioUpdated"
+        @save-finding="findingCapture = $event"
       />
     </section>
 
@@ -361,5 +372,12 @@ async function saveFilters(): Promise<void> {
       </div>
     </section>
     <EvidenceDrawer :evidence-ref="evidenceRef" @close="evidenceRef = null" />
+    <SaveFindingDialog
+      v-if="findingCapture"
+      :capture="findingCapture"
+      :game="record.spec.workspace.game"
+      :default-session-id="preparationId"
+      @close="findingCapture = null"
+    />
   </div>
 </template>

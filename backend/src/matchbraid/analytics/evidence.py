@@ -102,17 +102,48 @@ class EvidenceStore:
     def __init__(self, capacity: int = MAX_EVIDENCE_RECORDS) -> None:
         self._capacity = capacity
         self._records: OrderedDict[str, EvidenceRecord] = OrderedDict()
+        self._payloads: dict[str, dict[str, object]] = {}
         self._lock = threading.Lock()
 
     def put(self, record: EvidenceRecord) -> None:
         with self._lock:
             self._records[record.evidence_ref] = record
+            self._payloads.pop(record.evidence_ref, None)
             self._records.move_to_end(record.evidence_ref)
             while len(self._records) > self._capacity:
-                self._records.popitem(last=False)
+                evicted, _ = self._records.popitem(last=False)
+                self._payloads.pop(evicted, None)
+
+    def put_with_result(self, record: EvidenceRecord, result: dict[str, object]) -> None:
+        """Retain the exact displayed result alongside its evidence for durable findings."""
+        with self._lock:
+            self._records[record.evidence_ref] = record
+            self._payloads[record.evidence_ref] = result
+            self._records.move_to_end(record.evidence_ref)
+            while len(self._records) > self._capacity:
+                evicted, _ = self._records.popitem(last=False)
+                self._payloads.pop(evicted, None)
 
     def get(self, reference: str) -> EvidenceRecord | None:
         if not EVIDENCE_REF_PATTERN.fullmatch(reference):
             return None
         with self._lock:
             return self._records.get(reference)
+
+    def get_with_result(self, reference: str) -> tuple[EvidenceRecord, dict[str, object]] | None:
+        """Return the evidence and its server-captured result, or None when unavailable."""
+        if not EVIDENCE_REF_PATTERN.fullmatch(reference):
+            return None
+        with self._lock:
+            record = self._records.get(reference)
+            if record is None:
+                return None
+            payload = self._payloads.get(reference)
+            if payload is None:
+                return None
+            return record, payload
+
+    def clear(self) -> None:
+        with self._lock:
+            self._records.clear()
+            self._payloads.clear()

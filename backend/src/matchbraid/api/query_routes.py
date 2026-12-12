@@ -241,7 +241,7 @@ def run_query(
             "parameters": parameter_values,
         }
     )
-    evidence.put(
+    evidence.put_with_result(
         EvidenceRecord(
             evidence_ref=reference,
             classification=output.classification,
@@ -269,7 +269,8 @@ def run_query(
             source_references=list(output.source_references),
             source_references_truncated=output.source_references_truncated,
             limitations=list(implementation.limitations),
-        )
+        ),
+        output.result.model_dump(mode="json"),
     )
     return Envelope(
         data=QueryResult(

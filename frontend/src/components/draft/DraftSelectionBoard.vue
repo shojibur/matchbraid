@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import type { Api } from '@/api/client'
 import type { ComponentInstance, DraftScenario, ScenarioPool } from '@/api/client'
+import type { FindingCapture } from '@/findings/findingCapture'
 import { useApi } from '@/api/inject'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,10 +14,19 @@ import ScenarioComparison from './ScenarioComparison.vue'
 type Role = NonNullable<ScenarioPool['role']>
 type Action = 'pick' | 'ban'
 
-const props = defineProps<{ instance: ComponentInstance; state?: unknown; scenario?: DraftScenario | null }>()
+const props = withDefaults(
+  defineProps<{
+    instance: ComponentInstance
+    state?: unknown
+    scenario?: DraftScenario | null
+    workspaceId?: string
+  }>(),
+  { workspaceId: '' },
+)
 const emit = defineEmits<{
   'inspect-evidence': [reference: string]
   'scenario-updated': [scenario: DraftScenario]
+  'save-finding': [capture: FindingCapture]
 }>()
 
 const api: Api = useApi()
@@ -619,7 +629,10 @@ function inspectEvidence(): void {
         v-if="store.comparison"
         :comparison="store.comparison"
         :champions="store.catalog"
+        :workspace-id="workspaceId"
+        :instance-id="instance.instance_id"
         @inspect-evidence="emit('inspect-evidence', $event)"
+        @save-finding="emit('save-finding', $event)"
       />
     </section>
   </div>

@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import type { ChampionCount, QueryResult, TeamChampionUsageRow } from '@/api/client'
+import type { FindingCapture } from '@/findings/findingCapture'
 import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import type { ComponentInstance } from '@/renderer/registry'
 
 import QueryStateView from './QueryStateView.vue'
 
 /** Tabular view of the same registered metric contract the chart consumes, for either result kind. */
-defineProps<{ instance: ComponentInstance; state?: QueryState }>()
-const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
+defineProps<{ instance: ComponentInstance; state?: QueryState; workspaceId?: string }>()
+const emit = defineEmits<{
+  'inspect-evidence': [reference: string]
+  'save-finding': [capture: FindingCapture]
+}>()
 
 type DraftResult = Extract<QueryResult['result'], { kind: 'lol.draft.observed-counts' }>
 type UsageResult = Extract<QueryResult['result'], { kind: 'lol.metadata.observed-champion-usage' }>
@@ -31,7 +35,12 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
 </script>
 
 <template>
-  <QueryStateView :instance-id="instance.instance_id" :state="state" @inspect-evidence="emit('inspect-evidence', $event)">
+  <QueryStateView
+    :instance-id="instance.instance_id"
+    :state="state"
+    @inspect-evidence="emit('inspect-evidence', $event)"
+    @save-finding="emit('save-finding', $event)"
+  >
     <template #default="{ result }">
       <table
         v-if="result.result.kind === 'lol.draft.observed-counts'"

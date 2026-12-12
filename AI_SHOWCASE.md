@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M5B include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, and a Braid Studio vertical slice with a provider-neutral manifest/validation boundary. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M7A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, and connected match preparation/Coach Briefs with durable evidence snapshots. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M7A connected match preparation and Coach Brief
+
+- **Work:** Added persistent match preparation sessions (migration `0002`) with game/teams/date/format, historical context, objectives, linked workspaces, saved findings, and a structured Coach Brief. Linked workspaces pin revision/digest and optional scenario identity; saved findings are captured server-side from Evidence DNA plus the exact displayed result, with classification and snapshot digest. Coach observations, checklist items, discussion points, and outstanding questions remain distinct from analytical/rule/hypothetical evidence. Added API routes for sessions, links, briefs, and findings; saved snapshots remain available after evidence eviction or restart, while saving new findings requires live evidence. The frontend adds a preparation center, session editor, read-only brief presentation, workspace/finding integration, and Save Finding actions for analytical, comparison, and rule evidence.
+- **Validation:** Backend **258 passed**, Ruff/format/strict mypy clean; frontend **65 passed** across 12 files, with typecheck/lint/build clean; Playwright **9 passed**, including preparation → evidence finding → Coach Brief → read-only presentation. Docker Compose built both images healthy, readiness reported migration `0002`, the preparation list endpoint responded, and the stack was stopped. Persistence tests cover migrations, restart, workspace deletion, finding snapshots after evidence eviction, revision conflicts, and cascade behavior. No client-supplied snapshots, raw GRID records, or AI calls were added.
+- **Status:** AI remains disabled by default. Preparation sessions are local coach-authored artifacts; real GRID and metadata activation remain disabled. No live AI, external collaboration, or real-data export was added. Nothing was committed or pushed.
 
 ### 2026-12-12 — M4C/M5B strategy stress testing and Studio hardening
 

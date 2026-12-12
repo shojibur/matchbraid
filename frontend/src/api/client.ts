@@ -57,6 +57,24 @@ export type StudioStatus = Schemas['StudioStatus']
 export type StudioGenerationRequest = Schemas['StudioGenerationRequest']
 export type StudioGenerationResult = Schemas['StudioGenerationResult']
 export type StudioUnsupportedReason = Schemas['StudioUnsupportedReason']
+export type PreparationSession = Schemas['PreparationSession']
+export type PreparationSummary = Schemas['PreparationSummary']
+export type PreparationListResponse = Schemas['PreparationListResponse']
+export type PreparationCreateRequest = Schemas['PreparationCreateRequest']
+export type PreparationUpdateRequest = Schemas['PreparationUpdateRequest']
+export type WorkspaceLink = Schemas['WorkspaceLink']
+export type WorkspaceLinkRequest = Schemas['WorkspaceLinkRequest']
+export type SavedFinding = Schemas['SavedFinding']
+export type SavedEvidenceSnapshot = Schemas['SavedEvidenceSnapshot']
+export type CoachBrief = Schemas['CoachBrief']
+export type CoachObservation = Schemas['CoachObservation']
+export type ChecklistItem = Schemas['ChecklistItem']
+export type OutstandingQuestion = Schemas['OutstandingQuestion']
+export type BriefUpdateRequest = Schemas['BriefUpdateRequest']
+export type SaveFindingRequest = Schemas['SaveFindingRequest']
+export type FindingNoteRequest = Schemas['FindingNoteRequest']
+export type BriefSection = CoachBrief['section_order'][number]
+export type EvidenceClassification = SavedFinding['classification']
 
 /** Error codes produced by the client itself when no typed server error is available. */
 export type ClientErrorCode = 'NETWORK_UNAVAILABLE' | 'UNEXPECTED_RESPONSE'
@@ -196,6 +214,74 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
       unwrap(client.POST('/api/v1/draft-rules/compare', { body })),
     applyDraft: (body: Schemas['DraftApplyRequest']) =>
       unwrap(client.POST('/api/v1/draft-rules/apply', { body })),
+    listPreparations: () => unwrap(client.GET('/api/v1/match-preparations')),
+    createPreparation: (body: PreparationCreateRequest) =>
+      unwrap(client.POST('/api/v1/match-preparations', { body })),
+    getPreparation: (id: string) =>
+      unwrap(client.GET('/api/v1/match-preparations/{session_id}', { params: { path: { session_id: id } } })),
+    updatePreparation: (id: string, body: PreparationUpdateRequest) =>
+      unwrap(
+        client.PATCH('/api/v1/match-preparations/{session_id}', {
+          params: { path: { session_id: id } },
+          body,
+        }),
+      ),
+    deletePreparation: (id: string) =>
+      unwrap(
+        client.DELETE('/api/v1/match-preparations/{session_id}', { params: { path: { session_id: id } } }),
+      ),
+    getPreparationBrief: (id: string) =>
+      unwrap(
+        client.GET('/api/v1/match-preparations/{session_id}/brief', {
+          params: { path: { session_id: id } },
+        }),
+      ),
+    updatePreparationBrief: (id: string, body: BriefUpdateRequest) =>
+      unwrap(
+        client.PUT('/api/v1/match-preparations/{session_id}/brief', {
+          params: { path: { session_id: id } },
+          body,
+        }),
+      ),
+    linkPreparationWorkspace: (sessionId: string, workspaceId: string, body: WorkspaceLinkRequest) =>
+      unwrap(
+        client.PUT('/api/v1/match-preparations/{session_id}/workspaces/{workspace_id}', {
+          params: { path: { session_id: sessionId, workspace_id: workspaceId } },
+          body,
+        }),
+      ),
+    unlinkPreparationWorkspace: (sessionId: string, linkId: string, expectedRevision: number) =>
+      unwrap(
+        client.DELETE('/api/v1/match-preparations/{session_id}/links/{link_id}', {
+          params: {
+            path: { session_id: sessionId, link_id: linkId },
+            query: { expected_revision: expectedRevision },
+          },
+        }),
+      ),
+    savePreparationFinding: (sessionId: string, body: SaveFindingRequest) =>
+      unwrap(
+        client.POST('/api/v1/match-preparations/{session_id}/findings', {
+          params: { path: { session_id: sessionId } },
+          body,
+        }),
+      ),
+    updatePreparationFinding: (sessionId: string, findingId: string, body: FindingNoteRequest) =>
+      unwrap(
+        client.PATCH('/api/v1/match-preparations/{session_id}/findings/{finding_id}', {
+          params: { path: { session_id: sessionId, finding_id: findingId } },
+          body,
+        }),
+      ),
+    deletePreparationFinding: (sessionId: string, findingId: string, expectedRevision: number) =>
+      unwrap(
+        client.DELETE('/api/v1/match-preparations/{session_id}/findings/{finding_id}', {
+          params: {
+            path: { session_id: sessionId, finding_id: findingId },
+            query: { expected_revision: expectedRevision },
+          },
+        }),
+      ),
   }
 }
 

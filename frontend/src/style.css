@@ -98,3 +98,44 @@
     outline-offset: 2px;
   }
 }
+
+/* Read-only Coach Brief presentation: the app shell is hidden and the document prints cleanly. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  aside,
+  [data-testid='runtime-status'] {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .print-brief {
+    max-width: none !important;
+    color: #111 !important;
+  }
+  .print-brief * {
+    color: #111 !important;
+  }
+  .print-brief .print-card {
+    break-inside: avoid;
+    border-color: #bbb !important;
+    background: #fff !important;
+  }
+  .print-brief a {
+    text-decoration: underline;
+  }
+  .print-brief pre {
+    max-height: none !important;
+    overflow: visible !important;
+    background: #f5f5f5 !important;
+    white-space: pre-wrap;
+  }
+}

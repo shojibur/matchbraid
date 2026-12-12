@@ -2,14 +2,24 @@
 import { computed } from 'vue'
 
 import type { ComponentInstance, DraftScenario } from '@/api/client'
+import { captureFromDraftAssessment, type FindingCapture } from '@/findings/findingCapture'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDraftStore } from '@/stores/draft'
 
-defineProps<{ instance: ComponentInstance; state?: unknown; scenario?: DraftScenario | null }>()
+withDefaults(
+  defineProps<{
+    instance: ComponentInstance
+    state?: unknown
+    scenario?: DraftScenario | null
+    workspaceId?: string
+  }>(),
+  { workspaceId: '' },
+)
 const emit = defineEmits<{
   'inspect-evidence': [reference: string]
   'scenario-updated': [scenario: DraftScenario]
+  'save-finding': [capture: FindingCapture]
 }>()
 
 const store = useDraftStore()
@@ -82,15 +92,25 @@ function inspectEvidence(): void {
       <p class="text-xs text-text-secondary">
         Classification: {{ assessment.evidence_classification.replaceAll('_', ' ') }}
       </p>
-      <Button
-        variant="outline"
-        size="sm"
-        class="self-start"
-        data-testid="draft-evidence-button"
-        @click="inspectEvidence"
-      >
-        Open Evidence DNA
-      </Button>
+      <div class="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="draft-save-finding"
+          @click="emit('save-finding', captureFromDraftAssessment(assessment, workspaceId, instance.instance_id))"
+        >
+          Save finding
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          class="self-start"
+          data-testid="draft-evidence-button"
+          @click="inspectEvidence"
+        >
+          Open Evidence DNA
+        </Button>
+      </div>
     </section>
   </div>
 </template>

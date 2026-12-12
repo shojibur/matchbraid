@@ -4,17 +4,27 @@ import {
   type ChampionCount,
   type DraftApplyResponse,
   type DraftAssessment,
+  type CoachBrief,
   type DraftCatalog,
   type DraftCommand,
   type DraftScenario,
   type EvidenceRecord,
   type QueryRequest,
+  type PreparationCreateRequest,
+  type PreparationSession,
+  type PreparationSummary,
+  type PreparationUpdateRequest,
+  type FindingNoteRequest,
+  type SaveFindingRequest,
+  type WorkspaceLinkRequest,
   type QueryResult,
   type RuleIssue,
+  type SavedFinding,
   type StudioGenerationResult,
   type StudioStatus,
   type RulesProfile,
   type TeamChampionUsageRow,
+  type WorkspaceLink,
   type WorkspaceRecord,
   type WorkspaceSpec,
   type WorkspaceValidation,
@@ -40,6 +50,21 @@ export function errorEnvelope(code: string, message: string, status: number, iss
   )
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function matchesRoute(pattern: string, method: string, pathname: string): boolean {
+  const separator = pattern.indexOf(' ')
+  if (separator < 0 || pattern.slice(0, separator) !== method) return false
+  const routePath = pattern.slice(separator + 1)
+  const source = routePath
+    .split('/')
+    .map((segment) => (segment === '*' ? '[^/]+' : escapeRegExp(segment)))
+    .join('/')
+  return new RegExp(`^${source}$`).test(pathname)
+}
+
 export function fakeApi(routes: Record<string, Handler>) {
   const calls: Request[] = []
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -47,9 +72,9 @@ export function fakeApi(routes: Record<string, Handler>) {
     calls.push(request.clone())
     const url = new URL(request.url)
     const key = `${request.method} ${url.pathname}`
-    // `METHOD /prefix/*` routes match any single trailing path segment (for opaque references).
-    const wildcard = `${request.method} ${url.pathname.slice(0, url.pathname.lastIndexOf('/'))}/*`
-    const handler = routes[key] ?? routes[wildcard]
+    // `*` matches one path segment, so nested and opaque routes can share a stateful fake.
+    const handler =
+      routes[key] ?? Object.entries(routes).find(([pattern]) => matchesRoute(pattern, request.method, url.pathname))?.[1]
     return handler ? handler(request) : errorEnvelope('NOT_FOUND', 'Not found', 404)
   }
   return { api: createApi({ baseUrl: 'http://synthetic.test', fetch: fetchImpl as typeof fetch }), calls }
@@ -1097,4 +1122,385 @@ export function studioRoutes() {
       )
     },
   }
+}
+
+export function coachBriefFixture(overrides: Partial<CoachBrief> = {}): CoachBrief {
+  return {
+    title: 'Coach Brief',
+    summary: '',
+    opponent_tendencies: '',
+    risks: '',
+    tactical_plans: '',
+    training_priorities: '',
+    observations: [],
+    discussion_points: [],
+    checklist: [],
+    outstanding_questions: [],
+    section_order: ['context', 'findings', 'comparisons', 'observations', 'plans', 'checklist', 'questions'],
+    ...overrides,
+  }
+}
+
+export function savedFindingFixture(overrides: Partial<SavedFinding> = {}): SavedFinding {
+  return {
+    finding_id: 'f'.repeat(32),
+    evidence_ref: 'ev_syntheticfinding1',
+    kind: 'analytical',
+    title: 'Observed champion usage',
+    classification: 'verified_derived_calculation',
+    note: '',
+    snapshot_digest: 'sha256:' + 'd'.repeat(64),
+    snapshot: {
+      schema_version: 1,
+      captured_at: '2026-01-01T00:00:00.000000Z',
+      evidence: {
+        metric_name: 'Observed champion usage',
+        workspace_id: 'a'.repeat(32),
+        instance_id: 'usage-table',
+        dataset_version: 'synthetic-test-v1',
+        synthetic: true,
+        sample: {
+          eligible_game_count: 3,
+          in_scope_game_count: 5,
+          excluded_game_count: 2,
+        },
+      },
+      result: {
+        kind: 'lol.metadata.observed-champion-usage',
+        rows: [{ team_id: 'syn-a', champion_id: 'syn-ch-01', observed_game_count: 3 }],
+      },
+    },
+    created_at: '2026-01-01T00:00:00.000000Z',
+    ...overrides,
+  }
+}
+
+export function preparationSessionFixture(overrides: Partial<PreparationSession> = {}): PreparationSession {
+  return {
+    schema_version: 1,
+    session_id: '1'.repeat(32),
+    revision: 1,
+    game: 'lol',
+    our_team: 'Synthetic Us',
+    opponent: 'Synthetic Opponent',
+    planned_match_date: '2026-02-01',
+    best_of: 3,
+    title: 'Synthetic Preparation',
+    coach_notes: '',
+    historical_period: 'Unavailable',
+    tournament_context: 'Unavailable',
+    objectives: [],
+    status: 'draft',
+    workspace_links: [],
+    findings: [],
+    brief: coachBriefFixture(),
+    created_at: '2026-01-01T00:00:00.000000Z',
+    updated_at: '2026-01-01T00:00:00.000000Z',
+    ...overrides,
+  }
+}
+
+export interface PreparationEvidenceFixture {
+  title?: string
+  classification?: SavedFinding['classification']
+  kind?: SavedFinding['kind']
+  evidence: Record<string, unknown>
+  result: Record<string, unknown>
+}
+
+export interface PreparationBackendOptions {
+  sessions?: PreparationSession[]
+  workspaces?: WorkspaceRecord[]
+  evidence?: Record<string, PreparationEvidenceFixture>
+  extraRoutes?: Record<string, Handler>
+}
+
+function cloneValue<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function summaryFromRecord(record: WorkspaceRecord) {
+  return {
+    id: record.id,
+    revision: record.revision,
+    title: record.spec.workspace.title,
+    game: record.spec.workspace.game,
+    origin_kind: record.spec.workspace.origin.kind,
+    validation_status: record.validation.status,
+    content_digest: record.content_digest,
+    created_at: record.created_at,
+    updated_at: record.updated_at,
+  }
+}
+
+export function preparationBackend(options: PreparationBackendOptions = {}) {
+  let sessions = cloneValue(options.sessions ?? [preparationSessionFixture()])
+  const workspaces = cloneValue(options.workspaces ?? [])
+  const evidence = options.evidence ?? {}
+  let counter = 1
+  const nextId = () => (counter++).toString(16).padStart(32, '0')
+  const now = () => '2026-01-02T00:00:00.000000Z'
+
+  function summaryOf(session: PreparationSession): PreparationSummary {
+    return {
+      session_id: session.session_id,
+      revision: session.revision,
+      game: session.game,
+      title: session.title,
+      our_team: session.our_team,
+      opponent: session.opponent,
+      planned_match_date: session.planned_match_date,
+      best_of: session.best_of,
+      status: session.status,
+      updated_at: session.updated_at,
+    }
+  }
+
+  function sessionAt(id: string): PreparationSession | undefined {
+    return sessions.find((item) => item.session_id === id)
+  }
+
+  function revisionError(): Response {
+    return errorEnvelope('REVISION_CONFLICT', 'The preparation session changed since it was opened. Reload and retry.', 409)
+  }
+
+  function notFound(): Response {
+    return errorEnvelope('MATCH_PREPARATION_NOT_FOUND', 'The match preparation session was not found.', 404)
+  }
+
+  function checkRevision(session: PreparationSession, expected: number): Response | null {
+    return session.revision === expected ? null : revisionError()
+  }
+
+  function save(next: PreparationSession): PreparationSession {
+    const index = sessions.findIndex((item) => item.session_id === next.session_id)
+    if (index >= 0) sessions[index] = next
+    else sessions.push(next)
+    return cloneValue(next)
+  }
+
+  function pathParts(request: Request): string[] {
+    return new URL(request.url).pathname.split('/').filter(Boolean)
+  }
+
+  const fake = fakeApi({
+    'GET /api/v1/match-preparations': () => {
+      const items = [...sessions]
+        .sort((left, right) => right.updated_at.localeCompare(left.updated_at))
+        .map(summaryOf)
+      return envelope({ items })
+    },
+    'POST /api/v1/match-preparations': async (request) => {
+      const body = (await request.json()) as PreparationCreateRequest
+      const timestamp = now()
+      const session = preparationSessionFixture({
+        ...body,
+        session_id: nextId(),
+        revision: 1,
+        status: 'draft',
+        brief: coachBriefFixture(),
+        workspace_links: [],
+        findings: [],
+        created_at: timestamp,
+        updated_at: timestamp,
+      })
+      save(session)
+      return envelope(cloneValue(session), 201)
+    },
+    'GET /api/v1/match-preparations/*': (request) => {
+      const session = sessionAt(pathParts(request)[3] ?? '')
+      return session ? envelope(cloneValue(session)) : notFound()
+    },
+    'PATCH /api/v1/match-preparations/*': async (request) => {
+      const session = sessionAt(pathParts(request)[3] ?? '')
+      if (!session) return notFound()
+      const body = (await request.json()) as PreparationUpdateRequest
+      const conflict = checkRevision(session, body.expected_revision)
+      if (conflict) return conflict
+      const changes = Object.fromEntries(
+        Object.entries(body).filter(([key, value]) => key !== 'expected_revision' && value !== null && value !== undefined),
+      )
+      const updated = save({
+        ...session,
+        ...changes,
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'DELETE /api/v1/match-preparations/*': (request) => {
+      const id = pathParts(request)[3] ?? ''
+      if (!sessionAt(id)) return notFound()
+      sessions = sessions.filter((item) => item.session_id !== id)
+      return envelope({ deleted: true })
+    },
+    'GET /api/v1/match-preparations/*/brief': (request) => {
+      const session = sessionAt(pathParts(request)[3] ?? '')
+      return session ? envelope(cloneValue(session)) : notFound()
+    },
+    'PUT /api/v1/match-preparations/*/brief': async (request) => {
+      const session = sessionAt(pathParts(request)[3] ?? '')
+      if (!session) return notFound()
+      const body = (await request.json()) as { expected_revision: number; brief: CoachBrief }
+      const conflict = checkRevision(session, body.expected_revision)
+      if (conflict) return conflict
+      const updated = save({
+        ...session,
+        brief: cloneValue(body.brief),
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'PUT /api/v1/match-preparations/*/workspaces/*': async (request) => {
+      const parts = pathParts(request)
+      const session = sessionAt(parts[3] ?? '')
+      if (!session) return notFound()
+      const workspaceId = parts[5] ?? ''
+      const body = (await request.json()) as WorkspaceLinkRequest
+      if (body.workspace_id !== workspaceId) {
+        return errorEnvelope('REQUEST_INVALID', 'The path and body workspace IDs must match.', 422)
+      }
+      const conflict = checkRevision(session, body.expected_revision)
+      if (conflict) return conflict
+      const workspace = workspaces.find((item) => item.id === workspaceId)
+      if (!workspace) return errorEnvelope('WORKSPACE_NOT_FOUND', 'The workspace was not found.', 404)
+      if (workspace.spec.workspace.game !== session.game) {
+        return errorEnvelope('PREPARATION_CONFLICT', 'Preparation conflict: workspace game mismatch.', 409)
+      }
+      const scenarioId = body.scenario_id ?? null
+      if (scenarioId && !(workspace.spec.scenarios ?? []).some((item) => item.scenario_id === scenarioId)) {
+        return errorEnvelope('PREPARATION_CONFLICT', 'Preparation conflict: scenario not found.', 409)
+      }
+      if (session.workspace_links.some((link) => link.workspace_id === workspaceId && link.scenario_id === scenarioId)) {
+        return errorEnvelope('PREPARATION_CONFLICT', 'Preparation conflict: workspace already linked.', 409)
+      }
+      const link: WorkspaceLink = {
+        link_id: nextId(),
+        workspace_id: workspaceId,
+        role: body.role,
+        title: workspace.spec.workspace.title,
+        revision: workspace.revision,
+        spec_digest: workspace.content_digest,
+        scenario_id: scenarioId,
+        scenario_digest: scenarioId ? 'sha256:' + 'a'.repeat(64) : null,
+        stale: false,
+        created_at: now(),
+      }
+      const updated = save({
+        ...session,
+        workspace_links: [...session.workspace_links, link],
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'DELETE /api/v1/match-preparations/*/links/*': (request) => {
+      const parts = pathParts(request)
+      const session = sessionAt(parts[3] ?? '')
+      if (!session) return notFound()
+      const expected = Number(new URL(request.url).searchParams.get('expected_revision'))
+      const conflict = checkRevision(session, expected)
+      if (conflict) return conflict
+      const linkId = parts[5] ?? ''
+      if (!session.workspace_links.some((link) => link.link_id === linkId)) {
+        return errorEnvelope('PREPARATION_CONFLICT', 'Preparation conflict: workspace link not found.', 409)
+      }
+      const updated = save({
+        ...session,
+        workspace_links: session.workspace_links.filter((link) => link.link_id !== linkId),
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'POST /api/v1/match-preparations/*/findings': async (request) => {
+      const parts = pathParts(request)
+      const session = sessionAt(parts[3] ?? '')
+      if (!session) return notFound()
+      const body = (await request.json()) as SaveFindingRequest
+      const conflict = checkRevision(session, body.expected_revision)
+      if (conflict) return conflict
+      if (!session.workspace_links.some((link) => link.workspace_id === body.workspace_id)) {
+        return errorEnvelope('PREPARATION_CONFLICT', 'Preparation conflict: workspace not linked.', 409)
+      }
+      const fixture = evidence[body.evidence_ref]
+      const fallbackEvidence = {
+        metric_name: 'Observed champion pick and ban counts',
+        workspace_id: body.workspace_id,
+        instance_id: body.instance_id,
+        dataset_version: 'synthetic-test-v1',
+        synthetic: true,
+        sample: { eligible_game_count: 3, in_scope_game_count: 5, excluded_game_count: 2 },
+      }
+      const finding: SavedFinding = {
+        finding_id: nextId(),
+        evidence_ref: body.evidence_ref,
+        kind: fixture?.kind ?? 'analytical',
+        title: fixture?.title ?? 'Observed champion pick and ban counts',
+        classification: fixture?.classification ?? 'verified_derived_calculation',
+        note: body.note,
+        snapshot_digest: 'sha256:' + 'd'.repeat(64),
+        snapshot: {
+          schema_version: 1,
+          captured_at: now(),
+          evidence: cloneValue(fixture?.evidence ?? fallbackEvidence),
+          result: cloneValue(fixture?.result ?? { rows: [] }),
+        },
+        created_at: now(),
+      }
+      const updated = save({
+        ...session,
+        findings: [...session.findings, finding],
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'PATCH /api/v1/match-preparations/*/findings/*': async (request) => {
+      const parts = pathParts(request)
+      const session = sessionAt(parts[3] ?? '')
+      if (!session) return notFound()
+      const body = (await request.json()) as FindingNoteRequest
+      const conflict = checkRevision(session, body.expected_revision)
+      if (conflict) return conflict
+      const findingId = parts[5] ?? ''
+      if (!session.findings.some((finding) => finding.finding_id === findingId)) {
+        return errorEnvelope('SAVED_FINDING_NOT_FOUND', 'The saved finding was not found.', 404)
+      }
+      const updated = save({
+        ...session,
+        findings: session.findings.map((finding) =>
+          finding.finding_id === findingId ? { ...finding, note: body.note } : finding,
+        ),
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'DELETE /api/v1/match-preparations/*/findings/*': (request) => {
+      const parts = pathParts(request)
+      const session = sessionAt(parts[3] ?? '')
+      if (!session) return notFound()
+      const expected = Number(new URL(request.url).searchParams.get('expected_revision'))
+      const conflict = checkRevision(session, expected)
+      if (conflict) return conflict
+      const findingId = parts[5] ?? ''
+      if (!session.findings.some((finding) => finding.finding_id === findingId)) {
+        return errorEnvelope('SAVED_FINDING_NOT_FOUND', 'The saved finding was not found.', 404)
+      }
+      const updated = save({
+        ...session,
+        findings: session.findings.filter((finding) => finding.finding_id !== findingId),
+        revision: session.revision + 1,
+        updated_at: now(),
+      })
+      return envelope(updated)
+    },
+    'GET /api/v1/workspaces': () =>
+      envelope({ items: workspaces.map(summaryFromRecord), next_cursor: null }),
+    ...(options.extraRoutes ?? {}),
+  })
+
+  return { ...fake, sessions: () => cloneValue(sessions), session: (id: string) => cloneValue(sessionAt(id)) }
 }

@@ -36,7 +36,7 @@ def assert_error(response: Any, status: int, code: str) -> dict[str, Any]:
 def test_health_readiness_and_system_status(client: TestClient) -> None:
     assert assert_success(client.get("/api/v1/health")) == {"status": "ok"}
     ready = assert_success(client.get("/api/v1/ready"))
-    assert ready == {"status": "ready", "database": "ok", "migration_revision": "0001"}
+    assert ready == {"status": "ready", "database": "ok", "migration_revision": "0002"}
 
     status = assert_success(client.get("/api/v1/system/status"))
     assert status["data_mode"] == "synthetic"
@@ -376,6 +376,13 @@ def test_openapi_contract_exposes_only_registered_operations() -> None:
         "/api/v1/studio/status",
         "/api/v1/studio/manifest",
         "/api/v1/studio/generate",
+        "/api/v1/match-preparations",
+        "/api/v1/match-preparations/{session_id}",
+        "/api/v1/match-preparations/{session_id}/brief",
+        "/api/v1/match-preparations/{session_id}/findings",
+        "/api/v1/match-preparations/{session_id}/findings/{finding_id}",
+        "/api/v1/match-preparations/{session_id}/links/{link_id}",
+        "/api/v1/match-preparations/{session_id}/workspaces/{workspace_id}",
     }
     for path in ("/api/v1/workspaces", "/api/v1/workspaces/validate"):
         body = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]

@@ -10,6 +10,7 @@ import {
 } from '@/api/client'
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
+import { classificationFor } from '@/findings/classification'
 import LoadingState from '@/components/LoadingState.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { Button } from '@/components/ui/button'
@@ -37,17 +38,6 @@ const draftSample = computed<SampleSummary | null>(() => {
   const value = record.value?.sample
   return value && 'counted_pick_actions' in value ? value : null
 })
-
-const classificationLabels: Record<string, string> = {
-  directly_observed_event: 'Directly observed event',
-  verified_derived_calculation: 'Verified derived calculation',
-  historical_association: 'Historical association',
-  deterministic_rule_validation: 'Deterministic rule validation',
-  coach_authored_observation: 'Coach-authored observation',
-  ai_generated_interpretation: 'AI-generated interpretation',
-  hypothetical_scenario: 'Hypothetical scenario',
-  insufficient_evidence: 'Insufficient evidence',
-}
 
 async function load(reference: string): Promise<void> {
   const current = ++ticket
@@ -113,8 +103,8 @@ watch(
       <template v-else-if="status === 'ready' && record">
         <div class="flex flex-wrap gap-2">
           <StatusIndicator
-            :tone="record.classification === 'insufficient_evidence' ? 'warning' : 'info'"
-            :label="classificationLabels[record.classification] ?? record.classification"
+            :tone="classificationFor(record.classification).tone"
+            :label="classificationFor(record.classification).label"
             data-testid="evidence-classification"
           />
           <StatusIndicator v-if="record.synthetic" tone="warning" label="Synthetic data" />

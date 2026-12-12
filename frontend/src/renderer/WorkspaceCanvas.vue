@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import type { ComponentEntry, DraftScenario, ValidationIssue, WorkspaceSpec, WorkspaceValidation } from '@/api/client'
+import type { FindingCapture } from '@/findings/findingCapture'
 import ErrorState from '@/components/ErrorState.vue'
 
 import ComponentContainer from './ComponentContainer.vue'
@@ -17,12 +18,20 @@ const props = withDefaults(
     queries?: Record<string, QueryState>
     scenario?: DraftScenario | null
     structuralPreview?: boolean
+    workspaceId?: string
   }>(),
-  { renderers: () => defaultRenderers, queries: () => ({}), scenario: null, structuralPreview: false },
+  {
+    renderers: () => defaultRenderers,
+    queries: () => ({}),
+    scenario: null,
+    structuralPreview: false,
+    workspaceId: '',
+  },
 )
 const emit = defineEmits<{
   'inspect-evidence': [reference: string]
   'scenario-updated': [scenario: DraftScenario]
+  'save-finding': [capture: FindingCapture]
 }>()
 
 // The canvas renders only what the backend validated. An invalid spec is never partially drawn.
@@ -92,8 +101,10 @@ const gridStyle = computed(() => ({
             :instance="cell.instance"
             :state="queries[cell.instance.instance_id]"
             :scenario="slotScenario"
+            :workspace-id="workspaceId"
             @inspect-evidence="emit('inspect-evidence', $event)"
             @scenario-updated="emit('scenario-updated', $event)"
+            @save-finding="emit('save-finding', $event)"
           />
         </template>
       </ComponentContainer>

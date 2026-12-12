@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from fastapi import APIRouter, Request
 
@@ -338,7 +338,7 @@ def _record_evidence(
     )
     reference = evidence_ref(record.model_dump(mode="json", exclude={"evidence_ref"}))
     record = record.model_copy(update={"evidence_ref": reference})
-    request.app.state.evidence_store.put(record)
+    request.app.state.evidence_store.put_with_result(record, asdict(assessment))
     return reference
 
 
@@ -532,8 +532,9 @@ def compare(body: ScenarioComparisonRequest, request: Request) -> Envelope[Scena
     )
     reference = evidence_ref(record.model_dump(mode="json", exclude={"evidence_ref"}))
     record = record.model_copy(update={"evidence_ref": reference})
-    request.app.state.evidence_store.put(record)
+    response_result = result.model_copy(update={"evidence_ref": reference})
+    request.app.state.evidence_store.put_with_result(record, response_result.model_dump(mode="json"))
     return Envelope(
-        data=result.model_copy(update={"evidence_ref": reference}),
+        data=response_result,
         meta=meta(request),
     )

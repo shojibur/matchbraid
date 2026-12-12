@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import type { QueryResult } from '@/api/client'
+import { captureFromQueryResult, type FindingCapture } from '@/findings/findingCapture'
 import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
@@ -14,7 +15,10 @@ import { Button } from '@/components/ui/button'
  * The result union (draft counts vs metadata usage) controls the sample wording.
  */
 const props = defineProps<{ instanceId: string; state?: QueryState }>()
-const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
+const emit = defineEmits<{
+  'inspect-evidence': [reference: string]
+  'save-finding': [capture: FindingCapture]
+}>()
 defineSlots<{ default(props: { result: QueryResult }): unknown }>()
 
 type UsageResult = Extract<QueryResult['result'], { kind: 'lol.metadata.observed-champion-usage' }>
@@ -44,6 +48,11 @@ function noMatchDescription(value: QueryResult): string {
   return value.result.kind === 'lol.metadata.observed-champion-usage'
     ? 'Eligible games exist, but none contain a roster observation for the selected filters.'
     : 'Eligible games exist, but none contain an action of the selected type.'
+}
+
+function saveFinding(): void {
+  const current = result.value
+  if (current) emit('save-finding', captureFromQueryResult(current, props.instanceId))
 }
 </script>
 
@@ -83,14 +92,24 @@ function noMatchDescription(value: QueryResult): string {
             {{ draftSample(result).counted_ban_actions }} bans counted
           </template>
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          :data-testid="`evidence-button-${instanceId}`"
-          @click="emit('inspect-evidence', result.evidence_ref)"
-        >
-          Evidence
-        </Button>
+        <div class="flex shrink-0 gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            :data-testid="`save-finding-${instanceId}`"
+            @click="saveFinding"
+          >
+            Save finding
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            :data-testid="`evidence-button-${instanceId}`"
+            @click="emit('inspect-evidence', result.evidence_ref)"
+          >
+            Evidence
+          </Button>
+        </div>
       </footer>
     </template>
   </div>

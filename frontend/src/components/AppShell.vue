@@ -14,7 +14,7 @@ const connection = useConnectionStore()
 const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
   { label: 'Braid Studio', icon: Sparkles, to: '/studio' },
-  { label: 'Prepare', icon: ClipboardList },
+  { label: 'Prepare', icon: ClipboardList, to: '/prepare' },
   { label: 'Workspaces', icon: LayoutGrid },
   { label: 'Templates', icon: LibraryBig },
   { label: 'Evidence', icon: FlaskConical },

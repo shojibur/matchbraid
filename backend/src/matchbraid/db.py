@@ -1,6 +1,7 @@
 """Application-state SQLite database: engine creation and versioned Alembic migrations.
 
-This database holds workspace specs only. It never stores GRID records or analytical data.
+This database holds workspace specs and coach-authored preparation artifacts. Saved findings are
+bounded evidence snapshots, not raw GRID records. It never stores restricted source records.
 """
 
 from __future__ import annotations

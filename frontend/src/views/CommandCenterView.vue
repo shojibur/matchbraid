@@ -11,7 +11,7 @@ import LoadingState from '@/components/LoadingState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { availabilityPresentation, gameNames, validationPresentation } from '@/components/status'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -77,6 +77,21 @@ async function createWorkspace(): Promise<void> {
       title="Command Center"
       description="Start or resume coaching preparation. Only implemented capabilities run, and in this mode every result comes from independently authored synthetic data."
     />
+
+    <Card data-testid="preparation-entry">
+      <CardHeader>
+        <CardTitle>Match Preparation</CardTitle>
+        <CardDescription>
+          Organize matchup context, linked workspaces, saved findings, and an editable Coach Brief. No AI is required.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="flex flex-wrap items-center gap-3">
+        <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants()" data-testid="home-prepare-link">
+          Open Match Preparation
+        </RouterLink>
+        <p class="text-sm text-text-secondary">Resume a session or start a new opponent preparation.</p>
+      </CardContent>
+    </Card>
 
     <section aria-labelledby="game-heading" class="flex flex-col gap-2">
       <h2 id="game-heading" class="text-sm font-medium text-text-secondary">Game</h2>

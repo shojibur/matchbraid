@@ -2,14 +2,23 @@
 import { computed } from 'vue'
 
 import type { CatalogChampion, ScenarioComparison } from '@/api/client'
+import { captureFromComparison, type FindingCapture } from '@/findings/findingCapture'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
-const props = defineProps<{
-  comparison: ScenarioComparison
-  champions: CatalogChampion[]
+const props = withDefaults(
+  defineProps<{
+    comparison: ScenarioComparison
+    champions: CatalogChampion[]
+    workspaceId?: string
+    instanceId?: string
+  }>(),
+  { workspaceId: '', instanceId: '' },
+)
+const emit = defineEmits<{
+  'inspect-evidence': [reference: string]
+  'save-finding': [capture: FindingCapture]
 }>()
-const emit = defineEmits<{ 'inspect-evidence': [reference: string] }>()
 
 const names = computed(() => new Map(props.champions.map((champion) => [champion.champion_id, champion.name])))
 const label = (id: string) => names.value.get(id) ?? id
@@ -31,14 +40,24 @@ const list = (ids: string[]) => (ids.length > 0 ? ids.map(label).join(', ') : 'N
           <span class="text-text-secondary"> vs </span>
           <span class="font-medium">{{ comparison.right.name }}</span>
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="comparison-evidence"
-          @click="emit('inspect-evidence', comparison.evidence_ref)"
-        >
-          Evidence
-        </Button>
+        <div class="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="comparison-save-finding"
+            @click="emit('save-finding', captureFromComparison(comparison, workspaceId, instanceId))"
+          >
+            Save finding
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="comparison-evidence"
+            @click="emit('inspect-evidence', comparison.evidence_ref)"
+          >
+            Evidence
+          </Button>
+        </div>
       </div>
 
       <section
