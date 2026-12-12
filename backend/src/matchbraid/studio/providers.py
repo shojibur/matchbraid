@@ -221,7 +221,10 @@ class OpenAIProvider:
         try:
             envelope = json.loads(raw)
             choices = envelope["choices"]
-            message = choices[0]["message"]
+            choice = choices[0]
+            if choice.get("finish_reason") not in (None, "stop"):
+                raise StudioMalformedOutputError()
+            message = choice["message"]
             if message.get("refusal"):
                 raise StudioMalformedOutputError()
             content = message["content"]
@@ -233,6 +236,14 @@ class OpenAIProvider:
                 completion_tokens=usage_data.get("completion_tokens"),
                 total_tokens=usage_data.get("total_tokens"),
             )
-        except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError, ValidationError) as error:
+        except (
+            AttributeError,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+            ValidationError,
+        ) as error:
             raise StudioMalformedOutputError() from error
         return ProviderResult(response=response, usage=usage, provider=self.name, model=self.model)

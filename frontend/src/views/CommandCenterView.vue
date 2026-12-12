@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { ApiError, type GameId } from '@/api/client'
+import { ApiError, type GameId, type Metric } from '@/api/client'
 import { useApi } from '@/api/inject'
 import DataQualityIndicator from '@/components/DataQualityIndicator.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -48,6 +48,12 @@ watch(
   },
 )
 
+const activeMode = computed(() => connection.system?.data_mode ?? 'synthetic')
+const modeDescription = computed(() =>
+  activeMode.value === 'grid_metadata'
+    ? 'Start or resume coaching preparation. Only validated metadata capabilities run, using the owner-attested normalized export.'
+    : 'Start or resume coaching preparation. Only implemented capabilities run, and in this mode every result comes from independently authored synthetic data.',
+)
 const selectedTool = computed(() => tools.data.value?.find((tool) => tool.tool_id === selectedToolId.value))
 const recentPreparations = computed(() =>
   (preparations.data.value?.items ?? [])
@@ -58,6 +64,16 @@ const canCreate = computed(() => !!selectedTool.value && newTitle.value.trim().l
 
 function selectGame(game: GameId): void {
   ui.selectGame(game)
+}
+
+function availability(metric: Metric) {
+  return activeMode.value === 'grid_metadata' ? metric.availability.metadata : metric.availability.synthetic
+}
+
+function availabilityLabel(metric: Metric): string {
+  const value = availability(metric)
+  const prefix = activeMode.value === 'grid_metadata' ? 'Metadata' : 'Synthetic'
+  return `${prefix}: ${availabilityPresentation[value]?.label ?? value}`
 }
 
 async function createWorkspace(): Promise<void> {
@@ -82,7 +98,7 @@ async function createWorkspace(): Promise<void> {
   <div class="flex flex-col gap-6">
     <PageHeader
       title="Command Center"
-      description="Start or resume coaching preparation. Only implemented capabilities run, and in this mode every result comes from independently authored synthetic data."
+      :description="modeDescription"
     />
 
     <Card data-testid="preparation-entry">
@@ -171,8 +187,22 @@ async function createWorkspace(): Promise<void> {
         <CardContent class="flex flex-col gap-2" data-testid="runtime-card">
           <template v-if="connection.system">
             <StatusIndicator tone="warning" :label="`Data mode: ${connection.system.data_mode}`" />
-            <StatusIndicator tone="neutral" :label="`Runtime AI: ${connection.system.runtime_ai.status}`" data-testid="runtime-ai-status" />
-            <StatusIndicator tone="neutral" :label="`Real GRID mode: ${connection.system.grid_mode.status}`" />
+            <StatusIndicator
+              tone="neutral"
+              :label="`Runtime AI: ${connection.system.runtime_ai.status}`"
+              data-testid="runtime-ai-status"
+            />
+            <StatusIndicator
+              v-if="activeMode === 'grid_metadata'"
+              tone="neutral"
+              label="Metadata mode: owner-attested validated export"
+            />
+            <StatusIndicator
+              v-else
+              tone="neutral"
+              :label="`Synthetic mode: ${connection.system.synthetic_mode.status}`"
+            />
+            <StatusIndicator tone="neutral" :label="`Event-backed GRID: ${connection.system.grid_mode.status}`" />
             <p class="font-mono text-xs text-text-secondary">
               API {{ connection.system.version }} · registry {{ connection.system.registry_version }}
             </p>
@@ -202,10 +232,11 @@ async function createWorkspace(): Promise<void> {
                 <span>{{ metric.name }}</span>
                 <span class="font-mono text-xs text-text-secondary">{{ metric.metric_id }}</span>
                 <StatusIndicator
-                  :tone="availabilityPresentation[metric.availability.synthetic]?.tone ?? 'neutral'"
-                  :label="`Synthetic: ${availabilityPresentation[metric.availability.synthetic]?.label ?? metric.availability.synthetic}`"
+                  :tone="availabilityPresentation[availability(metric)]?.tone ?? 'neutral'"
+                  :label="availabilityLabel(metric)"
                 />
                 <StatusIndicator
+                  v-if="activeMode !== 'grid_metadata'"
                   :tone="availabilityPresentation[metric.availability.grid]?.tone ?? 'neutral'"
                   :label="`Real data: ${availabilityPresentation[metric.availability.grid]?.label ?? metric.availability.grid}`"
                 />

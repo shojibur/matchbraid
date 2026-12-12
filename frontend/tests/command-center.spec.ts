@@ -82,6 +82,25 @@ describe('Command Center', () => {
     expect(wrapper.get('[data-testid="runtime-ai-status"]').text()).toBe('Runtime AI: disabled')
   })
 
+
+  it('uses metadata-mode wording when the API reports grid_metadata', async () => {
+    const { wrapper, pinia } = await mountView()
+    const connection = useConnectionStore(pinia)
+    connection.system = {
+      version: '0.1.0',
+      data_mode: 'grid_metadata',
+      synthetic_mode: { status: 'disabled', reason: 'metadata_mode_active' },
+      metadata_mode: { status: 'enabled', reason: 'owner_attested_metadata_active' },
+      grid_mode: { status: 'disabled', reason: 'real_data_validation_gate_not_passed' },
+      runtime_ai: { status: 'disabled', reason: 'runtime_ai_disabled_by_default' },
+      registry_version: 'm1.1',
+    }
+    await flushPromises()
+    expect(wrapper.text()).toContain('owner-attested normalized export')
+    expect(wrapper.text()).toContain('Metadata mode: owner-attested validated export')
+    expect(wrapper.text()).not.toContain('independently authored synthetic data')
+  })
+
   it('creates a workspace from a predefined tool through the API and opens it', async () => {
     const { wrapper, calls, router } = await mountView()
     const create = wrapper.get('[data-testid="create-workspace"]')

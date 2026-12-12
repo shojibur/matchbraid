@@ -55,18 +55,33 @@ class _UsageTotals:
     completion_tokens: int = 0
 
 
-def _strict_schema(value: Any) -> Any:
+def _strict_schema(value: Any, *, properties_map: bool = False) -> Any:
+    """Convert Pydantic JSON Schema to the OpenAI Structured Outputs subset.
+
+    OpenAI requires every object property to be required and `additionalProperties: false`.
+    Pydantic's `title` and `default` annotations are removed, but properties literally named
+    `title` or `default` must survive. Single-value `const` schemas are expressed as one-item
+    `enum`s because the Structured Outputs subset does not list `const` as supported.
+    """
+    if isinstance(value, dict):
+        cleaned: dict[str, Any] = {}
+        for key, item in value.items():
+            if not properties_map:
+                if key == "title" and isinstance(item, str):
+                    continue
+                if key == "default":
+                    continue
+                if key == "const" and not isinstance(item, dict | list):
+                    cleaned["enum"] = [item]
+                    continue
+            cleaned[key] = _strict_schema(item, properties_map=key == "properties")
+        if "properties" in cleaned and isinstance(cleaned["properties"], dict):
+            cleaned["required"] = list(cleaned["properties"])
+            cleaned["additionalProperties"] = False
+        return cleaned
     if isinstance(value, list):
-        return [_strict_schema(item) for item in value]
-    if not isinstance(value, dict):
-        return value
-    result = {key: _strict_schema(item) for key, item in value.items() if key not in {"default", "title"}}
-    if result.get("type") == "object" or "properties" in result:
-        properties = result.get("properties", {})
-        if isinstance(properties, dict):
-            result["required"] = list(properties.keys())
-            result["additionalProperties"] = False
-    return result
+        return [_strict_schema(item, properties_map=properties_map) for item in value]
+    return value
 
 
 def _component_capabilities(component: StudioComponent, registry: Registry) -> list[str]:

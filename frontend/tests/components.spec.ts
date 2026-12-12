@@ -38,6 +38,25 @@ describe('shared foundation components', () => {
     expect(text).toContain('Real GRID data: disabled')
   })
 
+
+  it('DataQualityIndicator distinguishes validated metadata from event-backed GRID mode', () => {
+    const dataset: DatasetStatus = {
+      game: 'lol',
+      data_mode: 'grid_metadata',
+      status: 'partial',
+      reason: 'owner_attested_metadata_partial_game_coverage',
+      dataset_version: 'grid-metadata-usage-test',
+      metadata_mode: { status: 'enabled', reason: 'owner_attested_metadata_active' },
+      grid_mode: { status: 'disabled', reason: 'real_data_validation_gate_not_passed' },
+      capability_coverage: { registered: 28, available: 2, unavailable: 26, unsupported: 0 },
+      integrity_issue_categories: ['metadata_session_invalid'],
+    }
+    const text = mount(DataQualityIndicator, { props: { dataset } }).text()
+    expect(text).toContain('Event-backed GRID: disabled')
+    expect(text).toContain('metadata: owner_attested_metadata_active')
+    expect(text).not.toContain('Real GRID data: disabled')
+  })
+
   it('SidebarNavigation links implemented routes and marks planned ones as non-interactive', () => {
     const wrapper = mount(SidebarNavigation, {
       props: { items: [{ label: 'Home', icon: Icon, to: '/' }, { label: 'Templates', icon: Icon }] },

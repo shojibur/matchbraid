@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it. M5C hardens activation integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M5C activation integrity and live AI readiness
+
+- **Work:** Bound normalized activation records to a versioned export envelope with a deterministic content digest and an exact eligible/excluded-game ledger. The runtime now rejects modified records, digest mismatches, incorrect ledgers, and eligibility inconsistencies; activation readiness and analytical Evidence DNA both use the final dataset assessment. Added regressions for modified champion assignments, ledger tampering, and final-assessment exclusions. Corrected metadata-mode banners, metric availability labels, and deterministic Studio descriptions so they no longer claim synthetic-only operation in `grid_metadata`. Reviewed the OpenAI provider against the current official Structured Outputs contract: fixed strict-schema conversion for properties named `title`/`default`, converted single-value `const` to `enum`, and rejected non-`stop` completions and refusals. Added a five-request synthetic live evaluation suite covering usage, pick/ban counts, filters, an unsupported historical request, and a follow-up revision; it requires both `MATCHBRAID_LIVE_EVAL_AUTHORIZED=owner-authorized` and `--confirm-paid-api`.
+- **Validation:** Backend **279 passed**, Ruff/format/mypy clean; discovery utility **83 passed**; frontend **67 passed**, typecheck/lint/build clean; Playwright **9 passed**. The live suite dry-runs with the deterministic provider and includes a no-network authorization-guard test. No paid API request was executed. Using the verified 2026-12-12 `gpt-4o-mini` rate ($0.15/M input, $0.60/M output), the five-request estimate is about **$0.005-0.006 typical**, or roughly **$0.015** with a conservative 4,096-output-token budget per request.
+- **Status:** Real metadata activation remains owner-blocked; exports now require the M5C integrity envelope. Live Studio evaluation is ready for explicit owner-authorized execution with `MATCHBRAID_AI_API_KEY` and the documented command. No real attestation, GRID data, restricted AI payload, paid request, commit, or push occurred.
 
 ### 2026-12-12 — M3E owner-gated metadata runtime and release hardening
 

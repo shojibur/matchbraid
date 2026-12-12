@@ -70,13 +70,68 @@ def _workspace_from_base(base: dict[str, Any], *, ascending: bool) -> StudioWork
     )
 
 
-def _candidate(intent: str) -> StudioWorkspaceDraft:
+def _draft_candidate(data_mode: str) -> StudioWorkspaceDraft:
+    description = (
+        "Observed pick and ban counts from eligible completed synthetic draft records."
+        if data_mode == "synthetic"
+        else "Observed pick and ban counts are unavailable in the active metadata mode."
+    )
+    return StudioWorkspaceDraft(
+        title="Observed Pick and Ban Counts",
+        description=description,
+        game="lol",
+        components=[
+            StudioComponent(
+                instance_id="draft-chart",
+                component_id="chart.distribution",
+                component_version=1,
+                metric_id="lol.draft.observed-counts.v1",
+                parameters=StudioComponentParameters(measure="count", split_by=["pick", "ban"]),
+                position=Position(x=0, y=0, w=8, h=10),
+                required_capabilities=["CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"],
+            ),
+            StudioComponent(
+                instance_id="draft-table",
+                component_id="table.data",
+                component_version=1,
+                metric_id="lol.draft.observed-counts.v1",
+                parameters=StudioComponentParameters(sort="count_desc", show_sample_status=True),
+                position=Position(x=8, y=0, w=4, h=10),
+                required_capabilities=["CAP-LOL-003", "CAP-LOL-004", "CAP-LOL-006"],
+            ),
+        ],
+        shared_filters=[
+            StudioFilter(
+                filter_id="team",
+                kind="team",
+                label="Team",
+                default=None,
+                component_scope=["draft-chart", "draft-table"],
+            ),
+            StudioFilter(
+                filter_id="patch",
+                kind="patch",
+                label="Patch",
+                default=None,
+                component_scope=["draft-chart", "draft-table"],
+            ),
+        ],
+    )
+
+
+def _candidate(intent: str, data_mode: str = "synthetic") -> StudioWorkspaceDraft:
     title = "Champion Usage"
     if "fearless" in intent:
         title = "Fearless Draft Plan"
+    description = (
+        "Observed champion usage in eligible completed games from the owner-attested metadata export, "
+        "grouped by team and champion."
+        if data_mode == "grid_metadata"
+        else "Observed champion usage in eligible completed synthetic games, grouped by team and champion."
+    )
     return StudioWorkspaceDraft(
         title=title,
-        description="Observed champion usage in eligible completed synthetic games, grouped by team and champion.",
+        description=description,
         game="lol",
         components=[
             StudioComponent(
@@ -147,7 +202,7 @@ class DeterministicStudioProvider:
                     unsupported_reasons=[
                         StudioUnsupportedReason(
                             code="historical_bans_unavailable",
-                            message="Historical bans and draft order are not validated for real data.",
+                            message="Historical bans and draft order are not validated for the active data mode.",
                             missing_capability="CAP-LOL-006",
                         )
                     ],
@@ -161,11 +216,14 @@ class DeterministicStudioProvider:
             code: Literal["real_data_disabled", "game_unavailable"] = (
                 "real_data_disabled" if "real grid" in intent else "game_unavailable"
             )
-            message = (
-                "Real GRID mode is disabled; only independently authored synthetic data is available."
-                if code == "real_data_disabled"
-                else "VALORANT is registered but unavailable in this synthetic workspace."
-            )
+            if code == "real_data_disabled":
+                message = (
+                    "Event-backed GRID mode is disabled; only owner-attested metadata capabilities are available."
+                    if request.manifest.get("data_mode") == "grid_metadata"
+                    else "Real GRID mode is disabled; only independently authored synthetic data is available."
+                )
+            else:
+                message = "VALORANT is registered but unavailable in the active data mode."
             return ProviderResult(
                 response=StudioModelResponse(
                     status="unsupported",
@@ -192,11 +250,13 @@ class DeterministicStudioProvider:
                 provider=self.name,
                 model=self.model,
             )
-        workspace = (
-            _workspace_from_base(request.base_workspace, ascending="ascending" in intent)
-            if request.base_workspace is not None
-            else _candidate(intent)
-        )
+        data_mode = str(request.manifest.get("data_mode", "synthetic"))
+        if request.base_workspace is not None:
+            workspace = _workspace_from_base(request.base_workspace, ascending="ascending" in intent)
+        elif "pick and ban" in intent or "draft counts" in intent:
+            workspace = _draft_candidate(data_mode)
+        else:
+            workspace = _candidate(intent, data_mode)
         if "invalid candidate" in intent:
             workspace.components[0].component_id = "unknown.component"
         if "wrong game" in intent:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import tempfile
@@ -547,11 +548,19 @@ class MetadataGateTests(unittest.TestCase):
             summary = json.loads(output.getvalue())
             self.assertEqual("created", summary["status"])
             payload = json.loads(output_path.read_text(encoding="utf-8"))
-            self.assertEqual("grid-lol-champion-usage", payload["dataset_id"])
-            self.assertFalse(payload["synthetic"])
-            self.assertTrue(payload["dataset_version"].startswith("grid-metadata-usage-"))
-            self.assertEqual(1, len(payload["games"]))
-            self.assertEqual(10, len(payload["roster_entries"]))
+            self.assertEqual("matchbraid-metadata-activation-export-v2", payload["format"])
+            records = payload["records"]
+            expected_digest = "sha256:" + hashlib.sha256(
+                json.dumps(records, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            ).hexdigest()
+            self.assertEqual(expected_digest, payload["records_digest"])
+            self.assertEqual(sorted(game.game_id for game in result.eligible_games), payload["eligible_game_ids"])
+            self.assertEqual([], payload["excluded_games"])
+            self.assertEqual("grid-lol-champion-usage", records["dataset_id"])
+            self.assertFalse(records["synthetic"])
+            self.assertTrue(records["dataset_version"].startswith("grid-metadata-usage-"))
+            self.assertEqual(1, len(records["games"]))
+            self.assertEqual(10, len(records["roster_entries"]))
 
     def test_attestation_rejects_stale_review_source(self) -> None:
         result = self.validate()

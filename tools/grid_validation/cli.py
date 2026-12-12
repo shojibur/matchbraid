@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -614,21 +615,53 @@ def _run_metadata_export(args: argparse.Namespace) -> tuple[dict[str, Any], int]
             "The normalized metadata adapter did not produce an authorized dataset.",
         )
 
-    excluded = 0
-    reason_counts: dict[str, int] = {}
-    games = normalized.records["games"]
-    for game in games:
-        reasons = game.get("exclusion_reasons", [])
-        if reasons:
-            excluded += 1
-            for reason in set(reasons):
-                reason_counts[reason] = reason_counts.get(reason, 0) + 1
-    scoped = len(games)
-    eligible = scoped - excluded
-    coverage = "partial" if excluded else "complete"
     # The runtime binds these normalized records to the separate attestation by recomputing
-    # the adapter dataset version from the attested source digests.
-    encoded = (json.dumps(normalized.records, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    # the adapter dataset version from the attested source digests. The envelope additionally
+    # carries a deterministic content digest and the exact eligibility/exclusion ledger so a
+    # modified export cannot be activated silently.
+    records = normalized.records
+    records_digest = "sha256:" + hashlib.sha256(
+        json.dumps(records, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    eligible_ids = sorted(game.game_id for game in result.eligible_games)
+    eligible_set = set(eligible_ids)
+    excluded_games: list[dict[str, str]] = []
+    for game in result.scoped_games:
+        reasons = result.game_exclusions.get(game.game_id, ())
+        if game.game_id in eligible_set:
+            if reasons:
+                raise UtilityError(
+                    "metadata_export_not_ready",
+                    "The metadata gate produced an inconsistent eligibility ledger.",
+                )
+            continue
+        if not reasons:
+            raise UtilityError(
+                "metadata_export_not_ready",
+                "An excluded game has no categorized exclusion reason; no export was created.",
+            )
+        excluded_games.append({"game_id": game.game_id, "reason": reasons[0]})
+    excluded_games.sort(key=lambda item: item["game_id"])
+    if len(eligible_ids) + len(excluded_games) != len(result.scoped_games):
+        raise UtilityError(
+            "metadata_export_not_ready",
+            "The metadata gate produced an inconsistent eligibility ledger.",
+        )
+    scoped = len(result.scoped_games)
+    eligible = len(eligible_ids)
+    excluded = len(excluded_games)
+    coverage = "partial" if excluded else "complete"
+    reason_counts: dict[str, int] = {}
+    for item in excluded_games:
+        reason_counts[item["reason"]] = reason_counts.get(item["reason"], 0) + 1
+    payload = {
+        "format": "matchbraid-metadata-activation-export-v2",
+        "records_digest": records_digest,
+        "eligible_game_ids": eligible_ids,
+        "excluded_games": excluded_games,
+        "records": records,
+    }
+    encoded = (json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
     if len(encoded) > args.max_output_bytes:
         raise UtilityError("output_size_limit_reached", "The activation export exceeds the output limit.")
     descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -639,6 +672,7 @@ def _run_metadata_export(args: argparse.Namespace) -> tuple[dict[str, Any], int]
     return {
         "status": "created",
         "attestation_digest": result.attestation_digest,
+        "records_digest": records_digest,
         "coverage_status": coverage,
         "scoped_game_count": scoped,
         "eligible_game_count": eligible,

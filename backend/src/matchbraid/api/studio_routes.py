@@ -59,7 +59,11 @@ def generate(
     service: StudioServiceDep,
 ) -> Envelope[StudioGenerationResult]:
     if body.base_spec is not None:
-        base_validation, _ = validate_workspace(body.base_spec.model_dump(mode="json"), request.app.state.registry)
+        base_validation, _ = validate_workspace(
+            body.base_spec.model_dump(mode="json"),
+            request.app.state.registry,
+            data_mode=request.app.state.data_mode,
+        )
         if base_validation.status == "invalid" or body.base_spec.workspace.game != body.game:
             raise AppError(
                 422,

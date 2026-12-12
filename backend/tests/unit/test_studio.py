@@ -8,6 +8,9 @@ from unittest.mock import patch
 import pytest
 
 from matchbraid.registries import default_registry
+from matchbraid.studio.contracts import StudioModelResponse
+from matchbraid.studio.live_eval import EVALUATION_CASES, run_evaluation
+from matchbraid.studio.live_eval import main as live_eval_main
 from matchbraid.studio.providers import (
     OPENAI_CHAT_COMPLETIONS,
     OpenAIProvider,
@@ -20,7 +23,7 @@ from matchbraid.studio.providers import (
     StudioSessionLimitError,
     StudioTimeoutError,
 )
-from matchbraid.studio.service import StudioService
+from matchbraid.studio.service import StudioService, _strict_schema
 from matchbraid.studio.testing import DeterministicStudioProvider
 from matchbraid.workspaces.predefined import load_predefined_tools
 from matchbraid.workspaces.spec import DraftScenario, ScenarioGame
@@ -262,3 +265,115 @@ def test_openai_provider_uses_structured_output_and_keeps_key_out_of_payload() -
     user_content = json.loads(payload["messages"][1]["content"])
     assert user_content["game"] == "lol"
     assert result.usage.total_tokens == 18
+
+
+def test_strict_schema_preserves_property_names_and_uses_openai_subset() -> None:
+    schema = _strict_schema(StudioModelResponse.model_json_schema())
+    workspace = schema["$defs"]["StudioWorkspaceDraft"]
+    assert "title" in workspace["properties"]
+    assert set(workspace["required"]) == set(workspace["properties"])
+
+    def walk(value: Any, *, properties_map: bool = False) -> None:
+        if isinstance(value, dict):
+            if not properties_map:
+                assert "const" not in value
+                assert "default" not in value
+            if "properties" in value:
+                assert value["additionalProperties"] is False
+                assert set(value["required"]) == set(value["properties"])
+            for key, child in value.items():
+                walk(child, properties_map=key == "properties")
+        elif isinstance(value, list):
+            for child in value:
+                walk(child, properties_map=properties_map)
+
+    walk(schema)
+
+
+def test_openai_provider_rejects_non_stop_completion() -> None:
+    response_body = json.dumps(
+        {
+            "choices": [
+                {
+                    "finish_reason": "length",
+                    "message": {"content": "{}"},
+                }
+            ]
+        }
+    ).encode("utf-8")
+
+    class FakeResponse(io.BytesIO):
+        def __enter__(self) -> FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    provider = OpenAIProvider(
+        api_key="test-key",
+        model="gpt-4o-mini",
+        timeout_seconds=1,
+        max_output_tokens=256,
+        max_output_bytes=4096,
+    )
+    request = ProviderRequest(
+        intent="Create a workspace",
+        game="lol",
+        manifest={},
+        base_workspace=None,
+        response_schema={"type": "object", "properties": {}},
+    )
+    with (
+        patch("matchbraid.studio.providers.urlopen", lambda *args, **kwargs: FakeResponse(response_body)),
+        pytest.raises(StudioMalformedOutputError),
+    ):
+        provider.generate(request)
+
+
+def test_live_evaluation_suite_dry_run_is_synthetic_and_covers_five_cases() -> None:
+    assert len(EVALUATION_CASES) == 5
+    assert sum(case.expectation == "unsupported" for case in EVALUATION_CASES) == 1
+    assert sum(case.revision_of is not None for case in EVALUATION_CASES) == 1
+    service, _ = _service()
+    report = run_evaluation(service)
+    assert report["ok"] is True, report
+    assert report["data_mode"] == "synthetic"
+    assert [case["case_id"] for case in report["cases"]] == [
+        "usage-overview",
+        "pick-ban-counts",
+        "filtered-usage",
+        "unsupported-historical",
+        "revision",
+    ]
+    assert report["cases"][3]["actual"] == "unsupported"
+    assert report["cases"][4]["revision_of"] == "filtered-usage"
+    assert all(case["candidate_digest"] is None for case in report["cases"] if case["expected"] == "unsupported")
+    assert report["usage"]["total_tokens"] > 0
+
+
+def test_session_token_limit_is_enforced_after_usage() -> None:
+    service = StudioService(
+        registry=default_registry(),
+        provider=DeterministicStudioProvider(),
+        max_requests_per_session=10,
+        max_tokens_per_session=100,
+    )
+    first = service.generate(
+        intent="Create a champion usage workspace",
+        game="lol",
+        session_id="e" * 32,
+        base_spec=None,
+    )
+    assert first.usage is not None
+    with pytest.raises(StudioSessionLimitError):
+        service.generate(
+            intent="Create another champion usage workspace",
+            game="lol",
+            session_id="e" * 32,
+            base_spec=None,
+        )
+
+
+def test_live_evaluation_cli_refuses_without_owner_authorization(capsys: Any) -> None:
+    assert live_eval_main([]) == 2
+    assert "Refusing paid evaluation" in capsys.readouterr().err

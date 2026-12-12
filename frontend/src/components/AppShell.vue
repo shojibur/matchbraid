@@ -28,6 +28,17 @@ const connectionStatus = {
   offline: { tone: 'error', label: 'API unreachable' },
 } as const
 const aiDisabled = computed(() => connection.system?.runtime_ai.status === 'disabled')
+const modeBanner = computed(() =>
+  connection.system?.data_mode === 'grid_metadata'
+    ? {
+        label: 'Metadata mode · owner-attested validated metadata only',
+        testId: 'metadata-mode-banner',
+      }
+    : {
+        label: 'Synthetic mode · development data only, no real GRID records',
+        testId: 'synthetic-mode-banner',
+      },
+)
 </script>
 
 <template>
@@ -55,9 +66,9 @@ const aiDisabled = computed(() => connection.system?.runtime_ai.status === 'disa
         data-testid="runtime-status"
       >
         <StatusIndicator
-          tone="warning"
-          label="Synthetic mode · development data only, no real GRID records"
-          data-testid="synthetic-mode-banner"
+          :tone="connection.system?.data_mode === 'grid_metadata' ? 'neutral' : 'warning'"
+          :label="modeBanner.label"
+          :data-testid="modeBanner.testId"
         />
         <StatusIndicator
           :tone="connectionStatus[connection.state].tone"

@@ -3,12 +3,14 @@
 The application never reads the GRID CSVs itself. It accepts two external artifacts produced by
 `tools.grid_validation`: the normalized export and the owner attestation. The loader verifies the
 attestation policy/statement and source digests, recomputes the adapter's dataset-version binding,
-and derives excluded-game coverage before the application can enter `grid_metadata` mode.
+verifies the normalized-records digest and eligibility/exclusion ledger against the final dataset
+assessment, and derives coverage before the application can enter `grid_metadata` mode.
 """
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 from dataclasses import dataclass
@@ -18,6 +20,7 @@ from typing import Any, Literal
 
 from matchbraid.analytics.grid_metadata import GridMetadataRecordError, load_grid_metadata_records
 from matchbraid.analytics.lol_draft import DraftDataset
+from matchbraid.analytics.lol_usage import assess_usage_dataset
 
 METADATA_GATE_VERSION = "metadata-usage-gate-v2"
 METADATA_POLICY_VERSION = "lol-metadata-usage-v1"
@@ -27,10 +30,12 @@ ATTESTATION_STATEMENT = (
     "participation and five-player roster-completeness policy for this exact source snapshot."
 )
 METADATA_DATASET_ID = "grid-lol-champion-usage"
+ACTIVATION_EXPORT_FORMAT = "matchbraid-metadata-activation-export-v2"
 MAX_ACTIVATION_EXPORT_BYTES = 64 * 1024 * 1024
 MAX_ATTESTATION_BYTES = 64 * 1024
 _REQUIRED_DIGEST_FILES = frozenset({"series.csv", "teams.csv", "characters.csv", "games.csv", "rosters.csv"})
 _HEX_DIGEST = re.compile(r"^[a-f0-9]{64}$")
+_SHA256_DIGEST = re.compile(r"^sha256:[a-f0-9]{64}$")
 
 
 class MetadataActivationError(ValueError):
@@ -47,6 +52,7 @@ class MetadataActivation:
     attestation_digest: str
     metadata_digests: dict[str, str]
     coverage_status: Literal["complete", "partial"]
+    records_digest: str
     scoped_game_count: int
     eligible_game_count: int
     excluded_game_count: int
@@ -94,6 +100,12 @@ def _attestation_digest(attestation: dict[str, Any]) -> str:
         "sha256:"
         + hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     )
+
+
+def activation_records_digest(records: dict[str, Any]) -> str:
+    """Deterministic digest of the normalized records, independent of envelope serialization."""
+    canonical = json.dumps(records, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _expected_dataset_version(metadata_digests: dict[str, str], attestation_digest: str) -> str:
@@ -172,15 +184,32 @@ def load_metadata_activation(
         max_bytes=MAX_ATTESTATION_BYTES,
     )
     try:
-        records = json.loads(export_file.read_text(encoding="utf-8"))
+        export = json.loads(export_file.read_text(encoding="utf-8"))
         raw_attestation = json.loads(attestation_file.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise MetadataActivationError("activation_invalid") from error
     attestation = _validate_attestation(raw_attestation)
     attestation_digest = _attestation_digest(attestation)
 
+    expected_export_keys = {
+        "format",
+        "records_digest",
+        "eligible_game_ids",
+        "excluded_games",
+        "records",
+    }
+    if not isinstance(export, dict) or set(export) != expected_export_keys:
+        raise MetadataActivationError("activation_invalid")
+    if export["format"] != ACTIVATION_EXPORT_FORMAT:
+        raise MetadataActivationError("activation_invalid")
+    records_digest = export["records_digest"]
+    if not isinstance(records_digest, str) or not _SHA256_DIGEST.fullmatch(records_digest):
+        raise MetadataActivationError("activation_records_digest_invalid")
+    records = export["records"]
     if not isinstance(records, dict):
         raise MetadataActivationError("activation_invalid")
+    if not hmac.compare_digest(activation_records_digest(records), records_digest):
+        raise MetadataActivationError("activation_records_digest_mismatch")
     if records.get("dataset_id") != METADATA_DATASET_ID:
         raise MetadataActivationError("activation_dataset_invalid")
     expected_version = _expected_dataset_version(attestation["metadata_digests"], attestation_digest)
@@ -188,23 +217,48 @@ def load_metadata_activation(
         raise MetadataActivationError("activation_dataset_binding_invalid")
     try:
         dataset = load_grid_metadata_records(records)
+        assessments = assess_usage_dataset(dataset)
     except GridMetadataRecordError as error:
         raise MetadataActivationError("activation_dataset_invalid") from error
     if dataset.dataset_id != METADATA_DATASET_ID or dataset.dataset_version != expected_version:
         raise MetadataActivationError("activation_dataset_binding_invalid")
 
-    reason_counts: dict[str, int] = {}
-    excluded = 0
-    for game in dataset.games:
-        reasons = game.usage_exclusion_reasons
-        if reasons:
-            excluded += 1
-            for reason in set(reasons):
-                reason_counts[reason] = reason_counts.get(reason, 0) + 1
-    scoped = len(dataset.games)
+    expected_eligible = sorted(assessment.game_id for assessment in assessments if assessment.exclusion_reason is None)
+    expected_excluded = [
+        {"game_id": assessment.game_id, "reason": str(assessment.exclusion_reason)}
+        for assessment in sorted(assessments, key=lambda item: item.game_id)
+        if assessment.exclusion_reason is not None
+    ]
+    raw_eligible = export["eligible_game_ids"]
+    raw_excluded = export["excluded_games"]
+    if (
+        not isinstance(raw_eligible, list)
+        or any(not isinstance(game_id, str) for game_id in raw_eligible)
+        or not isinstance(raw_excluded, list)
+        or any(
+            not isinstance(item, dict)
+            or set(item) != {"game_id", "reason"}
+            or not isinstance(item["game_id"], str)
+            or not isinstance(item["reason"], str)
+            or not item["reason"]
+            for item in raw_excluded
+        )
+    ):
+        raise MetadataActivationError("activation_exclusion_ledger_invalid")
+    if raw_eligible != expected_eligible:
+        raise MetadataActivationError("activation_eligibility_ledger_mismatch")
+    if raw_excluded != expected_excluded:
+        raise MetadataActivationError("activation_exclusion_ledger_mismatch")
+
+    excluded = len(expected_excluded)
+    scoped = len(assessments)
     eligible = scoped - excluded
     if eligible < 1:
         raise MetadataActivationError("activation_no_eligible_games")
+    reason_counts: dict[str, int] = {}
+    for item in expected_excluded:
+        reason = item["reason"]
+        reason_counts[reason] = reason_counts.get(reason, 0) + 1
     coverage: Literal["complete", "partial"] = "partial" if excluded else "complete"
 
     return MetadataActivation(
@@ -212,6 +266,7 @@ def load_metadata_activation(
         attestation_digest=attestation_digest,
         metadata_digests=dict(attestation["metadata_digests"]),
         coverage_status=coverage,
+        records_digest=records_digest,
         scoped_game_count=scoped,
         eligible_game_count=eligible,
         excluded_game_count=excluded,

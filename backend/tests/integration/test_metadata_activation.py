@@ -8,13 +8,17 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 
+from matchbraid.analytics.grid_metadata import load_grid_metadata_records
 from matchbraid.analytics.grid_metadata_activation import (
+    ACTIVATION_EXPORT_FORMAT,
     ATTESTATION_FORMAT,
     ATTESTATION_STATEMENT,
     METADATA_DATASET_ID,
     METADATA_GATE_VERSION,
     METADATA_POLICY_VERSION,
+    activation_records_digest,
 )
+from matchbraid.analytics.lol_usage import assess_usage_dataset
 from matchbraid.config import ConfigError, Settings
 from matchbraid.main import create_app
 
@@ -71,7 +75,7 @@ def _digest(value: object) -> str:
     )
 
 
-def _write_activation(tmp_path: Path, *, excluded: bool = False) -> tuple[Path, Path]:
+def _write_activation(tmp_path: Path, *, excluded: bool = False, final_exclusion: bool = False) -> tuple[Path, Path]:
     metadata_digests = {
         name: hashlib.sha256(name.encode("utf-8")).hexdigest()
         for name in ("series.csv", "teams.csv", "characters.csv", "games.csv", "rosters.csv")
@@ -101,6 +105,22 @@ def _write_activation(tmp_path: Path, *, excluded: bool = False) -> tuple[Path, 
             }
             for entry in list(records["roster_entries"])
         )
+    if final_exclusion:
+        final_game = dict(records["games"][0])
+        final_game["game_id"] = "grid-game-2"
+        final_game["game_number"] = 2
+        final_game["finished"] = False
+        final_game["exclusion_reasons"] = []
+        records["games"].append(final_game)
+        records["roster_entries"].extend(
+            {
+                **entry,
+                "game_id": "grid-game-2",
+                "game_number": 2,
+                "source_ref": f"grid-roster:final-{entry['team_id']}-{entry['player_id']}",
+            }
+            for entry in list(records["roster_entries"])
+        )
     version_digest = hashlib.sha256(
         json.dumps(
             {
@@ -114,15 +134,29 @@ def _write_activation(tmp_path: Path, *, excluded: bool = False) -> tuple[Path, 
         ).encode("utf-8")
     ).hexdigest()[:16]
     records["dataset_version"] = f"grid-metadata-usage-{version_digest}"
+    assessments = assess_usage_dataset(load_grid_metadata_records(records))
+    eligible_ids = sorted(item.game_id for item in assessments if item.exclusion_reason is None)
+    excluded_games = [
+        {"game_id": item.game_id, "reason": str(item.exclusion_reason)}
+        for item in sorted(assessments, key=lambda item: item.game_id)
+        if item.exclusion_reason is not None
+    ]
+    export = {
+        "format": ACTIVATION_EXPORT_FORMAT,
+        "records_digest": activation_records_digest(records),
+        "eligible_game_ids": eligible_ids,
+        "excluded_games": excluded_games,
+        "records": records,
+    }
     export_path = tmp_path / "metadata-activation-export.json"
     attestation_path = tmp_path / "attestation.json"
-    export_path.write_text(json.dumps(records), encoding="utf-8")
+    export_path.write_text(json.dumps(export), encoding="utf-8")
     attestation_path.write_text(json.dumps(attestation), encoding="utf-8")
     return export_path, attestation_path
 
 
-def _settings(tmp_path: Path, *, excluded: bool = False) -> Settings:
-    export, attestation = _write_activation(tmp_path, excluded=excluded)
+def _settings(tmp_path: Path, *, excluded: bool = False, final_exclusion: bool = False) -> Settings:
+    export, attestation = _write_activation(tmp_path, excluded=excluded, final_exclusion=final_exclusion)
     return Settings.from_env(
         {
             "MATCHBRAID_APP_DB": str(tmp_path / "state" / "app.sqlite"),
@@ -244,12 +278,73 @@ def test_metadata_activation_preserves_excluded_game_coverage(tmp_path: Path) ->
         }
 
 
+def test_metadata_activation_uses_final_dataset_assessment_for_eligibility(tmp_path: Path) -> None:
+    with _client(_settings(tmp_path, final_exclusion=True)) as client:
+        datasets = _success(client.get("/api/v1/datasets/status", params={"game": "lol"}))
+        assert datasets[0]["status"] == "partial"
+        assert "game_not_finished" in datasets[0]["integrity_issue_categories"]
+        workspace = _create_usage_workspace(client)
+        result = _success(
+            client.post(
+                "/api/v1/queries",
+                json={
+                    "workspace_id": workspace["id"],
+                    "revision": workspace["revision"],
+                    "spec_digest": workspace["content_digest"],
+                    "instance_id": "usage-table",
+                    "filters": {},
+                },
+            )
+        )
+        sample = result["result"]["sample"]
+        assert sample["eligible_game_count"] == 1
+        assert sample["excluded_game_count"] == 1
+        assert {item["code"] for item in sample["exclusion_reasons"]} == {"game_not_finished"}
+        evidence = _success(client.get(f"/api/v1/evidence/{result['evidence_ref']}"))
+        statuses = {item["status"] for item in evidence["source_references"]}
+        assert statuses == {"eligible", "excluded"}
+
+
+def test_metadata_activation_rejects_modified_champion_assignments(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    export_path = settings.metadata_export
+    assert export_path is not None
+    payload = json.loads(export_path.read_text(encoding="utf-8"))
+    payload["records"]["roster_entries"][0]["champion_id"] = "grid-ch-10"
+    export_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ConfigError, match="metadata activation"):
+        create_app(settings)
+
+
+def test_metadata_activation_rejects_incorrect_exclusion_ledger(tmp_path: Path) -> None:
+    settings = _settings(tmp_path, excluded=True)
+    export_path = settings.metadata_export
+    assert export_path is not None
+    payload = json.loads(export_path.read_text(encoding="utf-8"))
+    payload["excluded_games"] = []
+    export_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ConfigError, match="metadata activation"):
+        create_app(settings)
+
+
+def test_metadata_activation_rejects_eligibility_inconsistency(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    export_path = settings.metadata_export
+    assert export_path is not None
+    payload = json.loads(export_path.read_text(encoding="utf-8"))
+    payload["records"]["games"][0]["finished"] = False
+    payload["records_digest"] = activation_records_digest(payload["records"])
+    export_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ConfigError, match="metadata activation"):
+        create_app(settings)
+
+
 def test_metadata_activation_rejects_stale_or_mismatched_attestation(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     export_path = settings.metadata_export
     assert export_path is not None
     payload = json.loads(export_path.read_text(encoding="utf-8"))
-    payload["dataset_version"] = "grid-metadata-usage-" + "0" * 16
+    payload["records"]["dataset_version"] = "grid-metadata-usage-" + "0" * 16
     export_path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ConfigError, match="metadata activation"):
         create_app(settings)

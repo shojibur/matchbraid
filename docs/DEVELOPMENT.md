@@ -111,6 +111,8 @@ M8A local results (2026-12-12): backend 262 passed; Ruff, format, and strict myp
 
 M3E local results (2026-12-12): backend 270 passed, Ruff/format/mypy clean; discovery utility 83 passed; frontend 65 passed with typecheck/lint/build; Playwright 9 passed. Added the fail-closed `grid_metadata` runtime integration, external activation export command, source-bound attestation revalidation, mode-isolated persistence, and source/presentation finding-instance verification. A synthetic-only owner workflow exercised report → attestation → export → runtime load; real activation remains owner-blocked. Docker Compose was healthy at migration `0003`; the production backend image also served `grid_metadata` from that synthetic fixture with only 2/29 capabilities available and synthetic mode disabled. The documented demo works in the `uv` development environment; the production image was verified to lack TestClient's HTTP transport, so demo initialization is development-only.
 
+M5C local results (2026-12-12): backend 279 passed, Ruff/format/mypy clean; discovery utility 83 passed; frontend 67 passed with typecheck/lint/build; Playwright 9 passed. Activation exports now carry a deterministic content digest and an eligibility/exclusion ledger checked against the final dataset assessment; regression tests cover modified champion assignments, incorrect ledgers, and eligibility inconsistencies. Metadata-mode labels and deterministic Studio descriptions are mode-aware. Studio's OpenAI schema conversion and non-stop/refusal handling were reviewed against the current official contract, and a five-request synthetic live evaluation suite is ready but was not executed. No paid API request or real GRID activation occurred.
+
 [`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. The owner reported that all five jobs passed on GitHub for M1 commit `4cb338a`; M2 changes have not run on GitHub. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 
 ## 5. Milestones
@@ -208,7 +210,25 @@ Run from the repository root with an authorized external GRID checkout. Keep eve
    cd backend && uv run --frozen matchbraid-api
    ```
 
-The export is the adapter's normalized records (not raw CSVs). The runtime independently rechecks the export/attestation pair, source digests, policy statement, adapter dataset-version binding, coverage counts, and external non-symlink file bounds (64 MiB export, 64 KiB attestation).
+The export is a versioned integrity envelope around the adapter's normalized records (not raw CSVs). It carries a deterministic `records_digest` plus the exact eligible-game and excluded-game ledger. The runtime recomputes the digest, rejects modified records or ledger mismatches, and derives eligibility/coverage from the same final dataset assessment used by analytical Evidence DNA. It also rechecks the export/attestation pair, source digests, policy statement, adapter dataset-version binding, and external non-symlink file bounds (64 MiB export, 64 KiB attestation). Regenerate any pre-M5C export; the envelope is required and the older plain-records form is rejected.
+
+### Owner-authorized live Studio evaluation (M5C)
+
+The OpenAI provider uses the current Chat Completions Structured Outputs contract (`json_schema`, `strict`, `max_completion_tokens`, `store=false`). Its schema conversion preserves properties named `title`/`default`, converts single-value `const` schemas to one-item `enum`s, requires all object properties, and rejects non-`stop` completions/refusals. Candidate validation, game consistency, capability gating, sanitized revision payloads, timeout/malformed handling, and per-session request/token limits remain server-side. No raw analytical records are sent.
+
+A five-request synthetic evaluation suite covers usage overview, pick/ban counts, filtered usage, an unsupported historical-bans request, and one follow-up revision. It is a dry-run-tested module, not a CI job. It refuses to run without both explicit owner authorization and the paid-request flag:
+
+```bash
+cd backend
+export MATCHBRAID_AI_API_KEY="<owner API key>"
+export MATCHBRAID_AI_MODEL="gpt-4o-mini"
+export MATCHBRAID_LIVE_EVAL_AUTHORIZED=owner-authorized
+uv run --frozen python -m matchbraid.studio.live_eval --confirm-paid-api
+```
+
+The command forces `MATCHBRAID_DATA_MODE=synthetic`, clears metadata activation paths, uses `MATCHBRAID_AI_PROVIDER=openai`, requires five of the default 20 requests and 50,000 session tokens, and prints a bounded JSON summary. Defaults are `MATCHBRAID_AI_TIMEOUT_SECONDS=20`, `MATCHBRAID_AI_MAX_OUTPUT_TOKENS=4096`, `MATCHBRAID_AI_MAX_OUTPUT_BYTES=262144`, and `MATCHBRAID_AI_MAX_INTENT_CHARS=4000`. It makes five paid requests when authorized; no paid request has been executed.
+
+At the verified 2026-12-12 `gpt-4o-mini` standard rate of $0.15/M input tokens and $0.60/M output tokens, the current manifest (~2.3k tokens per request) gives a typical estimate of roughly **$0.005-0.006** for the suite. A conservative budget using 4,096 output tokens for every request is about **$0.015** plus tokenization/retry variance. The report includes actual token usage and an estimated cost when the model is `gpt-4o-mini`.
 
 ### Proposed pick/ban-specific gate (owner approval required)
 
