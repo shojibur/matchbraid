@@ -14,7 +14,7 @@ from .paths import UtilityError
 _SAFE_TOKEN = re.compile(r"^[a-z0-9_:-]{1,80}$")
 _ALLOWED_CATEGORIES = frozenset(
     """
-    authorization_confirmation_required attestation_review_required attestation_source_failed candidate_limit_reached character_reference_incomplete
+    authorization_confirmation_required attestation_review_required attestation_source_failed attestation_source_mismatch attestation_source_stale candidate_limit_reached character_reference_incomplete
     data_directory_unavailable data_path_inside_project decompression_failed decompressor_unavailable
     draft_actions_element_schema_unresolved draft_character_reference_unresolved draft_completeness_unverified
     draft_count_configuration_incomplete draft_event_state_reconciliation_unresolved draft_expected_count_mismatch
@@ -31,7 +31,7 @@ _ALLOWED_CATEGORIES = frozenset(
     game_end_window_mismatch game_metadata_missing game_series_join_unresolved game_start_reference_unresolved
     incomplete_feed_session incomplete_game_window invalid_decompressor invalid_edge_case invalid_file_limit
     invalid_limit invalid_series_identity invalid_series_limit invalid_series_selection invalid_session_metadata
-    metadata_encoding_unresolved metadata_parse_failed metadata_read_failed metadata_schema_unresolved
+    metadata_encoding_unresolved metadata_export_not_ready metadata_parse_failed metadata_read_failed metadata_schema_unresolved
     metadata_session_count_unresolved metadata_session_not_eligible game_title_unresolved character_title_unresolved
     missing_or_duplicate_game_identity
     missing_session_metadata multiple_feed_sessions multiple_metadata_sessions nested_game_window no_series_selected

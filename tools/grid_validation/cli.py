@@ -14,6 +14,7 @@ from typing import Any
 from . import __version__
 from .feed import FeedValidation, validate_feed
 from .metadata import MetadataInventory, SeriesCandidate, load_inventory, select_candidates
+from .metadata_adapter import build_normalized_usage
 from .metadata_gate import (
     ATTESTATION_FORMAT,
     ATTESTATION_STATEMENT,
@@ -122,6 +123,25 @@ def _parser() -> argparse.ArgumentParser:
         "--confirm-review",
         action="store_true",
         help="Confirm the restricted report and every exclusion were reviewed locally.",
+    )
+
+    metadata_export = subparsers.add_parser("metadata-export")
+    metadata_export.add_argument(
+        "--data-dir", help=f"External GRID repository (default: STL_DATA_DIR or {DEFAULT_DATA_DIR})."
+    )
+    metadata_export.add_argument("--confirm-data-authorization", action="store_true")
+    metadata_export.add_argument("--min-free-bytes", type=_positive, default=20 * GIB)
+    metadata_export.add_argument("--max-metadata-file-bytes", type=_positive, default=64 * MIB)
+    metadata_export.add_argument("--max-output-bytes", type=_positive, default=64 * MIB)
+    metadata_export.add_argument(
+        "--policy-attestation",
+        required=True,
+        help="External owner attestation created after reviewing the restricted report.",
+    )
+    metadata_export.add_argument(
+        "--output",
+        required=True,
+        help="New external path for the runtime metadata activation export.",
     )
     return parser
 
@@ -444,8 +464,13 @@ def _run_metadata_validation(args: argparse.Namespace) -> tuple[Any, dict[str, A
 
 
 def _external_file(path_value: str, *, data_root: Path, must_exist: bool) -> Path:
-    resolved = Path(path_value).expanduser().resolve()
+    candidate = Path(path_value).expanduser()
+    if candidate.is_symlink():
+        raise UtilityError("report_location_invalid", "Provide a regular external file.")
+    resolved = candidate.resolve()
     project_root = Path(__file__).resolve().parents[2]
+    if any(part.lower() in {".junie", ".air"} for part in resolved.parts):
+        raise UtilityError("report_location_forbidden", "Use a path outside AI context directories.")
     for root in (project_root.resolve(), data_root.resolve()):
         if resolved == root or resolved.is_relative_to(root):
             raise UtilityError("report_location_forbidden", "Use a path outside the project and data roots.")
@@ -455,6 +480,41 @@ def _external_file(path_value: str, *, data_root: Path, must_exist: bool) -> Pat
     elif resolved.exists():
         raise UtilityError("report_location_forbidden", "The output path must not already exist.")
     return resolved
+
+
+def _assert_report_matches_current_source(
+    report: dict[str, Any], paths: Any, *, max_metadata_bytes: int
+) -> tuple[Any, Any]:
+    policy = replace(DEFAULT_METADATA_POLICY)
+    result = load_and_validate_metadata(paths, max_metadata_bytes=max_metadata_bytes, policy=policy)
+    if result.status == "failed" or not result.eligible_games:
+        raise UtilityError(
+            "attestation_source_failed",
+            "Resolve dataset-level failures and retain at least one eligible game before attesting.",
+        )
+    if report.get("metadata_digests") != result.metadata_digests:
+        raise UtilityError(
+            "attestation_source_stale",
+            "The reviewed report does not match the current metadata source digests.",
+        )
+    current = result.to_report()
+    for field in (
+        "format",
+        "gate_version",
+        "policy_version",
+        "schema_status",
+        "coverage_status",
+        "row_counts",
+        "scoped_games",
+        "eligible_game_ids",
+        "usage_records",
+    ):
+        if report.get(field) != current.get(field):
+            raise UtilityError(
+                "attestation_source_mismatch",
+                "The reviewed report's exclusions or eligible games do not match the current source.",
+            )
+    return result, policy
 
 
 def _run_metadata_attestation(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
@@ -476,15 +536,16 @@ def _run_metadata_attestation(args: argparse.Namespace) -> tuple[dict[str, Any],
         raise UtilityError("report_location_invalid", "Provide a metadata restricted report.")
     if report.get("status") == "failed":
         raise UtilityError("attestation_source_failed", "Resolve dataset-level failures before attesting.")
-    digests = report.get("metadata_digests")
-    if not isinstance(digests, dict) or not digests:
-        raise UtilityError("report_location_invalid", "The report has no source digests.")
+    _, policy = _assert_report_matches_current_source(
+        report, paths, max_metadata_bytes=args.max_metadata_file_bytes
+    )
+    digests = report["metadata_digests"]
     output = _external_file(args.output, data_root=paths.root, must_exist=False)
     if not output.parent.is_dir():
         raise UtilityError("report_location_invalid", "The output parent directory does not exist.")
     attestation = MetadataPolicyAttestation(
         format=ATTESTATION_FORMAT,
-        policy_version=str(report.get("policy_version") or DEFAULT_METADATA_POLICY.policy_version),
+        policy_version=policy.policy_version,
         metadata_digests={str(key): str(value) for key, value in digests.items()},
         reviewed_by=args.reviewer,
         reviewed_at=datetime.now(timezone.utc).isoformat(),
@@ -506,6 +567,83 @@ def _run_metadata_attestation(args: argparse.Namespace) -> tuple[dict[str, Any],
     return {
         "status": "created",
         "attestation_digest": _attestation_digest(attestation),
+    }, 0
+
+
+def _run_metadata_export(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    _require_authorization(args)
+    paths = resolve_data_paths(args.data_dir)
+    check_storage(paths.root, args.min_free_bytes)
+    output = _external_file(args.output, data_root=paths.root, must_exist=False)
+    if not output.parent.is_dir():
+        raise UtilityError("report_location_invalid", "The output parent directory does not exist.")
+    policy = replace(DEFAULT_METADATA_POLICY)
+    result = load_and_validate_metadata(
+        paths,
+        max_metadata_bytes=args.max_metadata_file_bytes,
+        policy=policy,
+    )
+    if result.status == "failed":
+        raise UtilityError(
+            "metadata_export_not_ready",
+            "The current metadata source has dataset-level failures; no export was created.",
+        )
+    try:
+        attestation = load_attestation(
+            Path(args.policy_attestation),
+            project_root=Path(__file__).resolve().parents[2],
+            data_root=paths.root,
+            policy=policy,
+            metadata_digests=result.metadata_digests,
+        )
+    except MetadataAttestationError as exc:
+        raise UtilityError(
+            "metadata_export_not_ready",
+            "The owner attestation is missing, stale, or does not match the current source.",
+        ) from exc
+    apply_attestation(result, policy=policy, attestation=attestation)
+    if result.status != "passed" or not result.attestation_verified:
+        raise UtilityError(
+            "metadata_export_not_ready",
+            "The metadata gate is not passed with a verified owner attestation.",
+        )
+    normalized = build_normalized_usage(result)
+    if normalized.status != "ready" or normalized.records is None:
+        raise UtilityError(
+            "metadata_export_not_ready",
+            "The normalized metadata adapter did not produce an authorized dataset.",
+        )
+
+    excluded = 0
+    reason_counts: dict[str, int] = {}
+    games = normalized.records["games"]
+    for game in games:
+        reasons = game.get("exclusion_reasons", [])
+        if reasons:
+            excluded += 1
+            for reason in set(reasons):
+                reason_counts[reason] = reason_counts.get(reason, 0) + 1
+    scoped = len(games)
+    eligible = scoped - excluded
+    coverage = "partial" if excluded else "complete"
+    # The runtime binds these normalized records to the separate attestation by recomputing
+    # the adapter dataset version from the attested source digests.
+    encoded = (json.dumps(normalized.records, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    if len(encoded) > args.max_output_bytes:
+        raise UtilityError("output_size_limit_reached", "The activation export exceeds the output limit.")
+    descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(descriptor, encoded)
+    finally:
+        os.close(descriptor)
+    return {
+        "status": "created",
+        "attestation_digest": result.attestation_digest,
+        "coverage_status": coverage,
+        "scoped_game_count": scoped,
+        "eligible_game_count": eligible,
+        "excluded_game_count": excluded,
+        "excluded_game_reasons": dict(sorted(reason_counts.items())),
     }, 0
 
 
@@ -542,6 +680,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "metadata-attest":
             attestation_summary, exit_code = _run_metadata_attestation(args)
             print(json.dumps(attestation_summary, sort_keys=True, separators=(",", ":")))
+            return exit_code
+        if args.command == "metadata-export":
+            export_summary, exit_code = _run_metadata_export(args)
+            print(json.dumps(export_summary, sort_keys=True, separators=(",", ":")))
             return exit_code
         if args.command == "inventory":
             report, exit_code, report_dir = _run_inventory(args)

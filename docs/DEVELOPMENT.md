@@ -109,6 +109,8 @@ M7A local results (2026-12-12): backend 258 passed; Ruff, format, and strict myp
 
 M8A local results (2026-12-12): backend 262 passed; Ruff, format, and strict mypy clean; frontend 65 passed across 12 files, with type-check, lint, and production build passing; Playwright 9 passed. Added the explicit `python -m matchbraid.demo` fictional journey and captured browser screenshots under `.local/screenshots/m8a/`. On the local production-preview/headless-Chromium setup, workspace open p95 was 122 ms cold (n=5) and 281 ms warm (n=10), filter refresh p95 33 ms (n=10), and deterministic draft validation p95 7 ms (n=20), all within the proposed targets. These are local synthetic measurements, not representative-data benchmarks.
 
+M3E local results (2026-12-12): backend 270 passed, Ruff/format/mypy clean; discovery utility 83 passed; frontend 65 passed with typecheck/lint/build; Playwright 9 passed. Added the fail-closed `grid_metadata` runtime integration, external activation export command, source-bound attestation revalidation, mode-isolated persistence, and source/presentation finding-instance verification. A synthetic-only owner workflow exercised report → attestation → export → runtime load; real activation remains owner-blocked. Docker Compose was healthy at migration `0003`; the production backend image also served `grid_metadata` from that synthetic fixture with only 2/29 capabilities available and synthetic mode disabled. The documented demo works in the `uv` development environment; the production image was verified to lack TestClient's HTTP transport, so demo initialization is development-only.
+
 [`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. The owner reported that all five jobs passed on GitHub for M1 commit `4cb338a`; M2 changes have not run on GitHub. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 
 ## 5. Milestones
@@ -137,13 +139,76 @@ Each milestone must ship independently testable working functionality in synthet
 
 Never weaken validation, enlarge the sample, or relabel synthetic output to bypass the gate.
 
-### Metadata-specific activation gate (M3D, separate from event-backed drafts)
+### Metadata-specific activation gate (M3E, separate from event-backed drafts)
 
 The metadata metric has its own gate. Dataset-level structural/identity failures block execution. Reliably isolated game failures exclude only those games and remain in the normalized scope with categorized reasons and Evidence DNA coverage. Identical roster rows are collapsed as informational observations. The gate requires all five CSV schemas and source digests, consistent session/game/team/champion joins, explicit active/inactive participation and five-player completeness policy, no unresolved roster ambiguity, and at least one eligible game.
 
-Activation additionally requires an owner-issued attestation file matching `metadata-usage-gate-v2`, policy `lol-metadata-usage-v1`, and all five source digests. The attestation is created only after reviewing the external restricted report and its exclusions; it is not a command-line boolean. Only `lol.metadata.observed-champion-usage.v1` may be enabled by this gate, through the existing metric binding/query/renderer path. Draft metrics, historical bans, draft order, and the event-backed `grid` mode stay unavailable, and the event-backed `draftActions` gate is unchanged.
+Only `lol.metadata.observed-champion-usage.v1` may be enabled by this gate, through the existing registry, DuckDB binding, query, filter, WorkspaceSpec, renderer, and Evidence DNA path. Metadata mode loads only the validated export: draft metrics, historical bans, draft order, and event-backed `grid` mode remain unavailable, and the event-backed `draftActions` gate is unchanged. Synthetic fixtures are not loaded in metadata mode, workspaces/preparations are bound to their data mode, and the Studio provider receives the same static capability manifest without analytical records.
 
-**Current status:** the owner attestation has not been issued and the exclusions have not been owner-reconciled, so real metadata mode remains disabled. Synthetic metadata mode is active only with independently authored fixtures.
+**Current status:** the owner attestation has not been issued and the exclusions have not been owner-reconciled, so `MATCHBRAID_DATA_MODE=grid_metadata` is not authorized. Synthetic mode remains the default. The runtime path is implemented and fails closed on missing, stale, mismatched, or malformed activation artifacts.
+
+#### Owner-local reconciliation and activation
+
+Run from the repository root with an authorized external GRID checkout. Keep every report/artifact outside both the repository and GRID checkout, and outside AI-context directories such as `.junie` or `.air`; do not paste restricted contents into AI tools.
+
+1. Produce the review report (use new, nonexistent report/output paths):
+
+   ```bash
+   export STL_DATA_DIR=/absolute/path/to/grid-checkout
+   export MATCHBRAID_REVIEW_DIR=/absolute/path/outside/review-001
+   python3 -m tools.grid_validation metadata-validate \
+     --data-dir "$STL_DATA_DIR" \
+     --report-mode restricted \
+     --report-dir "$MATCHBRAID_REVIEW_DIR" \
+     --confirm-data-authorization \
+     --min-free-bytes 1073741824
+   ```
+
+   The pre-attestation command intentionally exits `1` when the only outstanding gate is owner review. Confirm the safe summary says `validation_status=needs_review` and `restricted_report_written=true`; stop on dataset failures or any other status. Open `$MATCHBRAID_REVIEW_DIR/restricted-report.json` locally. Review every dataset-level issue and every `scoped_games` entry whose `exclusion_reasons` is non-empty; reconcile those exclusions against `usage_records`, `eligible_game_ids`, source metadata, and the active/inactive plus five-player policy. Stop if any exclusion is unexplained or a dataset-level blocker remains. Do not attest from a stale report after any source change.
+
+2. Issue the source-bound attestation only after that review:
+
+   ```bash
+   python3 -m tools.grid_validation metadata-attest \
+     --data-dir "$STL_DATA_DIR" \
+     --report "$MATCHBRAID_REVIEW_DIR/restricted-report.json" \
+     --output "$MATCHBRAID_REVIEW_DIR/attestation.json" \
+     --reviewer "<owner name>" \
+     --confirm-review \
+     --confirm-data-authorization
+   ```
+
+   The command revalidates the current CSVs and refuses a report whose digests, exclusions, eligible games, usage records, gate version, or policy differ from the current source.
+
+3. Verify the attested gate, then export the runtime dataset (both new output paths must not exist):
+
+   ```bash
+   python3 -m tools.grid_validation metadata-validate \
+     --data-dir "$STL_DATA_DIR" \
+     --report-mode safe-summary-only \
+     --policy-attestation "$MATCHBRAID_REVIEW_DIR/attestation.json" \
+     --confirm-data-authorization \
+     --min-free-bytes 1073741824
+   python3 -m tools.grid_validation metadata-export \
+     --data-dir "$STL_DATA_DIR" \
+     --policy-attestation "$MATCHBRAID_REVIEW_DIR/attestation.json" \
+     --output "$MATCHBRAID_REVIEW_DIR/activation.json" \
+     --confirm-data-authorization \
+     --min-free-bytes 1073741824
+   ```
+
+   The verify command must report `validation_status=passed`, `policy_reviewed=true`, and `attestation_verified=true`. Excluded games remain in scope as partial coverage; an export with no eligible game is rejected.
+
+4. Only after those steps, activate explicitly in the owner's local runtime:
+
+   ```bash
+   export MATCHBRAID_DATA_MODE=grid_metadata
+   export MATCHBRAID_METADATA_EXPORT="$MATCHBRAID_REVIEW_DIR/activation.json"
+   export MATCHBRAID_METADATA_ATTESTATION="$MATCHBRAID_REVIEW_DIR/attestation.json"
+   cd backend && uv run --frozen matchbraid-api
+   ```
+
+The export is the adapter's normalized records (not raw CSVs). The runtime independently rechecks the export/attestation pair, source digests, policy statement, adapter dataset-version binding, coverage counts, and external non-symlink file bounds (64 MiB export, 64 KiB attestation).
 
 ### Proposed pick/ban-specific gate (owner approval required)
 

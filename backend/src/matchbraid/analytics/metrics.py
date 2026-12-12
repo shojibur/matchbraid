@@ -23,7 +23,12 @@ from matchbraid.analytics.lol_draft import (
     SortOrder,
 )
 from matchbraid.analytics.lol_usage import USAGE_EXCLUSION_DESCRIPTIONS, LolChampionUsageAnalytics
-from matchbraid.registries import EvidenceClassification, Registry
+from matchbraid.registries import DataMode, EvidenceClassification, Metric, Registry
+
+
+def _available_for_mode(metric: Metric, data_mode: DataMode) -> bool:
+    value = metric.availability.metadata if data_mode == "grid_metadata" else metric.availability.synthetic
+    return value == "available"
 
 
 @dataclass(frozen=True)
@@ -155,7 +160,11 @@ def lol_metadata_observed_usage(analytics: LolChampionUsageAnalytics) -> MetricI
             "Identical repeated roster rows are collapsed and counted once.",
         ),
         limitations=(
-            "Synthetic, independently authored records only; says nothing about real teams or GRID data.",
+            (
+                "Synthetic, independently authored records only; says nothing about real teams or GRID data."
+                if analytics.synthetic
+                else "Owner-attested GRID metadata only; no event feeds or reconstructed draft actions are read."
+            ),
             "Counts metadata-observed champion assignments, not draft picks, bans, proficiency, or future priority.",
             "Historical bans and draft order are unavailable.",
             "No rates, win probabilities, role attribution, or recommendations are calculated.",
@@ -173,33 +182,42 @@ def lol_metadata_observed_usage(analytics: LolChampionUsageAnalytics) -> MetricI
 
 
 def bind_implementations(
-    registry: Registry, implementations: list[MetricImplementation]
+    registry: Registry,
+    implementations: list[MetricImplementation],
+    *,
+    data_mode: DataMode = "synthetic",
 ) -> dict[str, MetricImplementation]:
     """Check each implementation against its registry definition and the game's dataset descriptor.
 
-    Implementations of metrics the registry does not mark available are not bound, so they can never
-    execute; every available metric must have an implementation.
+    Implementations of metrics the registry does not mark available in the active mode are not bound,
+    so they can never execute; every available metric must have an implementation. A metadata-mode
+    binding must use the validated non-synthetic metadata dataset and may not bind draft metrics.
     """
     bound: dict[str, MetricImplementation] = {}
     for implementation in implementations:
         metric = registry.metrics.get(implementation.metric_id)
         if metric is None or metric.version != implementation.version:
             raise MetricBindingError("metric_implementation_not_registered")
-        if metric.availability.synthetic != "available":
+        if not _available_for_mode(metric, data_mode):
             continue
-        descriptor = registry.dataset(metric.game)
+        descriptor = registry.dataset(metric.game, data_mode)
         if (descriptor.dataset_id, descriptor.dataset_version) != (
             implementation.dataset.dataset_id,
             implementation.dataset.dataset_version,
         ):
             raise MetricBindingError("metric_dataset_does_not_match_registry")
-        if not implementation.dataset.synthetic:
+        if data_mode == "synthetic" and not implementation.dataset.synthetic:
             raise MetricBindingError("non_synthetic_dataset_rejected")
+        if data_mode == "grid_metadata":
+            if implementation.dataset.synthetic:
+                raise MetricBindingError("synthetic_dataset_rejected_in_metadata_mode")
+            if implementation.metric_id != "lol.metadata.observed-champion-usage.v1":
+                raise MetricBindingError("metric_not_authorized_for_metadata_mode")
         if not set(implementation.filter_options()) <= set(metric.filter_kinds):
             raise MetricBindingError("filter_options_for_unsupported_kind")
         bound[implementation.metric_id] = implementation
     for metric in registry.metrics.values():
-        if metric.availability.synthetic == "available" and metric.metric_id not in bound:
+        if _available_for_mode(metric, data_mode) and metric.metric_id not in bound:
             raise MetricBindingError("available_metric_without_implementation")
     identities: dict[str, set[tuple[bool, str, str]]] = {}
     for implementation in bound.values():
@@ -216,4 +234,6 @@ def bind_implementations(
             raise MetricBindingError("mixed_data_modes")
         if len({(value[1], value[2]) for value in values}) > 1:
             raise MetricBindingError("mixed_dataset_identities")
+    if data_mode == "grid_metadata" and set(bound) != {"lol.metadata.observed-champion-usage.v1"}:
+        raise MetricBindingError("metadata_mode_requires_exactly_one_metric")
     return bound

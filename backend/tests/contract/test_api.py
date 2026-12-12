@@ -36,7 +36,7 @@ def assert_error(response: Any, status: int, code: str) -> dict[str, Any]:
 def test_health_readiness_and_system_status(client: TestClient) -> None:
     assert assert_success(client.get("/api/v1/health")) == {"status": "ok"}
     ready = assert_success(client.get("/api/v1/ready"))
-    assert ready == {"status": "ready", "database": "ok", "migration_revision": "0002"}
+    assert ready == {"status": "ready", "database": "ok", "migration_revision": "0003"}
 
     status = assert_success(client.get("/api/v1/system/status"))
     assert status["data_mode"] == "synthetic"

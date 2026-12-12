@@ -73,6 +73,7 @@ describe('Command Center', () => {
       version: '0.1.0',
       data_mode: 'synthetic',
       synthetic_mode: { status: 'enabled', reason: 'default_development_mode' },
+      metadata_mode: { status: 'disabled', reason: 'metadata_activation_gate_not_passed' },
       grid_mode: { status: 'disabled', reason: 'real_data_validation_gate_not_passed' },
       runtime_ai: { status: 'disabled', reason: 'runtime_ai_disabled_by_default' },
       registry_version: 'm1.1',

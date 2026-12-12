@@ -98,6 +98,8 @@ class SavedFinding(BaseModel):
     finding_id: WorkspaceId
     evidence_ref: Annotated[str, Field(pattern=r"^ev_[a-z0-9]{8,64}$")]
     kind: FindingKind
+    source_instance_id: LocalId | None = None
+    presentation_instance_id: LocalId | None = None
     title: Annotated[str, Field(min_length=1, max_length=160)]
     classification: EvidenceClassification
     note: Annotated[str, Field(max_length=4000)]
@@ -158,6 +160,7 @@ class PreparationSession(BaseModel):
     schema_version: Literal[1] = 1
     session_id: WorkspaceId
     revision: Annotated[int, Field(ge=1)]
+    data_mode: Literal["synthetic", "grid_metadata"] = "synthetic"
     game: GameId
     our_team: Annotated[str, Field(min_length=1, max_length=80)]
     opponent: Annotated[str, Field(min_length=1, max_length=80)]
@@ -187,6 +190,7 @@ class PreparationSummary(BaseModel):
 
     session_id: WorkspaceId
     revision: Annotated[int, Field(ge=1)]
+    data_mode: Literal["synthetic", "grid_metadata"] = "synthetic"
     game: GameId
     title: Annotated[str, Field(min_length=1, max_length=120)]
     our_team: Annotated[str, Field(min_length=1, max_length=80)]
@@ -250,7 +254,14 @@ class SaveFindingRequest(BaseModel):
     expected_revision: Annotated[int, Field(ge=1)]
     evidence_ref: Annotated[str, Field(pattern=r"^ev_[a-z0-9]{8,64}$")]
     workspace_id: WorkspaceId
-    instance_id: LocalId | None = None
+    instance_id: LocalId | None = Field(
+        default=None,
+        description=(
+            "Presentation component instance. The evidence source instance is always taken from "
+            "the server-side evidence record; only the validation-summary view of a rule assessment "
+            "may use a different presentation instance."
+        ),
+    )
     note: Annotated[str, Field(max_length=4000)] = ""
 
 

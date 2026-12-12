@@ -30,6 +30,7 @@ from sqlalchemy import (
     update,
 )
 
+from matchbraid.registries import DataMode
 from matchbraid.workspaces.spec import WorkspaceSpec, canonical_json, spec_digest
 
 metadata = MetaData()
@@ -43,6 +44,7 @@ workspaces = Table(
     Column("revision", Integer, nullable=False),
     Column("content_digest", String(71), nullable=False),
     Column("spec_json", Text, nullable=False),
+    Column("data_mode", String(16), nullable=False, server_default="synthetic"),
     Column("created_at", String(32), nullable=False),
     Column("updated_at", String(32), nullable=False),
 )
@@ -71,6 +73,7 @@ class StoredWorkspace:
     revision: int
     content_digest: str
     spec: WorkspaceSpec
+    data_mode: DataMode
     created_at: str
     updated_at: str
 
@@ -101,8 +104,9 @@ def _decode_cursor(cursor: str) -> tuple[str, str]:
 
 
 class WorkspaceStore:
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, *, data_mode: DataMode = "synthetic") -> None:
         self._engine = engine
+        self._data_mode = data_mode
 
     @staticmethod
     def _row_to_workspace(row: dict[str, object]) -> StoredWorkspace:
@@ -115,6 +119,7 @@ class WorkspaceStore:
             revision=int(str(row["revision"])),
             content_digest=str(row["content_digest"]),
             spec=spec,
+            data_mode="grid_metadata" if row["data_mode"] == "grid_metadata" else "synthetic",
             created_at=str(row["created_at"]),
             updated_at=str(row["updated_at"]),
         )
@@ -133,6 +138,7 @@ class WorkspaceStore:
                     revision=1,
                     content_digest=spec_digest(stored),
                     spec_json=canonical_json(stored.model_dump(mode="json")),
+                    data_mode=self._data_mode,
                     created_at=timestamp,
                     updated_at=timestamp,
                 )
@@ -141,7 +147,15 @@ class WorkspaceStore:
 
     def get(self, workspace_id: str) -> StoredWorkspace:
         with self._engine.connect() as connection:
-            row = connection.execute(select(workspaces).where(workspaces.c.id == workspace_id)).mappings().first()
+            row = (
+                connection.execute(
+                    select(workspaces).where(
+                        and_(workspaces.c.id == workspace_id, workspaces.c.data_mode == self._data_mode)
+                    )
+                )
+                .mappings()
+                .first()
+            )
         if row is None:
             raise WorkspaceNotFoundError
         return self._row_to_workspace(dict(row))
@@ -149,7 +163,7 @@ class WorkspaceStore:
     def list(
         self, *, game: str | None, query: str | None, page_size: int, cursor: str | None
     ) -> tuple[list[StoredWorkspace], str | None]:
-        statement = select(workspaces)
+        statement = select(workspaces).where(workspaces.c.data_mode == self._data_mode)
         if game is not None:
             statement = statement.where(workspaces.c.game == game)
         if query:

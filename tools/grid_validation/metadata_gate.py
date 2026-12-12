@@ -352,11 +352,16 @@ def load_attestation(
     policy: MetadataEligibilityPolicy,
     metadata_digests: dict[str, str],
 ) -> MetadataPolicyAttestation:
-    resolved = path.expanduser().resolve()
-    if not resolved.is_file() or resolved.is_symlink():
+    candidate = path.expanduser()
+    if candidate.is_symlink():
+        raise MetadataAttestationError("attestation_unavailable")
+    resolved = candidate.resolve()
+    if not resolved.is_file():
         raise MetadataAttestationError("attestation_unavailable")
     if resolved.stat().st_size > 64 * 1024:
         raise MetadataAttestationError("attestation_too_large")
+    if any(part.lower() in {".junie", ".air"} for part in resolved.parts):
+        raise MetadataAttestationError("attestation_location_forbidden")
     for root in (project_root.resolve(), data_root.resolve()):
         if resolved == root or resolved.is_relative_to(root):
             raise MetadataAttestationError("attestation_location_forbidden")

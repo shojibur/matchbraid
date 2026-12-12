@@ -10,6 +10,7 @@ artifacts. It does not enable AI, GRID, or real metadata mode.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from typing import Any
 
@@ -154,7 +155,11 @@ def _draft_scenarios() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def initialize_demo(settings: Settings) -> DemoResult:
-    app = create_app(settings)
+    # The demo is explicitly synthetic; it never activates or mixes with owner-attested metadata.
+    active_settings = settings.model_copy(
+        update={"data_mode": "synthetic", "metadata_export": None, "metadata_attestation": None}
+    )
+    app = create_app(active_settings)
     app.state.studio_service = StudioService(
         registry=app.state.registry,
         provider=DeterministicStudioProvider(),
@@ -378,7 +383,13 @@ def initialize_demo(settings: Settings) -> DemoResult:
 
 
 def main() -> None:
-    settings = Settings.from_env()
+    env = {
+        **os.environ,
+        "MATCHBRAID_DATA_MODE": "synthetic",
+        "MATCHBRAID_METADATA_EXPORT": "",
+        "MATCHBRAID_METADATA_ATTESTATION": "",
+    }
+    settings = Settings.from_env(env)
     try:
         result = initialize_demo(settings)
     except RuntimeError as error:

@@ -608,7 +608,7 @@ export interface components {
         };
         /**
          * Availability
-         * @description Per-mode availability. `grid` is never `available` while real GRID mode is gated.
+         * @description Per-mode availability. `grid` is never `available` while event-backed GRID mode is gated.
          */
         Availability: {
             /**
@@ -616,6 +616,12 @@ export interface components {
              * @enum {string}
              */
             grid: "unverified" | "unsupported";
+            /**
+             * Metadata
+             * @default unavailable
+             * @enum {string}
+             */
+            metadata: "available" | "unavailable" | "unsupported";
             /** Reason */
             reason: string;
             /**
@@ -877,9 +883,9 @@ export interface components {
             capability_coverage: components["schemas"]["CapabilityCoverage"];
             /**
              * Data Mode
-             * @constant
+             * @enum {string}
              */
-            data_mode: "synthetic";
+            data_mode: "synthetic" | "grid_metadata";
             /** Dataset Version */
             dataset_version: string | null;
             /**
@@ -890,6 +896,7 @@ export interface components {
             grid_mode: components["schemas"]["ModeStatus"];
             /** Integrity Issue Categories */
             integrity_issue_categories: string[];
+            metadata_mode: components["schemas"]["ModeStatus"];
             /** Reason */
             reason: string;
             /**
@@ -1589,6 +1596,12 @@ export interface components {
              */
             created_at: string;
             /**
+             * Data Mode
+             * @default synthetic
+             * @enum {string}
+             */
+            data_mode: "synthetic" | "grid_metadata";
+            /**
              * Findings
              * @default []
              */
@@ -1658,6 +1671,12 @@ export interface components {
              * @enum {integer}
              */
             best_of: 1 | 3 | 5;
+            /**
+             * Data Mode
+             * @default synthetic
+             * @enum {string}
+             */
+            data_mode: "synthetic" | "grid_metadata";
             /**
              * Game
              * @enum {string}
@@ -1928,7 +1947,10 @@ export interface components {
             evidence_ref: string;
             /** Expected Revision */
             expected_revision: number;
-            /** Instance Id */
+            /**
+             * Instance Id
+             * @description Presentation component instance. The evidence source instance is always taken from the server-side evidence record; only the validation-summary view of a rule assessment may use a different presentation instance.
+             */
             instance_id?: string | null;
             /**
              * Note
@@ -1983,9 +2005,13 @@ export interface components {
             kind: "analytical" | "scenario_comparison";
             /** Note */
             note: string;
+            /** Presentation Instance Id */
+            presentation_instance_id?: string | null;
             snapshot: components["schemas"]["SavedEvidenceSnapshot"];
             /** Snapshot Digest */
             snapshot_digest: string;
+            /** Source Instance Id */
+            source_instance_id?: string | null;
             /** Title */
             title: string;
         };
@@ -2328,10 +2354,11 @@ export interface components {
         SystemStatus: {
             /**
              * Data Mode
-             * @constant
+             * @enum {string}
              */
-            data_mode: "synthetic";
+            data_mode: "synthetic" | "grid_metadata";
             grid_mode: components["schemas"]["ModeStatus"];
+            metadata_mode: components["schemas"]["ModeStatus"];
             /** Registry Version */
             registry_version: string;
             runtime_ai: components["schemas"]["ModeStatus"];
@@ -2495,6 +2522,11 @@ export interface components {
             content_digest: string;
             /** Created At */
             created_at: string;
+            /**
+             * Data Mode
+             * @enum {string}
+             */
+            data_mode: "synthetic" | "grid_metadata";
             /** Id */
             id: string;
             /** Revision */
@@ -2534,6 +2566,11 @@ export interface components {
             /** Created At */
             created_at: string;
             /**
+             * Data Mode
+             * @enum {string}
+             */
+            data_mode: "synthetic" | "grid_metadata";
+            /**
              * Game
              * @enum {string}
              */
@@ -2563,9 +2600,9 @@ export interface components {
             components: components["schemas"]["ComponentState"][];
             /**
              * Data Mode
-             * @constant
+             * @enum {string}
              */
-            data_mode: "synthetic";
+            data_mode: "synthetic" | "grid_metadata";
             /**
              * Dataset Status
              * @enum {string}

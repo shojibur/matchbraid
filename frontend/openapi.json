@@ -109,7 +109,7 @@
         "type": "object"
       },
       "Availability": {
-        "description": "Per-mode availability. `grid` is never `available` while real GRID mode is gated.",
+        "description": "Per-mode availability. `grid` is never `available` while event-backed GRID mode is gated.",
         "properties": {
           "grid": {
             "enum": [
@@ -117,6 +117,16 @@
               "unsupported"
             ],
             "title": "Grid",
+            "type": "string"
+          },
+          "metadata": {
+            "default": "unavailable",
+            "enum": [
+              "available",
+              "unavailable",
+              "unsupported"
+            ],
+            "title": "Metadata",
             "type": "string"
           },
           "reason": {
@@ -785,7 +795,10 @@
             "$ref": "#/components/schemas/CapabilityCoverage"
           },
           "data_mode": {
-            "const": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
             "title": "Data Mode",
             "type": "string"
           },
@@ -818,6 +831,9 @@
             "title": "Integrity Issue Categories",
             "type": "array"
           },
+          "metadata_mode": {
+            "$ref": "#/components/schemas/ModeStatus"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -841,6 +857,7 @@
           "status",
           "reason",
           "dataset_version",
+          "metadata_mode",
           "grid_mode",
           "capability_coverage",
           "integrity_issue_categories"
@@ -2985,6 +3002,15 @@
             "title": "Created At",
             "type": "string"
           },
+          "data_mode": {
+            "default": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
           "findings": {
             "default": [],
             "items": {
@@ -3116,6 +3142,15 @@
             ],
             "title": "Best Of",
             "type": "integer"
+          },
+          "data_mode": {
+            "default": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
+            "title": "Data Mode",
+            "type": "string"
           },
           "game": {
             "enum": [
@@ -3931,6 +3966,7 @@
                 "type": "null"
               }
             ],
+            "description": "Presentation component instance. The evidence source instance is always taken from the server-side evidence record; only the validation-summary view of a rule assessment may use a different presentation instance.",
             "title": "Instance Id"
           },
           "note": {
@@ -4031,6 +4067,18 @@
             "title": "Note",
             "type": "string"
           },
+          "presentation_instance_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presentation Instance Id"
+          },
           "snapshot": {
             "$ref": "#/components/schemas/SavedEvidenceSnapshot"
           },
@@ -4038,6 +4086,18 @@
             "pattern": "^sha256:[a-f0-9]{64}$",
             "title": "Snapshot Digest",
             "type": "string"
+          },
+          "source_instance_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Instance Id"
           },
           "title": {
             "maxLength": 160,
@@ -5087,11 +5147,17 @@
       "SystemStatus": {
         "properties": {
           "data_mode": {
-            "const": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
             "title": "Data Mode",
             "type": "string"
           },
           "grid_mode": {
+            "$ref": "#/components/schemas/ModeStatus"
+          },
+          "metadata_mode": {
             "$ref": "#/components/schemas/ModeStatus"
           },
           "registry_version": {
@@ -5113,6 +5179,7 @@
           "version",
           "data_mode",
           "synthetic_mode",
+          "metadata_mode",
           "grid_mode",
           "runtime_ai",
           "registry_version"
@@ -5602,6 +5669,14 @@
             "title": "Created At",
             "type": "string"
           },
+          "data_mode": {
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5629,6 +5704,7 @@
           "id",
           "revision",
           "schema_version",
+          "data_mode",
           "content_digest",
           "created_at",
           "updated_at",
@@ -5721,6 +5797,14 @@
             "title": "Created At",
             "type": "string"
           },
+          "data_mode": {
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
           "game": {
             "enum": [
               "lol",
@@ -5769,6 +5853,7 @@
           "id",
           "title",
           "game",
+          "data_mode",
           "revision",
           "content_digest",
           "origin_kind",
@@ -5789,7 +5874,10 @@
             "type": "array"
           },
           "data_mode": {
-            "const": "synthetic",
+            "enum": [
+              "synthetic",
+              "grid_metadata"
+            ],
             "title": "Data Mode",
             "type": "string"
           },

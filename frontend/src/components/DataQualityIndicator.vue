@@ -26,7 +26,10 @@ const coverage = computed(() => props.dataset.capability_coverage)
     <div class="flex flex-wrap items-center gap-2">
       <StatusIndicator :tone="presentation.tone" :label="presentation.label" />
       <StatusIndicator tone="neutral" :label="`Mode: ${dataset.data_mode}`" />
-      <StatusIndicator tone="neutral" label="Real GRID data: disabled" />
+      <StatusIndicator
+        tone="neutral"
+        :label="dataset.data_mode === 'grid_metadata' ? 'Event-backed GRID: disabled' : 'Real GRID data: disabled'"
+      />
     </div>
     <!-- Coverage is reported as counts of registered capabilities, never as an analytical zero. -->
     <p class="text-sm text-text-secondary">
@@ -34,7 +37,8 @@ const coverage = computed(() => props.dataset.capability_coverage)
       {{ coverage.unavailable }} unavailable · {{ coverage.unsupported }} unsupported by source data
     </p>
     <p class="font-mono text-xs text-text-secondary">
-      dataset {{ dataset.dataset_version ?? 'none' }} · {{ dataset.reason }} · grid: {{ dataset.grid_mode.reason }}
+      dataset {{ dataset.dataset_version ?? 'none' }} · {{ dataset.reason }} ·
+      {{ dataset.data_mode === 'grid_metadata' ? `metadata: ${dataset.metadata_mode.reason}` : `grid: ${dataset.grid_mode.reason}` }}
     </p>
   </div>
 </template>

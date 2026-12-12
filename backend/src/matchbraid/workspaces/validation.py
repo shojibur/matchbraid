@@ -16,7 +16,7 @@ from pydantic import BaseModel, ValidationError
 
 from matchbraid.draft_rules.catalog import CATALOG_VERSION
 from matchbraid.draft_rules.lol_fearless import SUPPORTED_RULES_PROFILE_ID
-from matchbraid.registries import Registry
+from matchbraid.registries import Capability, Component, DataMode, Metric, Registry
 from matchbraid.workspaces.spec import (
     MAX_JSON_DEPTH,
     SCHEMA_VERSION,
@@ -144,7 +144,7 @@ class WorkspaceValidation(BaseModel):
     spec_digest: str | None
     schema_version: int | None
     registry_version: str
-    data_mode: Literal["synthetic"]
+    data_mode: DataMode
     dataset_status: DatasetStatus
     dataset_version: str | None
     issues: list[ValidationIssue]
@@ -257,13 +257,15 @@ class _Collector:
         return any(issue.severity == "error" for issue in self.issues)
 
 
-def _invalid(collector: _Collector, registry: Registry, schema_version: int | None) -> WorkspaceValidation:
+def _invalid(
+    collector: _Collector, registry: Registry, schema_version: int | None, data_mode: DataMode
+) -> WorkspaceValidation:
     return WorkspaceValidation(
         status="invalid",
         spec_digest=None,
         schema_version=schema_version,
         registry_version=registry.version,
-        data_mode="synthetic",
+        data_mode=data_mode,
         dataset_status="not_configured",
         dataset_version=None,
         issues=collector.issues,
@@ -287,47 +289,49 @@ def _duplicates(values: list[str]) -> set[str]:
     return {value for value, count in Counter(values).items() if count > 1}
 
 
-def validate_workspace(raw: object, registry: Registry) -> tuple[WorkspaceValidation, WorkspaceSpec | None]:
+def validate_workspace(
+    raw: object, registry: Registry, *, data_mode: DataMode = "synthetic"
+) -> tuple[WorkspaceValidation, WorkspaceSpec | None]:
     """Validate a decoded JSON value. Returns the validation and the parsed spec when structurally valid."""
     collector = _Collector()
     if not isinstance(raw, dict):
         collector.add(IssueCode.SPEC_NOT_OBJECT, None)
-        return _invalid(collector, registry, None), None
+        return _invalid(collector, registry, None, data_mode), None
     if json_depth(raw) > MAX_JSON_DEPTH:
         collector.add(IssueCode.SPEC_TOO_DEEP, None)
-        return _invalid(collector, registry, None), None
+        return _invalid(collector, registry, None, data_mode), None
 
     version = raw.get("schema_version")
     if "schema_version" not in raw:
         collector.add(IssueCode.FIELD_REQUIRED, "schema_version")
-        return _invalid(collector, registry, None), None
+        return _invalid(collector, registry, None, data_mode), None
     if type(version) is not int or version != SCHEMA_VERSION:
         collector.add(IssueCode.SCHEMA_VERSION_UNSUPPORTED, "schema_version")
-        return _invalid(collector, registry, version if type(version) is int else None), None
+        return _invalid(collector, registry, version if type(version) is int else None, data_mode), None
 
     _scan_strings(raw, (), collector)
     try:
         spec = WorkspaceSpec.model_validate(raw, strict=True)
     except ValidationError as error:
         collector.add_pydantic(error)
-        return _invalid(collector, registry, SCHEMA_VERSION), None
+        return _invalid(collector, registry, SCHEMA_VERSION, data_mode), None
     if collector.has_errors:
-        return _invalid(collector, registry, SCHEMA_VERSION), None
+        return _invalid(collector, registry, SCHEMA_VERSION, data_mode), None
 
     _check_references(spec, registry, collector)
     _check_scenarios(spec, collector)
     if collector.has_errors:
-        return _invalid(collector, registry, SCHEMA_VERSION), spec
+        return _invalid(collector, registry, SCHEMA_VERSION, data_mode), spec
 
-    status, components = _availability(spec, registry, collector)
-    dataset = registry.dataset(spec.workspace.game)
+    status, components = _availability(spec, registry, collector, data_mode)
+    dataset = registry.dataset(spec.workspace.game, data_mode)
     return (
         WorkspaceValidation(
             status=status,
             spec_digest=spec_digest(spec),
             schema_version=SCHEMA_VERSION,
             registry_version=registry.version,
-            data_mode="synthetic",
+            data_mode=data_mode,
             dataset_status=dataset.status,
             dataset_version=dataset.dataset_version,
             issues=collector.issues,
@@ -435,6 +439,16 @@ def _check_references(spec: WorkspaceSpec, registry: Registry, collector: _Colle
         for capability_id in metric.required_capabilities:
             if capability_id not in instance.required_capabilities:
                 collector.add(IssueCode.METRIC_CAPABILITY_MISSING, f"{base}.required_capabilities", capability_id)
+        if instance.component_id == "chart.distribution":
+            split = instance.parameters.get("split_by")
+            if metric.metric_id == "lol.metadata.observed-champion-usage.v1" and split != ["observed_game"]:
+                collector.add(IssueCode.VALUE_NOT_ALLOWED, f"{base}.parameters.split_by", "observed_game")
+            if (
+                metric.metric_id == "lol.draft.observed-counts.v1"
+                and isinstance(split, list)
+                and "observed_game" in split
+            ):
+                collector.add(IssueCode.VALUE_NOT_ALLOWED, f"{base}.parameters.split_by", "observed_game")
 
     instances = {instance.instance_id: instance for instance in spec.components}
     filter_ids = [shared_filter.filter_id for shared_filter in spec.shared_filters]
@@ -552,13 +566,16 @@ def _check_scenarios(spec: WorkspaceSpec, collector: _Collector) -> None:
 
 
 def _availability(
-    spec: WorkspaceSpec, registry: Registry, collector: _Collector
+    spec: WorkspaceSpec, registry: Registry, collector: _Collector, data_mode: DataMode
 ) -> tuple[ValidationStatus, list[ComponentState]]:
-    """Classify a structurally valid spec against the active (synthetic) data mode."""
+    """Classify a structurally valid spec against the active data mode."""
+
+    def availability(value: Capability | Component | Metric) -> str:
+        return value.availability.metadata if data_mode == "grid_metadata" else value.availability.synthetic
 
     def capability_ok(capability_id: str, path: str) -> bool:
         capability = registry.capabilities[capability_id]
-        state = capability.availability.synthetic
+        state = availability(capability)
         if state == "available":
             return True
         code = IssueCode.CAPABILITY_UNSUPPORTED if state == "unsupported" else IssueCode.CAPABILITY_UNAVAILABLE
@@ -572,7 +589,7 @@ def _availability(
         ]
     )
     for index, metric_id in enumerate(spec.data_requirements.metrics):
-        if registry.metrics[metric_id].availability.synthetic != "available":
+        if availability(registry.metrics[metric_id]) != "available":
             collector.add(
                 IssueCode.METRIC_UNAVAILABLE,
                 f"data_requirements.metrics[{index}]",
@@ -585,16 +602,13 @@ def _availability(
     for index, instance in enumerate(spec.components):
         base = f"components[{index}]"
         available = True
-        if registry.components[instance.component_id].availability.synthetic != "available":
+        if availability(registry.components[instance.component_id]) != "available":
             collector.add(IssueCode.COMPONENT_UNAVAILABLE, f"{base}.component_id", instance.component_id, "unavailable")
             available = False
-        if (
-            instance.metric_id is not None
-            and registry.metrics[instance.metric_id].availability.synthetic != "available"
-        ):
+        if instance.metric_id is not None and availability(registry.metrics[instance.metric_id]) != "available":
             available = False
         for capability_id in instance.required_capabilities:
-            if registry.capabilities[capability_id].availability.synthetic != "available":
+            if availability(registry.capabilities[capability_id]) != "available":
                 available = False
         component_availability.append((instance.instance_id, available))
 

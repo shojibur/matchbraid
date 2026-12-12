@@ -513,6 +513,78 @@ class MetadataGateTests(unittest.TestCase):
             self.assertEqual("synthetic-reviewer", attestation["reviewed_by"])
             self.assertEqual(result.metadata_digests, attestation["metadata_digests"])
 
+    def test_metadata_export_command_writes_runtime_activation(self) -> None:
+        result = self.validate()
+        attestation = make_attestation(
+            result,
+            reviewed_by="synthetic-reviewer",
+            reviewed_at="2026-01-01T00:00:00Z",
+        )
+        with (
+            tempfile.TemporaryDirectory() as attestation_dir,
+            tempfile.TemporaryDirectory() as output_dir,
+        ):
+            attestation_path = Path(attestation_dir) / "attestation.json"
+            output_path = Path(output_dir) / "activation.json"
+            attestation_path.write_text(json.dumps(asdict(attestation)), encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                exit_code = main(
+                    [
+                        "metadata-export",
+                        "--data-dir",
+                        str(self.root),
+                        "--confirm-data-authorization",
+                        "--min-free-bytes",
+                        "1",
+                        "--policy-attestation",
+                        str(attestation_path),
+                        "--output",
+                        str(output_path),
+                    ]
+                )
+            self.assertEqual(0, exit_code)
+            summary = json.loads(output.getvalue())
+            self.assertEqual("created", summary["status"])
+            payload = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual("grid-lol-champion-usage", payload["dataset_id"])
+            self.assertFalse(payload["synthetic"])
+            self.assertTrue(payload["dataset_version"].startswith("grid-metadata-usage-"))
+            self.assertEqual(1, len(payload["games"]))
+            self.assertEqual(10, len(payload["roster_entries"]))
+
+    def test_attestation_rejects_stale_review_source(self) -> None:
+        result = self.validate()
+        with (
+            tempfile.TemporaryDirectory() as report_dir,
+            tempfile.TemporaryDirectory() as output_dir,
+        ):
+            report = result.to_report()
+            report["metadata_digests"] = {**result.metadata_digests, "games.csv": "0" * 64}
+            report_path = Path(report_dir) / "restricted-report.json"
+            output_path = Path(output_dir) / "attestation.json"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                exit_code = main(
+                    [
+                        "metadata-attest",
+                        "--data-dir",
+                        str(self.root),
+                        "--confirm-data-authorization",
+                        "--report",
+                        str(report_path),
+                        "--output",
+                        str(output_path),
+                        "--reviewer",
+                        "synthetic-reviewer",
+                        "--confirm-review",
+                    ]
+                )
+            self.assertNotEqual(0, exit_code)
+            self.assertFalse(output_path.exists())
+            self.assertIn("attestation_source_stale", output.getvalue())
+
     def test_safe_summary_is_category_only_and_allowlisted(self) -> None:
         result = self.validate()
         summary = safe_metadata_summary(result)

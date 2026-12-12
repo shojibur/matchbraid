@@ -21,7 +21,7 @@ from matchbraid.draft_rules.lol_fearless import (
     SUPPORTED_BEST_OF,
     SUPPORTED_RULES_PROFILE_ID,
 )
-from matchbraid.registries import Registry
+from matchbraid.registries import Capability, Component, DataMode, Metric, Registry
 
 
 def _parameter_schema(model: type[BaseModel]) -> dict[str, Any]:
@@ -30,7 +30,10 @@ def _parameter_schema(model: type[BaseModel]) -> dict[str, Any]:
     return dict(schema)
 
 
-def build_manifest(registry: Registry) -> dict[str, Any]:
+def build_manifest(registry: Registry, data_mode: DataMode = "synthetic") -> dict[str, Any]:
+    def available(value: Capability | Component | Metric) -> str:
+        return value.availability.metadata if data_mode == "grid_metadata" else value.availability.synthetic
+
     metrics = [
         {
             "metric_id": metric.metric_id,
@@ -41,7 +44,7 @@ def build_manifest(registry: Registry) -> dict[str, Any]:
             "required_capabilities": list(metric.required_capabilities),
             "filter_kinds": list(metric.filter_kinds),
             "component_ids": list(metric.component_ids),
-            "availability": metric.availability.synthetic,
+            "availability": available(metric),
         }
         for metric in sorted(registry.metrics.values(), key=lambda item: item.metric_id)
     ]
@@ -54,7 +57,7 @@ def build_manifest(registry: Registry) -> dict[str, Any]:
             "metric_mode": component.metric_mode,
             "filter_kinds": list(component.filter_kinds),
             "evidence_classifications": list(component.evidence_classifications),
-            "availability": component.availability.synthetic,
+            "availability": available(component),
             "parameters": _parameter_schema(component.parameters_model),
         }
         for component in sorted(registry.components.values(), key=lambda item: item.component_id)
@@ -64,10 +67,10 @@ def build_manifest(registry: Registry) -> dict[str, Any]:
             "capability_id": capability.capability_id,
             "game": capability.game,
             "name": capability.name,
-            "availability": capability.availability.synthetic,
+            "availability": available(capability),
         }
         for capability in sorted(registry.capabilities.values(), key=lambda item: item.capability_id)
-        if capability.availability.synthetic != "available"
+        if available(capability) != "available"
     ]
     filters = [
         {
@@ -78,8 +81,8 @@ def build_manifest(registry: Registry) -> dict[str, Any]:
         for kind in sorted(registry.filter_kinds.values(), key=lambda item: item.kind)
     ]
     return {
-        "data_mode": "synthetic",
-        "synthetic_only": True,
+        "data_mode": data_mode,
+        "synthetic_only": data_mode == "synthetic",
         "real_grid_enabled": False,
         "games": [
             {"game_id": game.game_id, "name": game.name, "priority": game.priority}
@@ -100,7 +103,9 @@ def build_manifest(registry: Registry) -> dict[str, Any]:
                 "standard_bans_per_team": STANDARD_BANS_PER_TEAM,
                 "catalog_version": CATALOG_VERSION,
             }
-        ],
+        ]
+        if data_mode == "synthetic"
+        else [],
         "limits": {
             "max_workspace_bytes": 65536,
             "max_components": 24,

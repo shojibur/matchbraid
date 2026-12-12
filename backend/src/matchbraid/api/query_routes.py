@@ -106,18 +106,15 @@ def filter_options(
         for implementation in game_implementations:
             for kind, values in implementation.filter_options().items():
                 options.setdefault(kind, values)
-        descriptor = registry.dataset(game_id)
-        synthetic = (
-            all(implementation.dataset.synthetic for implementation in game_implementations)
-            if game_implementations
-            else True
-        )
+        data_mode = request.app.state.data_mode
+        descriptor = registry.dataset(game_id, data_mode)
+        synthetic = data_mode == "synthetic"
         entries.append(
             FilterOptions(
                 game=entry.game_id,
                 dataset_status=descriptor.status,
                 dataset_version=descriptor.dataset_version,
-                data_mode="synthetic" if synthetic else "grid_metadata",
+                data_mode=data_mode,
                 synthetic=synthetic,
                 options=options,
             )
@@ -146,7 +143,8 @@ def run_query(
             field_path="body.revision",
         )
 
-    validation, spec = validate_workspace(stored.spec.model_dump(mode="json"), registry)
+    data_mode = request.app.state.data_mode
+    validation, spec = validate_workspace(stored.spec.model_dump(mode="json"), registry, data_mode=data_mode)
     if spec is None or validation.status == "invalid" or validation.spec_digest != stored.content_digest:
         raise AppError(
             422,
@@ -214,9 +212,17 @@ def run_query(
         parameters = component.parameters_model.model_validate(instance.parameters, strict=True)
     except ValidationError as error:  # validation already checked this; never run on bad parameters
         raise AppError(422, ErrorCode.COMPONENT_NOT_EXECUTABLE, "The component parameters are invalid.") from error
-    output = implementation.execute(
-        MetricRequest(component_id=component.component_id, parameters=parameters, filters=effective)
-    )
+    try:
+        output = implementation.execute(
+            MetricRequest(component_id=component.component_id, parameters=parameters, filters=effective)
+        )
+    except ValueError as error:
+        raise AppError(
+            422,
+            ErrorCode.COMPONENT_NOT_EXECUTABLE,
+            "The component parameters are not valid for this metric.",
+            field_path="body.instance_id",
+        ) from error
     if output.classification not in instance.evidence_policy.allowed_classifications:
         raise AppError(
             422,

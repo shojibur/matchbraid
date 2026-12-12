@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import io
+import json
+import os
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -13,6 +18,7 @@ from matchbraid.demo import (
     USAGE_TITLE,
     initialize_demo,
 )
+from matchbraid.demo import main as demo_main
 from matchbraid.main import create_app
 
 
@@ -68,3 +74,28 @@ def test_demo_initialization_is_repeatable_and_non_destructive(tmp_path: Path) -
         )
         assert comparison_finding["snapshot"]["evidence"]["comparison_context"]["left_name"]
         assert comparison_finding["snapshot"]["evidence"]["workspace_id"] == draft["id"]
+
+
+def test_demo_command_forces_synthetic_mode(tmp_path: Path) -> None:
+    database = tmp_path / "demo.sqlite"
+    output = io.StringIO()
+    with (
+        patch.dict(
+            os.environ,
+            {
+                "MATCHBRAID_APP_DB": str(database),
+                "MATCHBRAID_DATA_MODE": "grid_metadata",
+                "MATCHBRAID_METADATA_EXPORT": "/nonexistent/export.json",
+                "MATCHBRAID_METADATA_ATTESTATION": "/nonexistent/attestation.json",
+            },
+            clear=False,
+        ),
+        redirect_stdout(output),
+    ):
+        demo_main()
+    assert json.loads(output.getvalue())["fictional"] is True
+
+    settings = Settings.from_env({"MATCHBRAID_APP_DB": str(database)})
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+        sessions = _success(client.get("/api/v1/match-preparations", params={"game": "lol"}))["items"]
+    assert sessions[0]["data_mode"] == "synthetic"

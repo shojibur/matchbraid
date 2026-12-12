@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M3E owner-gated metadata runtime and release hardening
+
+- **Work:** Added a fail-closed `grid_metadata` runtime path that loads only an owner-attested external export through the existing registry, DuckDB metric, query/filter, WorkspaceSpec, renderer, and Evidence DNA contracts. Activation requires both the normalized export and source-bound attestation, verifies their digests/policy/dataset-version binding and excluded-game coverage, and never loads synthetic fixtures in metadata mode. Workspaces and preparation sessions are mode-bound; metadata mode exposes only `CAP-LOL-001`, `CAP-LOL-022`, and `lol.metadata.observed-champion-usage.v1`, with draft/routes, historical bans, and sequencing unavailable. Added owner-local `metadata-export`, strengthened `metadata-attest` to reject stale or semantically changed review sources, and documented exact reconciliation commands. Defined and tested source versus presentation instances for saved findings: the server evidence owns the source instance; only a rule assessment rendered by `draft.validation-summary` may use a different presentation instance. Verified the fictional demo in the documented `uv` environment and documented that the production image lacks TestClient's HTTP transport.
+- **Validation:** Backend **270 passed**, Ruff/format/mypy clean; discovery utility **83 passed**; frontend **65 passed**, typecheck/lint/production build clean; Playwright **9 passed**. A synthetic-only owner workflow exercised restricted report → attestation → export → runtime loader. Metadata activation tests cover capability restriction, excluded coverage, stale artifacts, and synthetic/metadata workspace isolation. Docker Compose was healthy at migration `0003`; the production backend image also served `grid_metadata` from the synthetic activation fixture with only 2/29 capabilities available and synthetic mode disabled. The production-image demo limitation was reproduced and documented.
+- **Status:** Activation remains owner-blocked: no real attestation was issued, no real export was written, no GRID event feed was processed, and no restricted data or paid AI request entered Git or an external AI context. Deployment remains loopback-only with an SSH-forwarding option; public deployment requires authentication, authorization, TLS, and security review. Nothing was committed or pushed.
 
 ### 2026-12-12 — M8A product experience and demonstration
 

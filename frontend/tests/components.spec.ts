@@ -27,6 +27,7 @@ describe('shared foundation components', () => {
       status: 'not_configured',
       reason: 'synthetic_dataset_not_implemented_in_m1',
       dataset_version: null,
+      metadata_mode: { status: 'disabled', reason: 'metadata_activation_gate_not_passed' },
       grid_mode: { status: 'disabled', reason: 'real_data_validation_gate_not_passed' },
       capability_coverage: { registered: 28, available: 0, unavailable: 28, unsupported: 0 },
       integrity_issue_categories: [],

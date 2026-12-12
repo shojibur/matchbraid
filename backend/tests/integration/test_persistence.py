@@ -22,7 +22,7 @@ Example = Callable[[str], dict[str, Any]]
 def test_migrations_create_schema_and_downgrade_cleanly(tmp_path: Path) -> None:
     engine = create_app_engine(tmp_path / "state" / "app.sqlite")
     upgrade_to_head(engine)
-    assert migration_state(engine) == ("0002", "0002")
+    assert migration_state(engine) == ("0003", "0003")
 
     with sqlite3.connect(tmp_path / "state" / "app.sqlite") as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(workspaces)")}
@@ -34,6 +34,7 @@ def test_migrations_create_schema_and_downgrade_cleanly(tmp_path: Path) -> None:
         "revision",
         "content_digest",
         "spec_json",
+        "data_mode",
         "created_at",
         "updated_at",
     }
@@ -42,10 +43,10 @@ def test_migrations_create_schema_and_downgrade_cleanly(tmp_path: Path) -> None:
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.downgrade(config, "base")
-    assert migration_state(engine) == (None, "0002")
+    assert migration_state(engine) == (None, "0003")
     upgrade_to_head(engine)
     upgrade_to_head(engine)  # idempotent
-    assert migration_state(engine) == ("0002", "0002")
+    assert migration_state(engine) == ("0003", "0003")
 
 
 def test_database_files_are_private(tmp_path: Path) -> None:

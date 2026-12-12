@@ -94,6 +94,7 @@ async function loadSessions(): Promise<void> {
             {
               session_id: direct.session_id,
               revision: direct.revision,
+              data_mode: direct.data_mode,
               game: direct.game,
               title: direct.title,
               our_team: direct.our_team,

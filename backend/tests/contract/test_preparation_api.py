@@ -182,6 +182,8 @@ def test_saved_analytical_finding_keeps_result_snapshot_after_evidence_eviction(
     assert saved["revision"] == 3
     finding = saved["findings"][0]
     assert finding["kind"] == "analytical"
+    assert finding["source_instance_id"] == "usage-chart"
+    assert finding["presentation_instance_id"] == "usage-chart"
     assert finding["classification"] == "verified_derived_calculation"
     assert finding["note"] == "Review this usage pattern."
     assert finding["snapshot"]["result"]["rows"] == query["result"]["rows"]
@@ -246,6 +248,53 @@ def test_saving_finding_requires_link_and_live_evidence(client: TestClient) -> N
     assert unchanged["findings"] == []
 
 
+def test_save_finding_verifies_source_and_presentation_instances(client: TestClient) -> None:
+    session = _create_session(client)
+    workspace = _create_workspace(client, "lol-metadata-usage-explorer", "Instance Contract")
+    linked = _link(client, session, workspace)
+    query = _query_evidence(client, workspace, "usage-chart")
+
+    mismatched = client.post(
+        f"/api/v1/match-preparations/{session['session_id']}/findings",
+        json={
+            "expected_revision": linked["revision"],
+            "evidence_ref": query["evidence_ref"],
+            "workspace_id": workspace["id"],
+            "instance_id": "usage-table",
+            "note": "",
+        },
+    )
+    assert mismatched.status_code == 409
+    assert "presentation instance" in mismatched.json()["error"]["message"]
+
+    unknown = client.post(
+        f"/api/v1/match-preparations/{session['session_id']}/findings",
+        json={
+            "expected_revision": linked["revision"],
+            "evidence_ref": query["evidence_ref"],
+            "workspace_id": workspace["id"],
+            "instance_id": "not-a-component",
+            "note": "",
+        },
+    )
+    assert unknown.status_code == 409
+
+    saved = _success(
+        client.post(
+            f"/api/v1/match-preparations/{session['session_id']}/findings",
+            json={
+                "expected_revision": linked["revision"],
+                "evidence_ref": query["evidence_ref"],
+                "workspace_id": workspace["id"],
+                "note": "",
+            },
+        )
+    )
+    finding = saved["findings"][0]
+    assert finding["source_instance_id"] == "usage-chart"
+    assert finding["presentation_instance_id"] == "usage-chart"
+
+
 def test_saved_scenario_comparison_keeps_comparison_context(client: TestClient) -> None:
     session = _create_session(client)
     workspace = _create_workspace(client, "fearless-draft-lab", "Draft Source")
@@ -276,13 +325,15 @@ def test_saved_scenario_comparison_keeps_comparison_context(client: TestClient) 
                 "expected_revision": linked["revision"],
                 "evidence_ref": comparison["evidence_ref"],
                 "workspace_id": workspace["id"],
-                "instance_id": "draft-comparison",
+                "instance_id": "draft-board",
                 "note": "Comparison for review.",
             },
         )
     )
     finding = saved["findings"][0]
     assert finding["kind"] == "scenario_comparison"
+    assert finding["source_instance_id"] == "draft-board"
+    assert finding["presentation_instance_id"] == "draft-board"
     assert finding["classification"] == "hypothetical_scenario"
     assert finding["snapshot"]["evidence"]["comparison_context"]["left_name"] == scenario["name"]
     assert finding["snapshot"]["result"]["left"]["scenario_id"] == scenario["scenario_id"]
@@ -314,13 +365,15 @@ def test_rule_validation_finding_keeps_rule_context(client: TestClient) -> None:
                 "expected_revision": linked["revision"],
                 "evidence_ref": assessed["evidence_ref"],
                 "workspace_id": workspace["id"],
-                "instance_id": "draft-board",
+                "instance_id": "draft-validation",
                 "note": "Rule validation for the brief.",
             },
         )
     )
     finding = saved["findings"][0]
     assert finding["classification"] == "hypothetical_scenario"
+    assert finding["source_instance_id"] == "draft-board"
+    assert finding["presentation_instance_id"] == "draft-validation"
     assert finding["snapshot"]["evidence"]["classification"] == "hypothetical_scenario"
     assert finding["snapshot"]["evidence"]["rule_context"]["rules_profile_id"] == "lol-fst-2025-fearless-v1"
     assert finding["snapshot"]["result"]["valid"] is True

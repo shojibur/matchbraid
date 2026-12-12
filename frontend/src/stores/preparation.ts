@@ -24,6 +24,7 @@ function summaryOf(session: PreparationSession): PreparationSummary {
   return {
     session_id: session.session_id,
     revision: session.revision,
+    data_mode: session.data_mode,
     game: session.game,
     title: session.title,
     our_team: session.our_team,

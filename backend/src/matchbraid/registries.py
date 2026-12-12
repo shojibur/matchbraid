@@ -8,7 +8,7 @@ data stays unverified (or unsupported where DATA_SPEC.md establishes that).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 REGISTRY_VERSION = "m4a-m3c.0"
 
 GameId = Literal["lol", "valorant"]
+DataMode = Literal["synthetic", "grid_metadata"]
 EvidenceClassification = Literal[
     "directly_observed_event",
     "verified_derived_calculation",
@@ -32,13 +33,14 @@ SourceSupport = Literal["DOCUMENTED", "RECONSTRUCTION_REQUIRED", "RULE_BASED", "
 
 
 class Availability(BaseModel):
-    """Per-mode availability. `grid` is never `available` while real GRID mode is gated."""
+    """Per-mode availability. `grid` is never `available` while event-backed GRID mode is gated."""
 
     model_config = ConfigDict(frozen=True)
 
     synthetic: SyntheticAvailability
     grid: RealDataAvailability
     reason: str
+    metadata: SyntheticAvailability = "unavailable"
 
 
 _NOT_IMPLEMENTED = "not_implemented"
@@ -62,6 +64,12 @@ _SYNTHETIC_CAPABILITIES = frozenset(
         "CAP-RULE-007",
     }
 )
+
+# The only capabilities a validated metadata-only dataset may activate. These are roster/metadata
+# facts, not event-derived picks, bans, sequencing, or outcomes.
+_METADATA_CAPABILITIES = frozenset({"CAP-LOL-001", "CAP-LOL-022"})
+_METADATA_COMPONENTS = frozenset({"chart.distribution", "table.data"})
+_METADATA_METRICS = frozenset({"lol.metadata.observed-champion-usage.v1"})
 
 DatasetState = Literal["not_configured", "not_authorized", "processing", "partial", "ready", "error"]
 
@@ -201,13 +209,19 @@ class Registry:
     filter_kinds: dict[str, FilterKind]
     interactions: dict[tuple[str, str], Interaction] = field(default_factory=dict)
     datasets: dict[str, DatasetDescriptor] = field(default_factory=dict)
+    metadata_datasets: dict[str, DatasetDescriptor] = field(default_factory=dict)
 
-    def dataset(self, game: str) -> DatasetDescriptor:
+    def dataset(self, game: str, data_mode: DataMode = "synthetic") -> DatasetDescriptor:
+        if data_mode == "grid_metadata":
+            return self.metadata_datasets.get(game, _NO_METADATA_DATASET)
         return self.datasets.get(game, _NO_DATASET)
 
 
 _NO_DATASET = DatasetDescriptor(
     status="not_configured", reason="no_synthetic_dataset_implemented", dataset_id=None, dataset_version=None
+)
+_NO_METADATA_DATASET = DatasetDescriptor(
+    status="not_configured", reason="metadata_activation_not_configured", dataset_id=None, dataset_version=None
 )
 # Must equal the loaded synthetic dataset (checked at application startup and in tests).
 SYNTHETIC_LOL_DATASET = DatasetDescriptor(
@@ -269,7 +283,9 @@ _CAPABILITY_ROWS: tuple[tuple[str, GameId, str, SourceSupport], ...] = (
 
 def _capability(capability_id: str, game: GameId, name: str, support: SourceSupport) -> Capability:
     if support == "UNSUPPORTED":
-        availability = Availability(synthetic="unsupported", grid="unsupported", reason="unsupported_by_source")
+        availability = Availability(
+            synthetic="unsupported", grid="unsupported", reason="unsupported_by_source", metadata="unsupported"
+        )
     elif capability_id in _SYNTHETIC_CAPABILITIES:
         availability = _SYNTHETIC_ONLY
     else:
@@ -424,4 +440,60 @@ def default_registry() -> Registry:
         filter_kinds=filter_kinds,
         interactions=interactions,
         datasets={"lol": SYNTHETIC_LOL_DATASET},
+    )
+
+
+def activate_metadata_dataset(
+    registry: Registry,
+    *,
+    game: GameId,
+    dataset_id: str,
+    dataset_version: str,
+    coverage_status: Literal["complete", "partial"],
+) -> Registry:
+    """Return a registry whose metadata mode points at the validated dataset only."""
+    descriptor = DatasetDescriptor(
+        status="partial",
+        reason=(
+            "owner_attested_metadata_partial_game_coverage"
+            if coverage_status == "partial"
+            else "owner_attested_metadata_complete_game_coverage"
+        ),
+        dataset_id=dataset_id,
+        dataset_version=dataset_version,
+    )
+
+    def activated(availability: Availability) -> Availability:
+        return availability.model_copy(update={"metadata": "available", "reason": "owner_attested_metadata_active"})
+
+    capabilities = {
+        capability_id: (
+            capability.model_copy(update={"availability": activated(capability.availability)})
+            if capability_id in _METADATA_CAPABILITIES
+            else capability
+        )
+        for capability_id, capability in registry.capabilities.items()
+    }
+    metrics = {
+        metric_id: (
+            metric.model_copy(update={"availability": activated(metric.availability)})
+            if metric_id in _METADATA_METRICS
+            else metric
+        )
+        for metric_id, metric in registry.metrics.items()
+    }
+    components = {
+        component_id: (
+            replace(component, availability=activated(component.availability))
+            if component_id in _METADATA_COMPONENTS
+            else component
+        )
+        for component_id, component in registry.components.items()
+    }
+    return replace(
+        registry,
+        capabilities=capabilities,
+        metrics=metrics,
+        components=components,
+        metadata_datasets={**registry.metadata_datasets, game: descriptor},
     )

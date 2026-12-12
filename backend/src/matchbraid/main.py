@@ -6,6 +6,7 @@ import json
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import uvicorn
@@ -15,6 +16,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from matchbraid import __version__
 from matchbraid.analytics import synthetic_lol_draft
 from matchbraid.analytics.evidence import EvidenceStore
+from matchbraid.analytics.grid_metadata_activation import (
+    MetadataActivationError,
+    load_metadata_activation,
+)
 from matchbraid.analytics.lol_draft import LolDraftAnalytics
 from matchbraid.analytics.lol_usage import LolChampionUsageAnalytics
 from matchbraid.analytics.metrics import (
@@ -34,7 +39,7 @@ from matchbraid.config import ConfigError, Settings
 from matchbraid.db import create_app_engine, upgrade_to_head
 from matchbraid.observability import configure_logging
 from matchbraid.preparation.store import PreparationStore
-from matchbraid.registries import Registry, default_registry
+from matchbraid.registries import Registry, activate_metadata_dataset, default_registry
 from matchbraid.studio.service import StudioService
 from matchbraid.workspaces.predefined import load_predefined_tools
 from matchbraid.workspaces.store import WorkspaceStore
@@ -42,26 +47,63 @@ from matchbraid.workspaces.store import WorkspaceStore
 
 def create_app(settings: Settings | None = None, registry: Registry | None = None) -> FastAPI:
     active_settings = settings or Settings.from_env()
+    active_mode = active_settings.data_mode
     active_registry = registry or default_registry()
+    metadata_activation = None
+    if active_mode == "grid_metadata":
+        if active_settings.metadata_export is None or active_settings.metadata_attestation is None:
+            raise ConfigError(
+                "METADATA_ACTIVATION_REQUIRED",
+                "Metadata mode requires the external normalized export and owner attestation.",
+            )
+        try:
+            metadata_activation = load_metadata_activation(
+                active_settings.metadata_export,
+                active_settings.metadata_attestation,
+                project_root=Path(__file__).resolve().parents[3],
+            )
+        except MetadataActivationError as error:
+            raise ConfigError(
+                "METADATA_ACTIVATION_INVALID",
+                "The metadata activation export or owner attestation is invalid for this dataset.",
+            ) from error
+        active_registry = activate_metadata_dataset(
+            active_registry,
+            game="lol",
+            dataset_id=metadata_activation.dataset.dataset_id,
+            dataset_version=metadata_activation.dataset.dataset_version,
+            coverage_status=metadata_activation.coverage_status,
+        )
+        analytics_store = AnalyticsStore()
+        metric_implementations = bind_implementations(
+            active_registry,
+            [
+                lol_metadata_observed_usage(
+                    LolChampionUsageAnalytics(metadata_activation.dataset, store=analytics_store)
+                )
+            ],
+            data_mode="grid_metadata",
+        )
+    else:
+        # Synthetic mode only: the analytical store is in memory and loaded from independently
+        # authored fixtures. Metadata activation never loads these fixtures.
+        synthetic_dataset = synthetic_lol_draft.load()
+        analytics_store = AnalyticsStore()
+        lol_draft = LolDraftAnalytics(synthetic_dataset, store=analytics_store)
+        lol_usage = LolChampionUsageAnalytics(synthetic_dataset, store=analytics_store)
+        metric_implementations = bind_implementations(
+            active_registry,
+            [lol_draft_observed_counts(lol_draft), lol_metadata_observed_usage(lol_usage)],
+        )
     predefined_tools = load_predefined_tools(active_registry)
-    # Synthetic mode only: the analytical store is in memory and loaded from independently authored
-    # fixtures. Real GRID data is never loaded here (configuration already rejects GRID mode).
-    synthetic_dataset = synthetic_lol_draft.load()
-    analytics_store = AnalyticsStore()
-    lol_draft = LolDraftAnalytics(synthetic_dataset, store=analytics_store)
-    lol_usage = LolChampionUsageAnalytics(synthetic_dataset, store=analytics_store)
-    metric_implementations = bind_implementations(
-        active_registry,
-        [lol_draft_observed_counts(lol_draft), lol_metadata_observed_usage(lol_usage)],
-    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_app_engine(active_settings.app_db)
         upgrade_to_head(engine)
         app.state.engine = engine
-        app.state.store = WorkspaceStore(engine)
-        app.state.preparation_store = PreparationStore(engine, app.state.store)
+        app.state.store = WorkspaceStore(engine, data_mode=active_mode)
+        app.state.preparation_store = PreparationStore(engine, app.state.store, data_mode=active_mode)
         try:
             yield
         finally:
@@ -77,6 +119,8 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         separate_input_output_schemas=False,
     )
     app.state.settings = active_settings
+    app.state.data_mode = active_mode
+    app.state.metadata_activation = metadata_activation
     app.state.registry = active_registry
     app.state.predefined_tools = predefined_tools
     app.state.metric_implementations = metric_implementations
@@ -85,7 +129,8 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
     install_error_handlers(app)
     app.include_router(router)
     app.include_router(query_router)
-    app.include_router(draft_router)
+    if active_mode == "synthetic":
+        app.include_router(draft_router)
     app.include_router(studio_router)
     app.include_router(preparation_router)
     app.add_middleware(
@@ -102,7 +147,14 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
 
 def openapi_document() -> dict[str, Any]:
     """OpenAPI contract without touching any database."""
-    settings = Settings.from_env({"MATCHBRAID_APP_DB": "/nonexistent/openapi-only.sqlite"})
+    settings = Settings.from_env(
+        {
+            "MATCHBRAID_APP_DB": "/nonexistent/openapi-only.sqlite",
+            "MATCHBRAID_DATA_MODE": "synthetic",
+            "MATCHBRAID_METADATA_EXPORT": "",
+            "MATCHBRAID_METADATA_ATTESTATION": "",
+        }
+    )
     return create_app(settings).openapi()
 
 
@@ -113,12 +165,13 @@ def export_openapi() -> None:
 def run() -> None:
     try:
         settings = Settings.from_env()
+        app = create_app(settings)
     except ConfigError as error:
         sys.stderr.write(f"matchbraid: configuration rejected: {error}\n")
         raise SystemExit(2) from None
     configure_logging(settings.log_level)
     uvicorn.run(
-        create_app(settings),
+        app,
         host=settings.api_host,
         port=settings.api_port,
         log_config=None,

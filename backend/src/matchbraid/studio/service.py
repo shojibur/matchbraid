@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from matchbraid.registries import EvidenceClassification, GameId, Registry
+from matchbraid.registries import DataMode, EvidenceClassification, GameId, Registry
 from matchbraid.studio.contracts import (
     PRIVACY_NOTICE,
     StudioComponent,
@@ -205,6 +205,7 @@ class StudioService:
         *,
         registry: Registry,
         provider: StudioProvider,
+        data_mode: DataMode = "synthetic",
         max_intent_chars: int = _MAX_INTENT_CHARS,
         max_output_bytes: int = _MAX_OUTPUT_BYTES,
         max_output_tokens: int = _MAX_OUTPUT_TOKENS,
@@ -214,13 +215,14 @@ class StudioService:
     ) -> None:
         self.registry = registry
         self.provider = provider
+        self.data_mode = data_mode
         self.max_intent_chars = max_intent_chars
         self.max_output_bytes = max_output_bytes
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
         self.max_requests_per_session = max_requests_per_session
         self.max_tokens_per_session = max_tokens_per_session
-        self.manifest = build_manifest(registry)
+        self.manifest = build_manifest(registry, data_mode)
         self.manifest_version = manifest_version(self.manifest)
         self._manifest_json = manifest_json(self.manifest)
         self._usage = _UsageTotals()
@@ -248,6 +250,7 @@ class StudioService:
         return cls(
             registry=registry,
             provider=provider,
+            data_mode=settings.data_mode,
             max_intent_chars=settings.ai_max_intent_chars,
             max_output_bytes=settings.ai_max_output_bytes,
             max_output_tokens=settings.ai_max_output_tokens,
@@ -365,7 +368,9 @@ class StudioService:
         candidate = build_candidate(response.workspace, self.registry)
         if candidate.workspace.game != game:
             raise StudioGameMismatchError()
-        validation, parsed = validate_workspace(candidate.model_dump(mode="json"), self.registry)
+        validation, parsed = validate_workspace(
+            candidate.model_dump(mode="json"), self.registry, data_mode=self.data_mode
+        )
         if parsed is not None:
             candidate = parsed
         status: Literal["candidate", "invalid", "unsupported"]
@@ -386,7 +391,7 @@ class StudioService:
             ] or [
                 StudioUnsupportedReason(
                     code="capability_unavailable",
-                    message="The requested capability is not available in synthetic mode.",
+                    message="The requested capability is not available in the active data mode.",
                 )
             ]
         else:

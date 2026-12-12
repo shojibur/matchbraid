@@ -11,6 +11,13 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from matchbraid.analytics.grid_metadata_activation import (
+    MAX_ACTIVATION_EXPORT_BYTES,
+    MAX_ATTESTATION_BYTES,
+    MetadataActivationError,
+    resolve_external_artifact,
+)
+
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -26,7 +33,9 @@ class ConfigError(Exception):
 class Settings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    data_mode: Literal["synthetic"] = "synthetic"
+    data_mode: Literal["synthetic", "grid_metadata"] = "synthetic"
+    metadata_export: Path | None = None
+    metadata_attestation: Path | None = None
     ai_provider: Literal["disabled", "openai", "test"] = "disabled"
     ai_allow_test_provider: bool = False
     ai_model: str = "gpt-4o-mini"
@@ -54,8 +63,46 @@ class Settings(BaseModel):
                 "GRID_MODE_DISABLED",
                 "Real GRID mode is disabled until the documented real-data validation gate passes.",
             )
-        if data_mode != "synthetic":
-            raise ConfigError("DATA_MODE_INVALID", "MATCHBRAID_DATA_MODE must be 'synthetic'.")
+        if data_mode not in {"synthetic", "grid_metadata"}:
+            raise ConfigError("DATA_MODE_INVALID", "MATCHBRAID_DATA_MODE must be 'synthetic' or 'grid_metadata'.")
+
+        raw_data_dir = values.get("STL_DATA_DIR", "../stl-hackathon-2026-grid-starter").strip()
+        data_root = Path(raw_data_dir).expanduser()
+        if not data_root.is_absolute():
+            data_root = _REPO_ROOT / data_root
+        metadata_export_value = values.get("MATCHBRAID_METADATA_EXPORT")
+        metadata_attestation_value = values.get("MATCHBRAID_METADATA_ATTESTATION")
+        metadata_export: Path | None = None
+        metadata_attestation: Path | None = None
+        if data_mode == "grid_metadata":
+            if not metadata_export_value or not metadata_attestation_value:
+                raise ConfigError(
+                    "METADATA_ACTIVATION_REQUIRED",
+                    "Metadata mode requires the external normalized export and owner attestation.",
+                )
+            try:
+                metadata_export = resolve_external_artifact(
+                    metadata_export_value,
+                    project_root=_REPO_ROOT,
+                    data_root=data_root,
+                    max_bytes=MAX_ACTIVATION_EXPORT_BYTES,
+                )
+                metadata_attestation = resolve_external_artifact(
+                    metadata_attestation_value,
+                    project_root=_REPO_ROOT,
+                    data_root=data_root,
+                    max_bytes=MAX_ATTESTATION_BYTES,
+                )
+            except MetadataActivationError as error:
+                raise ConfigError(
+                    "METADATA_ACTIVATION_INVALID",
+                    "Metadata activation artifacts must be bounded, external, non-symlink files.",
+                ) from error
+        elif metadata_export_value or metadata_attestation_value:
+            raise ConfigError(
+                "METADATA_ACTIVATION_NOT_ACTIVE",
+                "Metadata activation artifacts are only valid with MATCHBRAID_DATA_MODE=grid_metadata.",
+            )
 
         ai_provider = values.get("MATCHBRAID_AI_PROVIDER", "disabled").strip().lower()
         ai_model = values.get("MATCHBRAID_AI_MODEL", "gpt-4o-mini").strip()
@@ -138,7 +185,9 @@ class Settings(BaseModel):
 
         try:
             return cls(
-                data_mode="synthetic",
+                data_mode=data_mode,  # type: ignore[arg-type]
+                metadata_export=metadata_export,
+                metadata_attestation=metadata_attestation,
                 ai_provider=ai_provider,  # type: ignore[arg-type]
                 ai_allow_test_provider=values.get("MATCHBRAID_ALLOW_TEST_PROVIDER", "false").strip().lower() == "true",
                 ai_model=ai_model,

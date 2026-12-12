@@ -178,6 +178,7 @@ export function pickBanRecord(overrides: Partial<WorkspaceRecord> = {}): Workspa
     id: 'b'.repeat(32),
     revision: 3,
     schema_version: 1,
+    data_mode: 'synthetic',
     content_digest: 'sha256:' + 'c'.repeat(64),
     created_at: '2026-01-01T00:00:00.000000Z',
     updated_at: '2026-01-01T00:00:00.000000Z',
@@ -966,6 +967,7 @@ export function syntheticRecord(overrides: Partial<WorkspaceRecord> = {}): Works
     id: 'a'.repeat(32),
     revision: 1,
     schema_version: 1,
+    data_mode: 'synthetic',
     content_digest: 'sha256:synthetic-digest-value',
     created_at: '2026-01-01T00:00:00.000000Z',
     updated_at: '2026-01-01T00:00:00.000000Z',
@@ -1100,8 +1102,8 @@ export function studioRoutes() {
     },
     'GET /api/v1/components': () =>
       envelope([
-        { component_id: 'chart.distribution', version: 1, name: 'Distribution chart', games: ['lol'], metric_mode: 'required', filter_kinds: ['team', 'patch'], evidence_classifications: ['verified_derived_calculation'], availability: { synthetic: 'available', grid: 'unverified' }, parameter_schema: {} },
-        { component_id: 'table.data', version: 1, name: 'Data table', games: ['lol'], metric_mode: 'required', filter_kinds: ['team', 'patch'], evidence_classifications: ['verified_derived_calculation'], availability: { synthetic: 'available', grid: 'unverified' }, parameter_schema: {} },
+        { component_id: 'chart.distribution', version: 1, name: 'Distribution chart', games: ['lol'], metric_mode: 'required', filter_kinds: ['team', 'patch'], evidence_classifications: ['verified_derived_calculation'], availability: { synthetic: 'available', grid: 'unverified', metadata: 'available' }, parameter_schema: {} },
+        { component_id: 'table.data', version: 1, name: 'Data table', games: ['lol'], metric_mode: 'required', filter_kinds: ['team', 'patch'], evidence_classifications: ['verified_derived_calculation'], availability: { synthetic: 'available', grid: 'unverified', metadata: 'available' }, parameter_schema: {} },
       ]),
     'POST /api/v1/workspaces/validate': async (request: Request) => {
       const spec = (await request.json()) as WorkspaceSpec
@@ -1182,6 +1184,7 @@ export function preparationSessionFixture(overrides: Partial<PreparationSession>
     schema_version: 1,
     session_id: '1'.repeat(32),
     revision: 1,
+    data_mode: 'synthetic',
     game: 'lol',
     our_team: 'Synthetic Us',
     opponent: 'Synthetic Opponent',
@@ -1227,6 +1230,7 @@ function summaryFromRecord(record: WorkspaceRecord) {
     revision: record.revision,
     title: record.spec.workspace.title,
     game: record.spec.workspace.game,
+    data_mode: record.data_mode,
     origin_kind: record.spec.workspace.origin.kind,
     validation_status: record.validation.status,
     content_digest: record.content_digest,
@@ -1247,6 +1251,7 @@ export function preparationBackend(options: PreparationBackendOptions = {}) {
     return {
       session_id: session.session_id,
       revision: session.revision,
+      data_mode: session.data_mode,
       game: session.game,
       title: session.title,
       our_team: session.our_team,

@@ -57,6 +57,15 @@ docker compose up -d --build --wait
 
 All services bind to `127.0.0.1` only; there is no authentication, so never expose them publicly. Local application state is stored under the ignored `.local/` directory, or in a Docker volume.
 
+For a trusted single-user remote host, keep the containers on loopback and forward a local port over SSH rather than opening a public listener:
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 user@trusted-host
+# browse http://127.0.0.1:8080
+```
+
+Any public or multi-user deployment requires authentication, authorization, TLS, and a separate security review; the current stack does not provide them.
+
 ## Fictional demonstration
 
 For a reproducible local product review, initialize the explicitly fictional demo session:
@@ -67,6 +76,8 @@ uv run --frozen python -m matchbraid.demo
 ```
 
 The command is opt-in, repeatable, and non-destructive: it creates three synthetic workspaces (including one labeled as simulation-provider output), a Bo5 preparation with two Fearless branches, saved analytical and comparison findings, and a completed Coach Brief. It refuses to overwrite existing demo workspaces or a session with the same title, and it never enables GRID, real metadata, or a live AI provider. Run it with the application stopped to avoid concurrent SQLite writes; `MATCHBRAID_APP_DB` selects the target database. Browser screenshots and measured performance notes for the demo are stored under the ignored `.local/screenshots/m8a/` directory.
+
+This command is for the documented `uv` development environment. The backend production image uses `uv sync --no-dev`; its FastAPI/Starlette `TestClient` import therefore lacks an HTTP transport (`httpx2`, or the deprecated `httpx` fallback) and the demo must not be run in that image. This was reproduced against the production image; normal synthetic and metadata API serving do not use `TestClient`.
 
 ## Documentation
 

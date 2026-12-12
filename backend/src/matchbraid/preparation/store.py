@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    and_,
     delete,
     insert,
     select,
@@ -37,7 +38,7 @@ from matchbraid.preparation.models import (
     WorkspaceLink,
     WorkspaceRole,
 )
-from matchbraid.registries import EvidenceClassification, GameId
+from matchbraid.registries import DataMode, EvidenceClassification, GameId
 from matchbraid.workspaces.spec import canonical_json
 from matchbraid.workspaces.store import WorkspaceNotFoundError, WorkspaceStore
 
@@ -60,6 +61,7 @@ match_preparation_sessions = Table(
     Column("status", String(16), nullable=False),
     Column("revision", Integer, nullable=False),
     Column("brief_json", Text, nullable=False),
+    Column("data_mode", String(16), nullable=False, server_default="synthetic"),
     Column("created_at", String(32), nullable=False),
     Column("updated_at", String(32), nullable=False),
 )
@@ -101,6 +103,8 @@ saved_findings = Table(
     ),
     Column("evidence_ref", String(43), nullable=False),
     Column("kind", String(32), nullable=False),
+    Column("source_instance_id", String(64), nullable=True),
+    Column("presentation_instance_id", String(64), nullable=True),
     Column("title", String(160), nullable=False),
     Column("classification", String(48), nullable=False),
     Column("note", Text, nullable=False),
@@ -148,9 +152,16 @@ def _json(value: object) -> str:
 
 
 class PreparationStore:
-    def __init__(self, engine: Engine, workspaces: WorkspaceStore | None = None) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        workspaces: WorkspaceStore | None = None,
+        *,
+        data_mode: DataMode = "synthetic",
+    ) -> None:
         self._engine = engine
         self._workspaces = workspaces
+        self._data_mode = data_mode
 
     def _links(self, session_id: str, connection: Any) -> list[WorkspaceLink]:
         rows = (
@@ -210,6 +221,10 @@ class PreparationStore:
                     finding_id=str(row["id"]),
                     evidence_ref=str(row["evidence_ref"]),
                     kind=cast(FindingKind, str(row["kind"])),
+                    source_instance_id=(str(row["source_instance_id"]) if row["source_instance_id"] else None),
+                    presentation_instance_id=(
+                        str(row["presentation_instance_id"]) if row["presentation_instance_id"] else None
+                    ),
                     title=str(row["title"]),
                     classification=cast(EvidenceClassification, str(row["classification"])),
                     note=str(row["note"]),
@@ -225,6 +240,7 @@ class PreparationStore:
             schema_version=1,
             session_id=str(row["id"]),
             revision=int(str(row["revision"])),
+            data_mode="grid_metadata" if row["data_mode"] == "grid_metadata" else "synthetic",
             game=cast(GameId, str(row["game"])),
             our_team=str(row["our_team"]),
             opponent=str(row["opponent"]),
@@ -264,6 +280,7 @@ class PreparationStore:
                     status="draft",
                     revision=1,
                     brief_json=brief.model_dump_json(),
+                    data_mode=self._data_mode,
                     created_at=timestamp,
                     updated_at=timestamp,
                 )
@@ -274,7 +291,12 @@ class PreparationStore:
         with self._engine.connect() as connection:
             row = (
                 connection.execute(
-                    select(match_preparation_sessions).where(match_preparation_sessions.c.id == session_id)
+                    select(match_preparation_sessions).where(
+                        and_(
+                            match_preparation_sessions.c.id == session_id,
+                            match_preparation_sessions.c.data_mode == self._data_mode,
+                        )
+                    )
                 )
                 .mappings()
                 .first()
@@ -284,7 +306,7 @@ class PreparationStore:
             return self._row_to_session(dict(row), connection)
 
     def list(self, *, game: str | None = None) -> list[PreparationSummary]:
-        statement = select(match_preparation_sessions)
+        statement = select(match_preparation_sessions).where(match_preparation_sessions.c.data_mode == self._data_mode)
         if game is not None:
             statement = statement.where(match_preparation_sessions.c.game == game)
         with self._engine.connect() as connection:
@@ -302,6 +324,7 @@ class PreparationStore:
             PreparationSummary(
                 session_id=str(row["id"]),
                 revision=int(str(row["revision"])),
+                data_mode="grid_metadata" if row["data_mode"] == "grid_metadata" else "synthetic",
                 game=cast(GameId, str(row["game"])),
                 title=str(row["title"]),
                 our_team=str(row["our_team"]),
@@ -316,7 +339,14 @@ class PreparationStore:
 
     def _check_revision(self, connection: Any, session_id: str, expected: int) -> dict[str, object]:
         row = (
-            connection.execute(select(match_preparation_sessions).where(match_preparation_sessions.c.id == session_id))
+            connection.execute(
+                select(match_preparation_sessions).where(
+                    and_(
+                        match_preparation_sessions.c.id == session_id,
+                        match_preparation_sessions.c.data_mode == self._data_mode,
+                    )
+                )
+            )
             .mappings()
             .first()
         )
@@ -383,6 +413,8 @@ class PreparationStore:
                 raise PreparationConflictError("workspace_not_found") from error
             if workspace.game != str(row["game"]):
                 raise PreparationConflictError("workspace_game_mismatch")
+            if workspace.data_mode != self._data_mode:
+                raise PreparationConflictError("workspace_data_mode_mismatch")
             scenario_digest = None
             if scenario_id is not None:
                 scenario = next(
@@ -463,12 +495,16 @@ class PreparationStore:
                 raise PreparationConflictError("evidence_workspace_unverified")
             if record.workspace_id != workspace_id:
                 raise PreparationConflictError("evidence_workspace_mismatch")
+            if record.data_mode != self._data_mode:
+                raise PreparationConflictError("evidence_data_mode_mismatch")
             if record.workspace_revision != link.revision or record.spec_digest != link.spec_digest:
                 raise PreparationConflictError("evidence_workspace_stale")
             try:
                 workspace = self._workspaces.get(workspace_id)
             except WorkspaceNotFoundError as error:
                 raise PreparationConflictError("workspace_not_found") from error
+            if workspace.data_mode != self._data_mode:
+                raise PreparationConflictError("workspace_data_mode_mismatch")
             component = next(
                 (item for item in workspace.spec.components if item.instance_id == record.instance_id),
                 None,
@@ -494,6 +530,27 @@ class PreparationStore:
                 kind = "analytical"
                 if component.metric_id != record.metric_id or component.component_id != record.component_id:
                     raise PreparationConflictError("evidence_component_mismatch")
+
+            # `instance_id` on the save request is the presentation instance: the component from
+            # which the coach saved the finding. The evidence source instance is always taken from
+            # the server-side evidence record. They normally coincide; the only distinct presentation
+            # supported by the current UI is a rule assessment rendered by validation-summary.
+            presentation_instance_id = instance_id or record.instance_id
+            presentation_component = next(
+                (item for item in workspace.spec.components if item.instance_id == presentation_instance_id),
+                None,
+            )
+            if presentation_component is None:
+                raise PreparationConflictError("evidence_presentation_instance_unverified")
+            if presentation_instance_id != record.instance_id:
+                allowed_rule_summary = (
+                    record.rule_context is not None
+                    and presentation_component.component_id == "draft.validation-summary"
+                    and component.component_id == "draft.selection-board"
+                )
+                if not allowed_rule_summary:
+                    raise PreparationConflictError("evidence_presentation_instance_mismatch")
+
             classification = record.classification
             snapshot = SavedEvidenceSnapshot(
                 captured_at=datetime.now(UTC),
@@ -507,6 +564,8 @@ class PreparationStore:
                     session_id=session_id,
                     evidence_ref=evidence_ref,
                     kind=kind,
+                    source_instance_id=record.instance_id,
+                    presentation_instance_id=presentation_instance_id,
                     title=record.metric_name,
                     classification=classification,
                     note=note,
