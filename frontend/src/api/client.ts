@@ -48,6 +48,9 @@ export type RulesProfile = Schemas['RulesProfileModel']
 export type RuleIssue = Schemas['RuleIssueModel']
 export type GameAvailability = Schemas['GameAvailabilityModel']
 export type PoolAvailability = Schemas['PoolAvailabilityModel']
+export type ScenarioComparison = Schemas['ScenarioComparisonModel']
+export type ScenarioGameComparison = Schemas['ScenarioGameComparisonModel']
+export type ScenarioPoolComparison = Schemas['ScenarioPoolComparisonModel']
 export type DraftCatalog = Schemas['CatalogResponse']
 export type CatalogChampion = Schemas['CatalogChampionModel']
 export type StudioStatus = Schemas['StudioStatus']
@@ -176,7 +179,12 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
     query: (body: QueryRequest) => unwrap(client.POST('/api/v1/queries', { body })),
     evidence: (reference: string) =>
       unwrap(client.GET('/api/v1/evidence/{evidence_ref}', { params: { path: { evidence_ref: reference } } })),
-    studioStatus: () => unwrap(client.GET('/api/v1/studio/status')),
+    studioStatus: (sessionId?: string) =>
+      unwrap(
+        client.GET('/api/v1/studio/status', {
+          params: { query: sessionId ? { session_id: sessionId } : {} },
+        }),
+      ),
     studioManifest: () => unwrap(client.GET('/api/v1/studio/manifest')),
     generateWorkspace: (body: Schemas['StudioGenerationRequest']) =>
       unwrap(client.POST('/api/v1/studio/generate', { body })),
@@ -184,6 +192,8 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
     draftCatalog: () => unwrap(client.GET('/api/v1/draft-rules/catalog')),
     assessDraft: (body: Schemas['DraftAssessmentRequest']) =>
       unwrap(client.POST('/api/v1/draft-rules/assess', { body })),
+    compareDrafts: (body: Schemas['ScenarioComparisonRequest']) =>
+      unwrap(client.POST('/api/v1/draft-rules/compare', { body })),
     applyDraft: (body: Schemas['DraftApplyRequest']) =>
       unwrap(client.POST('/api/v1/draft-rules/apply', { body })),
   }

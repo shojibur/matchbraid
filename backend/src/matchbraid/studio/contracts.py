@@ -19,6 +19,11 @@ from matchbraid.workspaces.validation import WorkspaceValidation
 
 _CLOSED = ConfigDict(extra="forbid", strict=True)
 
+PRIVACY_NOTICE = (
+    "Do not paste restricted records, credentials, or private scenario content into prompts. "
+    "Prompts are sent to the configured AI provider."
+)
+
 
 class StudioComponentParameters(BaseModel):
     """The bounded parameter surface shared by currently registered components."""
@@ -100,6 +105,7 @@ class StudioGenerationRequest(BaseModel):
 
     intent: Annotated[str, Field(min_length=8, max_length=4000)]
     game: GameId
+    session_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
     base_spec: WorkspaceSpec | None = None
 
 
@@ -120,9 +126,11 @@ class StudioGenerationResult(BaseModel):
     unsupported_reasons: list[StudioUnsupportedReason]
     provider: str
     model: str | None
+    game: GameId
     manifest_version: str
     usage: StudioUsage
     warnings: list[str]
+    privacy_notice: str
 
 
 class StudioLimits(BaseModel):
@@ -132,6 +140,8 @@ class StudioLimits(BaseModel):
     max_output_bytes: int
     timeout_seconds: float
     max_output_tokens: int
+    max_requests_per_session: int
+    max_tokens_per_session: int
 
 
 class StudioUsageTotals(BaseModel):
@@ -147,8 +157,11 @@ class StudioStatus(BaseModel):
 
     enabled: bool
     provider: str
+    provider_type: Literal["disabled", "simulation", "live"]
     model: str | None
     reason: str
     manifest_version: str
     limits: StudioLimits
     usage: StudioUsageTotals
+    session_usage: StudioUsageTotals | None = None
+    privacy_notice: str

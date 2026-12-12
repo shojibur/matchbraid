@@ -205,6 +205,43 @@ describe('draft scenario store', () => {
     expect(savedSpec.components[0]?.parameters.best_of).toBe(5)
   })
 
+  it('duplicates independent branches, renames them, and compares deterministic differences', async () => {
+    const { store, api } = setup()
+    await load(store, api)
+    await addSelection(store, api, 'game-1', 'coach-team-a', 'pick', champion(1), 'top')
+
+    await store.duplicateScenario(api)
+    const alternativeId = store.activeScenarioId!
+    expect(store.scenarios).toHaveLength(2)
+    expect(store.scenario!.name).toBe('Baseline alternative')
+    await addSelection(store, api, 'game-1', 'coach-team-b', 'pick', champion(2), 'jungle')
+    expect(store.scenario!.games[0]!.selections!).toHaveLength(2)
+    const copiedSelection = store.scenario!.games[0]!.selections![0]!.selection_id
+    await store.apply(api, {
+      type: 'remove_selection',
+      game_id: 'game-1',
+      selection_id: copiedSelection,
+    })
+    store.renameScenario(alternativeId, 'Aggressive alternative')
+
+    expect(store.scenario!.name).toBe('Aggressive alternative')
+    expect(store.scenario!.games[0]!.selections!).toHaveLength(1)
+    const baseline = store.scenarios.find((item) => item.scenario_id === 'baseline')!
+    expect(baseline.games[0]!.selections!).toHaveLength(1)
+    expect(baseline.games[0]!.selections![0]!.champion_id).toBe(champion(1))
+
+    await store.compareScenarios(api, 'baseline', alternativeId)
+    expect(store.comparison).not.toBeNull()
+    expect(store.comparison!.left.name).toBe('Baseline')
+    expect(store.comparison!.right.name).toBe('Aggressive alternative')
+    expect(store.comparison!.games[0]!.projected_locks_only_left).toContain(champion(1))
+    expect(store.comparison!.games[0]!.projected_locks_only_right).toContain(champion(2))
+
+    await store.setActiveScenario(api, 'baseline')
+    expect(store.scenario!.games[0]!.selections![0]!.champion_id).toBe(champion(1))
+    expect(store.scenarios.find((item) => item.scenario_id === alternativeId)!.games[0]!.selections![0]!.champion_id).toBe(champion(2))
+  })
+
   it('saves scenarios through the revisioned workspace update and restores state on reopen', async () => {
     const initial = clone(fearlessScenario)
     const { store, api } = setup(initial)

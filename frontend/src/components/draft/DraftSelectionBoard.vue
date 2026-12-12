@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useDraftStore } from '@/stores/draft'
+import ScenarioComparison from './ScenarioComparison.vue'
 
 type Role = NonNullable<ScenarioPool['role']>
 type Action = 'pick' | 'ban'
@@ -33,6 +34,9 @@ const poolForm = reactive<{ teamId: string; role: Role; championIds: string[] }>
   role: 'top',
   championIds: [],
 })
+const comparisonOpen = ref(false)
+const compareLeft = ref('')
+const compareRight = ref('')
 
 const activeScenario = computed(() => store.scenario)
 const games = computed(() => activeScenario.value?.games ?? [])
@@ -79,6 +83,21 @@ watch(
   },
   { deep: true },
 )
+
+function openComparison(): void {
+  const current = store.activeScenarioId
+  const other = store.scenarios.find((item) => item.scenario_id !== current)
+  if (!current || !other) return
+  compareLeft.value = current
+  compareRight.value = other.scenario_id
+  comparisonOpen.value = true
+  void store.compareScenarios(api, compareLeft.value, compareRight.value)
+}
+
+function runComparison(): void {
+  if (!compareLeft.value || !compareRight.value || compareLeft.value === compareRight.value) return
+  void store.compareScenarios(api, compareLeft.value, compareRight.value)
+}
 
 function selections(teamId: string, action: Action) {
   return (game.value?.selections ?? []).filter((item) => item.team_id === teamId && item.action === action)
@@ -178,6 +197,51 @@ function inspectEvidence(): void {
         </Button>
       </div>
     </div>
+
+    <section class="flex flex-col gap-2 rounded-md border p-3" aria-label="Scenario branches">
+      <div class="flex flex-wrap items-center gap-2">
+        <Label for="scenario-select" class="text-xs text-text-secondary">Scenario</Label>
+        <select
+          id="scenario-select"
+          class="h-8 rounded-md border bg-transparent px-2 text-xs"
+          :value="store.activeScenarioId"
+          data-testid="scenario-select"
+          @change="store.setActiveScenario(api, ($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="item in store.scenarios" :key="item.scenario_id" :value="item.scenario_id" class="bg-elevated">
+            {{ item.name }}
+          </option>
+        </select>
+        <input
+          class="h-8 min-w-40 rounded-md border bg-transparent px-2 text-xs"
+          :value="activeScenario?.name ?? ''"
+          aria-label="Scenario name"
+          data-testid="scenario-name"
+          @change="activeScenario && store.renameScenario(activeScenario.scenario_id, ($event.target as HTMLInputElement).value)"
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="!activeScenario || store.scenarios.length >= 4 || store.busy"
+          data-testid="scenario-duplicate"
+          @click="store.duplicateScenario(api)"
+        >
+          Duplicate
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="store.scenarios.length < 2"
+          data-testid="scenario-compare"
+          @click="openComparison"
+        >
+          Compare
+        </Button>
+      </div>
+      <p class="text-xs text-text-secondary">
+        Duplicate creates an independent branch. Edits never affect another scenario.
+      </p>
+    </section>
 
     <p v-if="store.status === 'loading' && !store.assessment" role="status" class="text-sm text-text-secondary">
       Assessing the coach-authored scenario…
@@ -504,5 +568,59 @@ function inspectEvidence(): void {
       </div>
     </template>
     <p v-else class="text-sm text-text-secondary" data-testid="draft-empty">No draft scenario is available in this workspace.</p>
+
+
+    <section v-if="comparisonOpen" class="flex flex-col gap-2" aria-label="Scenario comparison">
+      <div class="flex flex-wrap items-end gap-2 rounded-md border p-3">
+        <div class="flex flex-col gap-1">
+          <Label for="compare-left" class="text-xs text-text-secondary">Left scenario</Label>
+          <select
+            id="compare-left"
+            v-model="compareLeft"
+            class="h-8 rounded-md border bg-transparent px-2 text-xs"
+            data-testid="compare-left"
+            @change="runComparison"
+          >
+            <option v-for="item in store.scenarios" :key="item.scenario_id" :value="item.scenario_id" class="bg-elevated">
+              {{ item.name }}
+            </option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <Label for="compare-right" class="text-xs text-text-secondary">Right scenario</Label>
+          <select
+            id="compare-right"
+            v-model="compareRight"
+            class="h-8 rounded-md border bg-transparent px-2 text-xs"
+            data-testid="compare-right"
+            @change="runComparison"
+          >
+            <option v-for="item in store.scenarios" :key="item.scenario_id" :value="item.scenario_id" class="bg-elevated">
+              {{ item.name }}
+            </option>
+          </select>
+        </div>
+        <Button variant="outline" size="sm" :disabled="store.comparing" data-testid="comparison-run" @click="runComparison">
+          {{ store.comparing ? 'Comparing…' : 'Run comparison' }}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="comparison-close"
+          @click="comparisonOpen = false; store.clearComparison()"
+        >
+          Close
+        </Button>
+      </div>
+      <p v-if="store.comparisonError" role="alert" class="text-sm text-error">
+        {{ store.comparisonError.message }}
+      </p>
+      <ScenarioComparison
+        v-if="store.comparison"
+        :comparison="store.comparison"
+        :champions="store.catalog"
+        @inspect-evidence="emit('inspect-evidence', $event)"
+      />
+    </section>
   </div>
 </template>

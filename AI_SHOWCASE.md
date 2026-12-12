@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M5A include the synthetic analytical workspaces, Fearless Draft Lab, metadata-observed champion usage, and a Braid Studio vertical slice with a provider-neutral manifest/validation boundary. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M5B include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, and a Braid Studio vertical slice with a provider-neutral manifest/validation boundary. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M4C/M5B strategy stress testing and Studio hardening
+
+- **Work:** Hardened Studio generation with explicit game and per-session identity, server-side game consistency checks, stale-response rejection in the client, a revision payload restricted to approved component/filter configuration, restricted-data prompt warnings, and per-session request/token caps. The deterministic provider is labeled as a simulation, and unsaved previews are now explicitly structural instead of waiting on analytical queries. Added Fearless scenario branching: coaches can duplicate, rename, switch, and independently edit up to four scenarios, compare confirmed/projected locks, availability, coach-pool remainders, depleted pools, and rule conflicts across games, then save/reopen both branches through the existing workspace spec. Comparison uses the deterministic rules engine and Evidence DNA only; no effectiveness or probability score is produced.
+- **Validation:** Backend **249 passed**, Ruff/format/strict mypy clean; frontend **52 passed**, typecheck/lint/build clean; Playwright **8 passed**, including branch isolation/comparison and Studio stale-response coverage. Privacy tests confirm scenarios, titles, filter defaults, and labels are excluded from revision payloads; session limits and game mismatches are rejected server-side. Docker Compose rebuilt both images healthy and reported runtime AI disabled.
+- **Status:** AI remains disabled by default, and no paid live AI request was made. Real GRID and metadata activation remain disabled; no restricted records, credentials, or private scenario content were sent to a provider or committed. Nothing was committed or pushed.
 
 ### 2026-12-12 — M5A Braid Studio vertical slice
 

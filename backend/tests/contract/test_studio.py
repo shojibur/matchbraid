@@ -40,7 +40,7 @@ def test_studio_is_disabled_by_default_and_exposes_public_manifest(client: TestC
     }
     error = client.post(
         "/api/v1/studio/generate",
-        json={"intent": "Create a champion usage workspace", "game": "lol"},
+        json={"intent": "Create a champion usage workspace", "game": "lol", "session_id": "a" * 32},
     )
     assert error.status_code == 503
     assert error.json()["error"]["code"] == "STUDIO_DISABLED"
@@ -54,6 +54,7 @@ def test_generate_validate_save_and_reopen_with_ai_disabled(client: TestClient) 
             json={
                 "intent": "Create a champion usage workspace with chart, table and filters",
                 "game": "lol",
+                "session_id": "a" * 32,
             },
         )
     )
@@ -100,7 +101,7 @@ def test_revision_unsupported_and_invalid_candidates_are_distinct(client: TestCl
     generated = _success(
         client.post(
             "/api/v1/studio/generate",
-            json={"intent": "Create a champion usage workspace", "game": "lol"},
+            json={"intent": "Create a champion usage workspace", "game": "lol", "session_id": "a" * 32},
         )
     )
     revised = _success(
@@ -109,6 +110,7 @@ def test_revision_unsupported_and_invalid_candidates_are_distinct(client: TestCl
             json={
                 "intent": "Revise the table to ascending order",
                 "game": "lol",
+                "session_id": "a" * 32,
                 "base_spec": generated["candidate"],
             },
         )
@@ -122,7 +124,7 @@ def test_revision_unsupported_and_invalid_candidates_are_distinct(client: TestCl
     unsupported = _success(
         client.post(
             "/api/v1/studio/generate",
-            json={"intent": "Show historical bans and draft order", "game": "lol"},
+            json={"intent": "Show historical bans and draft order", "game": "lol", "session_id": "a" * 32},
         )
     )
     assert unsupported["status"] == "unsupported"
@@ -132,12 +134,86 @@ def test_revision_unsupported_and_invalid_candidates_are_distinct(client: TestCl
     invalid = _success(
         client.post(
             "/api/v1/studio/generate",
-            json={"intent": "Produce an invalid candidate", "game": "lol"},
+            json={"intent": "Produce an invalid candidate", "game": "lol", "session_id": "a" * 32},
         )
     )
     assert invalid["status"] == "invalid"
     assert invalid["validation"]["status"] == "invalid"
     assert invalid["validation"]["issues"]
+
+
+def test_session_limits_and_game_mismatch_are_enforced(client: TestClient) -> None:
+    provider = DeterministicStudioProvider()
+    client.app.state.studio_service = StudioService(  # type: ignore[attr-defined]
+        registry=default_registry(),
+        provider=provider,
+        max_requests_per_session=1,
+        max_tokens_per_session=1000,
+    )
+    first = _success(
+        client.post(
+            "/api/v1/studio/generate",
+            json={
+                "intent": "Create a champion usage workspace",
+                "game": "lol",
+                "session_id": "a" * 32,
+            },
+        )
+    )
+    assert first["status"] == "candidate"
+    limited = client.post(
+        "/api/v1/studio/generate",
+        json={
+            "intent": "Create another champion usage workspace",
+            "game": "lol",
+            "session_id": "a" * 32,
+        },
+    )
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "STUDIO_SESSION_LIMIT_EXCEEDED"
+    other = _success(
+        client.post(
+            "/api/v1/studio/generate",
+            json={
+                "intent": "Create another champion usage workspace",
+                "game": "lol",
+                "session_id": "b" * 32,
+            },
+        )
+    )
+    assert other["status"] == "candidate"
+
+    mismatch = client.post(
+        "/api/v1/studio/generate",
+        json={
+            "intent": "wrong game candidate",
+            "game": "lol",
+            "session_id": "c" * 32,
+        },
+    )
+    assert mismatch.status_code == 422
+    assert mismatch.json()["error"]["code"] == "STUDIO_GAME_MISMATCH"
+
+
+def test_status_reports_simulation_label_and_session_usage(client: TestClient) -> None:
+    _install_deterministic(client)
+    status = _success(client.get("/api/v1/studio/status", params={"session_id": "d" * 32}))
+    assert status["provider_type"] == "simulation"
+    assert status["privacy_notice"]
+    assert status["session_usage"] is None
+    _success(
+        client.post(
+            "/api/v1/studio/generate",
+            json={
+                "intent": "Create a champion usage workspace",
+                "game": "lol",
+                "session_id": "d" * 32,
+            },
+        )
+    )
+    status = _success(client.get("/api/v1/studio/status", params={"session_id": "d" * 32}))
+    assert status["session_usage"]["request_count"] == 1
+    assert status["session_usage"]["prompt_tokens"] == 120
 
 
 def test_provider_failures_have_distinct_safe_errors(client: TestClient) -> None:
@@ -149,7 +225,9 @@ def test_provider_failures_have_distinct_safe_errors(client: TestClient) -> None
         "quota please": "STUDIO_QUOTA_EXCEEDED",
     }
     for intent, code in cases.items():
-        response = client.post("/api/v1/studio/generate", json={"intent": intent, "game": "lol"})
+        response = client.post(
+            "/api/v1/studio/generate", json={"intent": intent, "game": "lol", "session_id": "a" * 32}
+        )
         assert response.status_code in {422, 503}
         body = response.json()
         assert body["error"]["code"] == code
@@ -161,14 +239,19 @@ def test_invalid_base_workspace_is_rejected(client: TestClient) -> None:
     generated = _success(
         client.post(
             "/api/v1/studio/generate",
-            json={"intent": "Create a champion usage workspace", "game": "lol"},
+            json={"intent": "Create a champion usage workspace", "game": "lol", "session_id": "a" * 32},
         )
     )
     base = generated["candidate"]
     base["components"][0]["metric_id"] = "lol.unknown.metric.v1"
     response = client.post(
         "/api/v1/studio/generate",
-        json={"intent": "Revise the workspace", "game": "lol", "base_spec": base},
+        json={
+            "intent": "Revise the workspace",
+            "game": "lol",
+            "session_id": "a" * 32,
+            "base_spec": base,
+        },
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "STUDIO_BASE_INVALID"

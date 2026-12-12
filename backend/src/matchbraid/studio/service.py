@@ -5,9 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from matchbraid.registries import EvidenceClassification, Registry
+from matchbraid.registries import EvidenceClassification, GameId, Registry
 from matchbraid.studio.contracts import (
+    PRIVACY_NOTICE,
     StudioComponent,
+    StudioComponentParameters,
     StudioGenerationResult,
     StudioLimits,
     StudioModelResponse,
@@ -21,9 +23,11 @@ from matchbraid.studio.providers import (
     DisabledStudioProvider,
     OpenAIProvider,
     ProviderRequest,
+    StudioGameMismatchError,
     StudioIntentTooLargeError,
     StudioMalformedOutputError,
     StudioProvider,
+    StudioSessionLimitError,
 )
 from matchbraid.workspaces.spec import (
     ComponentInstance,
@@ -163,27 +167,36 @@ def build_candidate(workspace: StudioWorkspaceDraft, registry: Registry) -> Work
 
 
 def sanitize_base_workspace(spec: WorkspaceSpec) -> dict[str, Any]:
-    """Only user-authored analytical configuration is sent for revision, never scenarios/evidence."""
-    return {
-        "title": spec.workspace.title,
-        "description": spec.workspace.description,
-        "game": spec.workspace.game,
-        "layout": spec.layout.model_dump(mode="json"),
-        "components": [
+    """Only approved analytical configuration leaves the server for revision.
+
+    Titles, descriptions, instance IDs, layout, evidence policies, scenarios, filter defaults,
+    and labels are intentionally excluded. The model receives only registered component/metric
+    identifiers, bounded parameter values, and filter kinds/scopes.
+    """
+    allowed_parameters = set(StudioComponentParameters.model_fields)
+    components = []
+    for component in spec.components:
+        parameters = {
+            key: value
+            for key, value in component.parameters.items()
+            if key in allowed_parameters and isinstance(value, str | int | bool | list)
+        }
+        components.append(
             {
-                "instance_id": component.instance_id,
                 "component_id": component.component_id,
                 "component_version": component.component_version,
                 "metric_id": component.metric_id,
-                "parameters": component.parameters,
-                "position": component.position.model_dump(mode="json"),
-                "required_capabilities": list(component.required_capabilities),
-                "evidence_policy": component.evidence_policy.model_dump(mode="json"),
+                "parameters": parameters,
             }
-            for component in spec.components
-        ],
-        "shared_filters": [filter_.model_dump(mode="json") for filter_ in spec.shared_filters],
-    }
+        )
+    filters = [
+        {
+            "kind": filter_.kind,
+            "component_scope": list(filter_.component_scope),
+        }
+        for filter_ in spec.shared_filters
+    ]
+    return {"game": spec.workspace.game, "components": components, "shared_filters": filters}
 
 
 class StudioService:
@@ -196,6 +209,8 @@ class StudioService:
         max_output_bytes: int = _MAX_OUTPUT_BYTES,
         max_output_tokens: int = _MAX_OUTPUT_TOKENS,
         timeout_seconds: float = _TIMEOUT_SECONDS,
+        max_requests_per_session: int = 20,
+        max_tokens_per_session: int = 50000,
     ) -> None:
         self.registry = registry
         self.provider = provider
@@ -203,10 +218,13 @@ class StudioService:
         self.max_output_bytes = max_output_bytes
         self.max_output_tokens = max_output_tokens
         self.timeout_seconds = timeout_seconds
+        self.max_requests_per_session = max_requests_per_session
+        self.max_tokens_per_session = max_tokens_per_session
         self.manifest = build_manifest(registry)
         self.manifest_version = manifest_version(self.manifest)
         self._manifest_json = manifest_json(self.manifest)
         self._usage = _UsageTotals()
+        self._sessions: dict[str, _UsageTotals] = {}
 
     @classmethod
     def from_settings(cls, settings: Any, registry: Registry) -> StudioService:
@@ -234,33 +252,63 @@ class StudioService:
             max_output_bytes=settings.ai_max_output_bytes,
             max_output_tokens=settings.ai_max_output_tokens,
             timeout_seconds=settings.ai_timeout_seconds,
+            max_requests_per_session=settings.ai_session_max_requests,
+            max_tokens_per_session=settings.ai_session_max_tokens,
         )
 
-    def status(self) -> StudioStatus:
+    def status(self, session_id: str | None = None) -> StudioStatus:
+        provider_type: Literal["disabled", "simulation", "live"] = (
+            "disabled"
+            if not self.provider.enabled
+            else "simulation"
+            if self.provider.name == "deterministic-test"
+            else "live"
+        )
+        session = self._sessions.get(session_id) if session_id else None
         return StudioStatus(
             enabled=self.provider.enabled,
             provider=self.provider.name,
+            provider_type=provider_type,
             model=self.provider.model,
-            reason="configured" if self.provider.enabled else "runtime_ai_disabled_by_default",
+            reason=(
+                "simulation_test_provider"
+                if provider_type == "simulation"
+                else "configured"
+                if self.provider.enabled
+                else "runtime_ai_disabled_by_default"
+            ),
             manifest_version=self.manifest_version,
             limits=StudioLimits(
                 max_intent_chars=self.max_intent_chars,
                 max_output_bytes=self.max_output_bytes,
                 timeout_seconds=self.timeout_seconds,
                 max_output_tokens=self.max_output_tokens,
+                max_requests_per_session=self.max_requests_per_session,
+                max_tokens_per_session=self.max_tokens_per_session,
             ),
             usage=StudioUsageTotals(
                 request_count=self._usage.request_count,
                 prompt_tokens=self._usage.prompt_tokens,
                 completion_tokens=self._usage.completion_tokens,
             ),
+            session_usage=(
+                StudioUsageTotals(
+                    request_count=session.request_count,
+                    prompt_tokens=session.prompt_tokens,
+                    completion_tokens=session.completion_tokens,
+                )
+                if session
+                else None
+            ),
+            privacy_notice=PRIVACY_NOTICE,
         )
 
     def generate(
         self,
         *,
         intent: str,
-        game: str,
+        game: GameId,
+        session_id: str,
         base_spec: WorkspaceSpec | None,
     ) -> StudioGenerationResult:
         if not self.provider.enabled:
@@ -269,11 +317,24 @@ class StudioService:
             raise StudioDisabledError()
         if len(intent) > self.max_intent_chars:
             raise StudioIntentTooLargeError()
+        session = self._sessions.get(session_id)
+        if session is None:
+            if len(self._sessions) >= 256:
+                self._sessions.pop(next(iter(self._sessions)))
+            session = _UsageTotals()
+            self._sessions[session_id] = session
+        if (
+            session.request_count >= self.max_requests_per_session
+            or session.prompt_tokens + session.completion_tokens >= self.max_tokens_per_session
+        ):
+            raise StudioSessionLimitError()
+        session.request_count += 1
         base_workspace = sanitize_base_workspace(base_spec) if base_spec is not None else None
         if base_workspace is not None:
             base_workspace["game"] = game
         request = ProviderRequest(
             intent=intent,
+            game=game,
             manifest=self.manifest,
             base_workspace=base_workspace,
             response_schema=_strict_schema(StudioModelResponse.model_json_schema()),
@@ -282,6 +343,8 @@ class StudioService:
         self._usage.request_count += 1
         self._usage.prompt_tokens += result.usage.prompt_tokens or 0
         self._usage.completion_tokens += result.usage.completion_tokens or 0
+        session.prompt_tokens += result.usage.prompt_tokens or 0
+        session.completion_tokens += result.usage.completion_tokens or 0
         response = result.response
         if response.status == "unsupported":
             return StudioGenerationResult(
@@ -291,13 +354,17 @@ class StudioService:
                 unsupported_reasons=response.unsupported_reasons,
                 provider=result.provider,
                 model=result.model,
+                game=game,
                 manifest_version=self.manifest_version,
                 usage=result.usage,
                 warnings=[],
+                privacy_notice=PRIVACY_NOTICE,
             )
         if response.workspace is None:
             raise StudioMalformedOutputError()
         candidate = build_candidate(response.workspace, self.registry)
+        if candidate.workspace.game != game:
+            raise StudioGameMismatchError()
         validation, parsed = validate_workspace(candidate.model_dump(mode="json"), self.registry)
         if parsed is not None:
             candidate = parsed
@@ -332,7 +399,9 @@ class StudioService:
             unsupported_reasons=reasons,
             provider=result.provider,
             model=result.model,
+            game=game,
             manifest_version=self.manifest_version,
             usage=result.usage,
             warnings=["Save the candidate through the normal workspace flow to run queries."],
+            privacy_notice=PRIVACY_NOTICE,
         )

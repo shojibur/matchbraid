@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Request
@@ -10,6 +11,7 @@ from matchbraid.analytics.evidence import (
     EvidenceRecord,
     RuleEvidenceContext,
     RuleFinding,
+    ScenarioComparisonContext,
     evidence_ref,
 )
 from matchbraid.analytics.lol_draft import SampleSummary, SourceReference
@@ -21,6 +23,7 @@ from matchbraid.draft_rules.codec import (
     plan_to_scenario,
     scenario_digest,
 )
+from matchbraid.draft_rules.comparison import compare_scenarios
 from matchbraid.draft_rules.contracts import (
     CatalogResponse,
     DraftApplyRequest,
@@ -32,6 +35,8 @@ from matchbraid.draft_rules.contracts import (
     PoolAvailabilityModel,
     RuleIssueModel,
     RulesProfileModel,
+    ScenarioComparisonModel,
+    ScenarioComparisonRequest,
 )
 from matchbraid.draft_rules.lol_fearless import (
     FST_2025_FEARLESS,
@@ -417,5 +422,118 @@ def apply(body: DraftApplyRequest, request: Request) -> Envelope[DraftApplyRespo
             evidence_ref=reference,
             evidence_classification="hypothetical_scenario",
         ),
+        meta=meta(request),
+    )
+
+
+@router.post("/compare", response_model=Envelope[ScenarioComparisonModel])
+def compare(body: ScenarioComparisonRequest, request: Request) -> Envelope[ScenarioComparisonModel]:
+    try:
+        result = compare_scenarios(body.left, body.right)
+    except DraftRuleError as error:
+        raise AppError(
+            422,
+            ErrorCode.REQUEST_INVALID,
+            error.issues[0].message,
+            field_path="body",
+        ) from error
+    combined_digest = "sha256:" + hashlib.sha256(f"{result.left.digest}:{result.right.digest}".encode()).hexdigest()
+    conflict_games = sum(1 for game in result.games if game.left_conflicts or game.right_conflicts)
+    record = EvidenceRecord(
+        evidence_ref="",
+        classification="hypothetical_scenario",
+        data_mode="synthetic",
+        synthetic=True,
+        metric_id="lol.fearless.scenario-comparison",
+        metric_name="Fearless scenario comparison",
+        metric_version=1,
+        calculation_version=f"{FST_2025_FEARLESS.profile_id}/comparison-1.0.0",
+        calculation_definition=(
+            "Set differences between two coach-authored scenarios: confirmed and projected locks, "
+            "available champions, and coach-pool remainders by team and role. No effectiveness score."
+        ),
+        unit_of_analysis="One pair of coach-authored scenarios across upcoming games.",
+        eligibility_policy=[
+            "Both scenarios use the supported FST 2025 profile and synthetic champion catalog.",
+            "Only deterministic state differences are reported; no strategic effectiveness is inferred.",
+        ],
+        dataset_id="coach-authored-scenarios",
+        dataset_version=body.left.champion_catalog_version,
+        dataset_digest=combined_digest,
+        registry_version=request.app.state.registry.version,
+        workspace_id="0" * 32,
+        workspace_revision=1,
+        spec_digest=combined_digest,
+        instance_id="draft-comparison",
+        component_id="draft.selection-board",
+        applied_filters=[],
+        parameters={
+            "left_scenario_id": body.left.scenario_id,
+            "right_scenario_id": body.right.scenario_id,
+        },
+        sample=SampleSummary(
+            in_scope_game_count=len(result.games),
+            eligible_game_count=len(result.games) - conflict_games,
+            excluded_game_count=conflict_games,
+            coverage_numerator=len(result.games) - conflict_games,
+            coverage_denominator=len(result.games),
+            counted_pick_actions=sum(
+                1
+                for scenario in (body.left, body.right)
+                for game in scenario.games
+                for selection in game.selections
+                if selection.action == "pick"
+            ),
+            counted_ban_actions=sum(
+                1
+                for scenario in (body.left, body.right)
+                for game in scenario.games
+                for selection in game.selections
+                if selection.action == "ban"
+            ),
+            duplicate_records_ignored=0,
+            eligible_series_count=1,
+            eligible_patches=[],
+            first_played_on=None,
+            last_played_on=None,
+            exclusion_reasons=[],
+        ),
+        source_references=[
+            SourceReference(
+                ref=FST_2025_FEARLESS.source_url,
+                status="eligible",
+                exclusion_reason=None,
+            ),
+            SourceReference(
+                ref=RULES_RULEBOOK_URL,
+                status="eligible",
+                exclusion_reason=None,
+            ),
+            SourceReference(
+                ref=f"synthetic://fearless-catalog/{body.left.champion_catalog_version}",
+                status="eligible",
+                exclusion_reason=None,
+            ),
+        ],
+        source_references_truncated=False,
+        limitations=[
+            "Coach-authored hypothetical comparison; no historical performance or GRID evidence is used.",
+            "Only state differences are reported; strategic effectiveness and win probability are not calculated.",
+        ],
+        comparison_context=ScenarioComparisonContext(
+            left_scenario_id=body.left.scenario_id,
+            left_name=body.left.name,
+            left_digest=result.left.digest,
+            right_scenario_id=body.right.scenario_id,
+            right_name=body.right.name,
+            right_digest=result.right.digest,
+            differing_games=result.differing_games,
+        ),
+    )
+    reference = evidence_ref(record.model_dump(mode="json", exclude={"evidence_ref"}))
+    record = record.model_copy(update={"evidence_ref": reference})
+    request.app.state.evidence_store.put(record)
+    return Envelope(
+        data=result.model_copy(update={"evidence_ref": reference}),
         meta=meta(request),
     )

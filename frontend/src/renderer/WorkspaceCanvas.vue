@@ -16,8 +16,9 @@ const props = withDefaults(
     renderers?: RendererRegistry
     queries?: Record<string, QueryState>
     scenario?: DraftScenario | null
+    structuralPreview?: boolean
   }>(),
-  { renderers: () => defaultRenderers, queries: () => ({}), scenario: null },
+  { renderers: () => defaultRenderers, queries: () => ({}), scenario: null, structuralPreview: false },
 )
 const emit = defineEmits<{
   'inspect-evidence': [reference: string]
@@ -82,6 +83,7 @@ const gridStyle = computed(() => ({
         :state="cell.state"
         :issues="cell.issues"
         :scenario="scenario"
+        :structural-preview="structuralPreview"
       >
         <template #default="{ scenario: slotScenario }">
           <component

@@ -211,3 +211,74 @@ class ProfileCatalogReference(BaseModel):
 
     rules_profile_id: RegistryId
     champion_catalog_version: RegistryId
+
+
+class ScenarioSummaryModel(BaseModel):
+    model_config = _CLOSED
+
+    scenario_id: LocalId
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    digest: str
+
+
+class ScenarioRuleConflictModel(BaseModel):
+    model_config = _CLOSED
+
+    code: str
+    message: str
+    game_id: str
+    team_id: str | None
+    champion_id: str | None
+    projected: bool
+
+
+class ScenarioPoolComparisonModel(BaseModel):
+    model_config = _CLOSED
+
+    team_id: str
+    role: str
+    left_remaining: list[str]
+    right_remaining: list[str]
+    left_depleted: bool
+    right_depleted: bool
+    only_left: list[str]
+    only_right: list[str]
+
+
+class ScenarioGameComparisonModel(BaseModel):
+    model_config = _CLOSED
+
+    game_number: int
+    left_game_id: str
+    right_game_id: str
+    left_status: str
+    right_status: str
+    confirmed_locks_only_left: list[str]
+    confirmed_locks_only_right: list[str]
+    projected_locks_only_left: list[str]
+    projected_locks_only_right: list[str]
+    available_only_left: list[str]
+    available_only_right: list[str]
+    pools: list[ScenarioPoolComparisonModel]
+    left_conflicts: list[ScenarioRuleConflictModel]
+    right_conflicts: list[ScenarioRuleConflictModel]
+
+
+class ScenarioComparisonRequest(BaseModel):
+    model_config = _CLOSED
+
+    left: DraftScenario
+    right: DraftScenario
+
+
+class ScenarioComparisonModel(BaseModel):
+    model_config = _CLOSED
+
+    left: ScenarioSummaryModel
+    right: ScenarioSummaryModel
+    games: list[ScenarioGameComparisonModel]
+    left_issue_count: int
+    right_issue_count: int
+    differing_games: int
+    evidence_ref: str
+    evidence_classification: EvidenceClassification

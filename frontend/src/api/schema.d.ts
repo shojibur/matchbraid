@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/draft-rules/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare */
+        post: operations["compare_api_v1_draft_rules_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/draft-rules/profile": {
         parameters: {
             query?: never;
@@ -818,6 +835,11 @@ export interface components {
             data: components["schemas"]["RulesProfileModel"];
             meta: components["schemas"]["Meta"];
         };
+        /** Envelope[ScenarioComparisonModel] */
+        Envelope_ScenarioComparisonModel_: {
+            data: components["schemas"]["ScenarioComparisonModel"];
+            meta: components["schemas"]["Meta"];
+        };
         /** Envelope[StudioGenerationResult] */
         Envelope_StudioGenerationResult_: {
             data: components["schemas"]["StudioGenerationResult"];
@@ -926,7 +948,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "REQUEST_INVALID" | "REQUEST_TOO_LARGE" | "HOST_NOT_ALLOWED" | "ORIGIN_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "WORKSPACE_NOT_FOUND" | "WORKSPACE_SPEC_INVALID" | "REVISION_CONFLICT" | "CURSOR_INVALID" | "PREDEFINED_TOOL_NOT_FOUND" | "WORKSPACE_STALE" | "COMPONENT_NOT_FOUND" | "COMPONENT_NOT_EXECUTABLE" | "METRIC_NOT_IMPLEMENTED" | "FILTER_INVALID" | "EVIDENCE_POLICY_UNSATISFIED" | "EVIDENCE_NOT_FOUND" | "SERVICE_NOT_READY" | "STUDIO_DISABLED" | "STUDIO_PROVIDER_TIMEOUT" | "STUDIO_QUOTA_EXCEEDED" | "STUDIO_PROVIDER_AUTH_FAILED" | "STUDIO_PROVIDER_UNAVAILABLE" | "STUDIO_PROVIDER_ERROR" | "STUDIO_OUTPUT_INVALID" | "STUDIO_BASE_INVALID" | "STUDIO_INTENT_TOO_LARGE" | "INTERNAL_ERROR";
+        ErrorCode: "REQUEST_INVALID" | "REQUEST_TOO_LARGE" | "HOST_NOT_ALLOWED" | "ORIGIN_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "WORKSPACE_NOT_FOUND" | "WORKSPACE_SPEC_INVALID" | "REVISION_CONFLICT" | "CURSOR_INVALID" | "PREDEFINED_TOOL_NOT_FOUND" | "WORKSPACE_STALE" | "COMPONENT_NOT_FOUND" | "COMPONENT_NOT_EXECUTABLE" | "METRIC_NOT_IMPLEMENTED" | "FILTER_INVALID" | "EVIDENCE_POLICY_UNSATISFIED" | "EVIDENCE_NOT_FOUND" | "SERVICE_NOT_READY" | "STUDIO_DISABLED" | "STUDIO_PROVIDER_TIMEOUT" | "STUDIO_QUOTA_EXCEEDED" | "STUDIO_PROVIDER_AUTH_FAILED" | "STUDIO_PROVIDER_UNAVAILABLE" | "STUDIO_PROVIDER_ERROR" | "STUDIO_OUTPUT_INVALID" | "STUDIO_BASE_INVALID" | "STUDIO_INTENT_TOO_LARGE" | "STUDIO_SESSION_LIMIT_EXCEEDED" | "STUDIO_GAME_MISMATCH" | "INTERNAL_ERROR";
         /** ErrorEnvelope */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
@@ -952,6 +974,7 @@ export interface components {
              * @enum {string}
              */
             classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
+            comparison_context?: components["schemas"]["ScenarioComparisonContext"] | null;
             /** Component Id */
             component_id: string;
             /**
@@ -1449,6 +1472,48 @@ export interface components {
             /** Last Played On */
             last_played_on: string | null;
         };
+        /** ScenarioComparisonContext */
+        ScenarioComparisonContext: {
+            /** Differing Games */
+            differing_games: number;
+            /** Left Digest */
+            left_digest: string;
+            /** Left Name */
+            left_name: string;
+            /** Left Scenario Id */
+            left_scenario_id: string;
+            /** Right Digest */
+            right_digest: string;
+            /** Right Name */
+            right_name: string;
+            /** Right Scenario Id */
+            right_scenario_id: string;
+        };
+        /** ScenarioComparisonModel */
+        ScenarioComparisonModel: {
+            /** Differing Games */
+            differing_games: number;
+            /**
+             * Evidence Classification
+             * @enum {string}
+             */
+            evidence_classification: "directly_observed_event" | "verified_derived_calculation" | "historical_association" | "deterministic_rule_validation" | "coach_authored_observation" | "ai_generated_interpretation" | "hypothetical_scenario" | "insufficient_evidence";
+            /** Evidence Ref */
+            evidence_ref: string;
+            /** Games */
+            games: components["schemas"]["ScenarioGameComparisonModel"][];
+            left: components["schemas"]["ScenarioSummaryModel"];
+            /** Left Issue Count */
+            left_issue_count: number;
+            right: components["schemas"]["ScenarioSummaryModel"];
+            /** Right Issue Count */
+            right_issue_count: number;
+        };
+        /** ScenarioComparisonRequest */
+        ScenarioComparisonRequest: {
+            left: components["schemas"]["DraftScenario"];
+            right: components["schemas"]["DraftScenario"];
+        };
         /** ScenarioGame */
         ScenarioGame: {
             /** Blue Team Id */
@@ -1466,6 +1531,37 @@ export interface components {
              * @enum {string}
              */
             status: "hypothetical" | "completed";
+        };
+        /** ScenarioGameComparisonModel */
+        ScenarioGameComparisonModel: {
+            /** Available Only Left */
+            available_only_left: string[];
+            /** Available Only Right */
+            available_only_right: string[];
+            /** Confirmed Locks Only Left */
+            confirmed_locks_only_left: string[];
+            /** Confirmed Locks Only Right */
+            confirmed_locks_only_right: string[];
+            /** Game Number */
+            game_number: number;
+            /** Left Conflicts */
+            left_conflicts: components["schemas"]["ScenarioRuleConflictModel"][];
+            /** Left Game Id */
+            left_game_id: string;
+            /** Left Status */
+            left_status: string;
+            /** Pools */
+            pools: components["schemas"]["ScenarioPoolComparisonModel"][];
+            /** Projected Locks Only Left */
+            projected_locks_only_left: string[];
+            /** Projected Locks Only Right */
+            projected_locks_only_right: string[];
+            /** Right Conflicts */
+            right_conflicts: components["schemas"]["ScenarioRuleConflictModel"][];
+            /** Right Game Id */
+            right_game_id: string;
+            /** Right Status */
+            right_status: string;
         };
         /** ScenarioPool */
         ScenarioPool: {
@@ -1485,6 +1581,40 @@ export interface components {
             /** Team Id */
             team_id: string;
         };
+        /** ScenarioPoolComparisonModel */
+        ScenarioPoolComparisonModel: {
+            /** Left Depleted */
+            left_depleted: boolean;
+            /** Left Remaining */
+            left_remaining: string[];
+            /** Only Left */
+            only_left: string[];
+            /** Only Right */
+            only_right: string[];
+            /** Right Depleted */
+            right_depleted: boolean;
+            /** Right Remaining */
+            right_remaining: string[];
+            /** Role */
+            role: string;
+            /** Team Id */
+            team_id: string;
+        };
+        /** ScenarioRuleConflictModel */
+        ScenarioRuleConflictModel: {
+            /** Champion Id */
+            champion_id: string | null;
+            /** Code */
+            code: string;
+            /** Game Id */
+            game_id: string;
+            /** Message */
+            message: string;
+            /** Projected */
+            projected: boolean;
+            /** Team Id */
+            team_id: string | null;
+        };
         /** ScenarioSelection */
         ScenarioSelection: {
             /**
@@ -1500,6 +1630,15 @@ export interface components {
             selection_id: string;
             /** Team Id */
             team_id: string;
+        };
+        /** ScenarioSummaryModel */
+        ScenarioSummaryModel: {
+            /** Digest */
+            digest: string;
+            /** Name */
+            name: string;
+            /** Scenario Id */
+            scenario_id: string;
         };
         /** SetPoolsCommand */
         SetPoolsCommand: {
@@ -1546,14 +1685,23 @@ export interface components {
             game: "lol" | "valorant";
             /** Intent */
             intent: string;
+            /** Session Id */
+            session_id: string;
         };
         /** StudioGenerationResult */
         StudioGenerationResult: {
             candidate: components["schemas"]["WorkspaceSpec"] | null;
+            /**
+             * Game
+             * @enum {string}
+             */
+            game: "lol" | "valorant";
             /** Manifest Version */
             manifest_version: string;
             /** Model */
             model: string | null;
+            /** Privacy Notice */
+            privacy_notice: string;
             /** Provider */
             provider: string;
             /**
@@ -1576,6 +1724,10 @@ export interface components {
             max_output_bytes: number;
             /** Max Output Tokens */
             max_output_tokens: number;
+            /** Max Requests Per Session */
+            max_requests_per_session: number;
+            /** Max Tokens Per Session */
+            max_tokens_per_session: number;
             /** Timeout Seconds */
             timeout_seconds: number;
         };
@@ -1588,10 +1740,18 @@ export interface components {
             manifest_version: string;
             /** Model */
             model: string | null;
+            /** Privacy Notice */
+            privacy_notice: string;
             /** Provider */
             provider: string;
+            /**
+             * Provider Type
+             * @enum {string}
+             */
+            provider_type: "disabled" | "simulation" | "live";
             /** Reason */
             reason: string;
+            session_usage?: components["schemas"]["StudioUsageTotals"] | null;
             usage: components["schemas"]["StudioUsageTotals"];
         };
         /** StudioUnsupportedReason */
@@ -2477,6 +2637,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_CatalogResponse_"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    compare_api_v1_draft_rules_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScenarioComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ScenarioComparisonModel_"];
                 };
             };
             /** @description Bad Request */
@@ -4151,7 +4434,9 @@ export interface operations {
     };
     status_api_v1_studio_status_get: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;

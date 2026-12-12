@@ -1238,6 +1238,22 @@
         "title": "Envelope[RulesProfileModel]",
         "type": "object"
       },
+      "Envelope_ScenarioComparisonModel_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ScenarioComparisonModel"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Envelope[ScenarioComparisonModel]",
+        "type": "object"
+      },
       "Envelope_StudioGenerationResult_": {
         "properties": {
           "data": {
@@ -1604,6 +1620,8 @@
           "STUDIO_OUTPUT_INVALID",
           "STUDIO_BASE_INVALID",
           "STUDIO_INTENT_TOO_LARGE",
+          "STUDIO_SESSION_LIMIT_EXCEEDED",
+          "STUDIO_GAME_MISMATCH",
           "INTERNAL_ERROR"
         ],
         "title": "ErrorCode",
@@ -1689,6 +1707,16 @@
             ],
             "title": "Classification",
             "type": "string"
+          },
+          "comparison_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScenarioComparisonContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "component_id": {
             "title": "Component Id",
@@ -3111,6 +3139,126 @@
         "title": "SampleSummary",
         "type": "object"
       },
+      "ScenarioComparisonContext": {
+        "properties": {
+          "differing_games": {
+            "title": "Differing Games",
+            "type": "integer"
+          },
+          "left_digest": {
+            "title": "Left Digest",
+            "type": "string"
+          },
+          "left_name": {
+            "title": "Left Name",
+            "type": "string"
+          },
+          "left_scenario_id": {
+            "title": "Left Scenario Id",
+            "type": "string"
+          },
+          "right_digest": {
+            "title": "Right Digest",
+            "type": "string"
+          },
+          "right_name": {
+            "title": "Right Name",
+            "type": "string"
+          },
+          "right_scenario_id": {
+            "title": "Right Scenario Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_scenario_id",
+          "left_name",
+          "left_digest",
+          "right_scenario_id",
+          "right_name",
+          "right_digest",
+          "differing_games"
+        ],
+        "title": "ScenarioComparisonContext",
+        "type": "object"
+      },
+      "ScenarioComparisonModel": {
+        "additionalProperties": false,
+        "properties": {
+          "differing_games": {
+            "title": "Differing Games",
+            "type": "integer"
+          },
+          "evidence_classification": {
+            "enum": [
+              "directly_observed_event",
+              "verified_derived_calculation",
+              "historical_association",
+              "deterministic_rule_validation",
+              "coach_authored_observation",
+              "ai_generated_interpretation",
+              "hypothetical_scenario",
+              "insufficient_evidence"
+            ],
+            "title": "Evidence Classification",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "title": "Evidence Ref",
+            "type": "string"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioGameComparisonModel"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "left": {
+            "$ref": "#/components/schemas/ScenarioSummaryModel"
+          },
+          "left_issue_count": {
+            "title": "Left Issue Count",
+            "type": "integer"
+          },
+          "right": {
+            "$ref": "#/components/schemas/ScenarioSummaryModel"
+          },
+          "right_issue_count": {
+            "title": "Right Issue Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "left",
+          "right",
+          "games",
+          "left_issue_count",
+          "right_issue_count",
+          "differing_games",
+          "evidence_ref",
+          "evidence_classification"
+        ],
+        "title": "ScenarioComparisonModel",
+        "type": "object"
+      },
+      "ScenarioComparisonRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "left": {
+            "$ref": "#/components/schemas/DraftScenario"
+          },
+          "right": {
+            "$ref": "#/components/schemas/DraftScenario"
+          }
+        },
+        "required": [
+          "left",
+          "right"
+        ],
+        "title": "ScenarioComparisonRequest",
+        "type": "object"
+      },
       "ScenarioGame": {
         "additionalProperties": false,
         "properties": {
@@ -3162,6 +3310,112 @@
         "title": "ScenarioGame",
         "type": "object"
       },
+      "ScenarioGameComparisonModel": {
+        "additionalProperties": false,
+        "properties": {
+          "available_only_left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Only Left",
+            "type": "array"
+          },
+          "available_only_right": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Only Right",
+            "type": "array"
+          },
+          "confirmed_locks_only_left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confirmed Locks Only Left",
+            "type": "array"
+          },
+          "confirmed_locks_only_right": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Confirmed Locks Only Right",
+            "type": "array"
+          },
+          "game_number": {
+            "title": "Game Number",
+            "type": "integer"
+          },
+          "left_conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioRuleConflictModel"
+            },
+            "title": "Left Conflicts",
+            "type": "array"
+          },
+          "left_game_id": {
+            "title": "Left Game Id",
+            "type": "string"
+          },
+          "left_status": {
+            "title": "Left Status",
+            "type": "string"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioPoolComparisonModel"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
+          "projected_locks_only_left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projected Locks Only Left",
+            "type": "array"
+          },
+          "projected_locks_only_right": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projected Locks Only Right",
+            "type": "array"
+          },
+          "right_conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioRuleConflictModel"
+            },
+            "title": "Right Conflicts",
+            "type": "array"
+          },
+          "right_game_id": {
+            "title": "Right Game Id",
+            "type": "string"
+          },
+          "right_status": {
+            "title": "Right Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_number",
+          "left_game_id",
+          "right_game_id",
+          "left_status",
+          "right_status",
+          "confirmed_locks_only_left",
+          "confirmed_locks_only_right",
+          "projected_locks_only_left",
+          "projected_locks_only_right",
+          "available_only_left",
+          "available_only_right",
+          "pools",
+          "left_conflicts",
+          "right_conflicts"
+        ],
+        "title": "ScenarioGameComparisonModel",
+        "type": "object"
+      },
       "ScenarioPool": {
         "additionalProperties": false,
         "properties": {
@@ -3203,6 +3457,120 @@
           "champion_ids"
         ],
         "title": "ScenarioPool",
+        "type": "object"
+      },
+      "ScenarioPoolComparisonModel": {
+        "additionalProperties": false,
+        "properties": {
+          "left_depleted": {
+            "title": "Left Depleted",
+            "type": "boolean"
+          },
+          "left_remaining": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Remaining",
+            "type": "array"
+          },
+          "only_left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Only Left",
+            "type": "array"
+          },
+          "only_right": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Only Right",
+            "type": "array"
+          },
+          "right_depleted": {
+            "title": "Right Depleted",
+            "type": "boolean"
+          },
+          "right_remaining": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Right Remaining",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "role",
+          "left_remaining",
+          "right_remaining",
+          "left_depleted",
+          "right_depleted",
+          "only_left",
+          "only_right"
+        ],
+        "title": "ScenarioPoolComparisonModel",
+        "type": "object"
+      },
+      "ScenarioRuleConflictModel": {
+        "additionalProperties": false,
+        "properties": {
+          "champion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Champion Id"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "projected": {
+            "title": "Projected",
+            "type": "boolean"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "game_id",
+          "team_id",
+          "champion_id",
+          "projected"
+        ],
+        "title": "ScenarioRuleConflictModel",
         "type": "object"
       },
       "ScenarioSelection": {
@@ -3257,6 +3625,33 @@
           "champion_id"
         ],
         "title": "ScenarioSelection",
+        "type": "object"
+      },
+      "ScenarioSummaryModel": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scenario_id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Scenario Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "name",
+          "digest"
+        ],
+        "title": "ScenarioSummaryModel",
         "type": "object"
       },
       "SetPoolsCommand": {
@@ -3398,11 +3793,17 @@
             "minLength": 8,
             "title": "Intent",
             "type": "string"
+          },
+          "session_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Session Id",
+            "type": "string"
           }
         },
         "required": [
           "intent",
-          "game"
+          "game",
+          "session_id"
         ],
         "title": "StudioGenerationRequest",
         "type": "object"
@@ -3420,6 +3821,14 @@
               }
             ]
           },
+          "game": {
+            "enum": [
+              "lol",
+              "valorant"
+            ],
+            "title": "Game",
+            "type": "string"
+          },
           "manifest_version": {
             "title": "Manifest Version",
             "type": "string"
@@ -3434,6 +3843,10 @@
               }
             ],
             "title": "Model"
+          },
+          "privacy_notice": {
+            "title": "Privacy Notice",
+            "type": "string"
           },
           "provider": {
             "title": "Provider",
@@ -3483,9 +3896,11 @@
           "unsupported_reasons",
           "provider",
           "model",
+          "game",
           "manifest_version",
           "usage",
-          "warnings"
+          "warnings",
+          "privacy_notice"
         ],
         "title": "StudioGenerationResult",
         "type": "object"
@@ -3505,6 +3920,14 @@
             "title": "Max Output Tokens",
             "type": "integer"
           },
+          "max_requests_per_session": {
+            "title": "Max Requests Per Session",
+            "type": "integer"
+          },
+          "max_tokens_per_session": {
+            "title": "Max Tokens Per Session",
+            "type": "integer"
+          },
           "timeout_seconds": {
             "title": "Timeout Seconds",
             "type": "number"
@@ -3514,7 +3937,9 @@
           "max_intent_chars",
           "max_output_bytes",
           "timeout_seconds",
-          "max_output_tokens"
+          "max_output_tokens",
+          "max_requests_per_session",
+          "max_tokens_per_session"
         ],
         "title": "StudioLimits",
         "type": "object"
@@ -3544,13 +3969,36 @@
             ],
             "title": "Model"
           },
+          "privacy_notice": {
+            "title": "Privacy Notice",
+            "type": "string"
+          },
           "provider": {
             "title": "Provider",
+            "type": "string"
+          },
+          "provider_type": {
+            "enum": [
+              "disabled",
+              "simulation",
+              "live"
+            ],
+            "title": "Provider Type",
             "type": "string"
           },
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "session_usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioUsageTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "usage": {
             "$ref": "#/components/schemas/StudioUsageTotals"
@@ -3559,11 +4007,13 @@
         "required": [
           "enabled",
           "provider",
+          "provider_type",
           "model",
           "reason",
           "manifest_version",
           "limits",
-          "usage"
+          "usage",
+          "privacy_notice"
         ],
         "title": "StudioStatus",
         "type": "object"
@@ -5213,6 +5663,147 @@
           }
         },
         "summary": "Catalog",
+        "tags": [
+          "draft-rules"
+        ]
+      }
+    },
+    "/api/v1/draft-rules/compare": {
+      "post": {
+        "operationId": "compare_api_v1_draft_rules_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioComparisonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ScenarioComparisonModel_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "summary": "Compare",
         "tags": [
           "draft-rules"
         ]
@@ -7053,6 +7644,25 @@
     "/api/v1/studio/status": {
       "get": {
         "operationId": "status_api_v1_studio_status_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

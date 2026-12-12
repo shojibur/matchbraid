@@ -13,6 +13,8 @@ def test_defaults_are_synthetic_ai_disabled_loopback_and_ignored_db_location() -
     settings = Settings.from_env({})
     assert settings.data_mode == "synthetic"
     assert settings.ai_provider == "disabled"
+    assert settings.ai_session_max_requests == 20
+    assert settings.ai_session_max_tokens == 50000
     assert settings.api_host == "127.0.0.1"
     assert settings.app_db == REPO_ROOT / ".local" / "app" / "matchbraid.sqlite"
 
@@ -107,7 +109,13 @@ def test_database_inside_repository_must_be_under_ignored_local_dir() -> None:
 
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("MATCHBRAID_API_PORT", "eighty"), ("MATCHBRAID_API_PORT", "70000"), ("MATCHBRAID_LOG_LEVEL", "verbose")],
+    [
+        ("MATCHBRAID_API_PORT", "eighty"),
+        ("MATCHBRAID_API_PORT", "70000"),
+        ("MATCHBRAID_LOG_LEVEL", "verbose"),
+        ("MATCHBRAID_AI_SESSION_MAX_REQUESTS", "0"),
+        ("MATCHBRAID_AI_SESSION_MAX_TOKENS", "999"),
+    ],
 )
 def test_invalid_values_raise_safe_errors(key: str, value: str) -> None:
     with pytest.raises(ConfigError) as error:

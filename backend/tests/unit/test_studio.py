@@ -12,10 +12,12 @@ from matchbraid.studio.providers import (
     OPENAI_CHAT_COMPLETIONS,
     OpenAIProvider,
     ProviderRequest,
+    StudioGameMismatchError,
     StudioIntentTooLargeError,
     StudioMalformedOutputError,
     StudioProviderUnavailableError,
     StudioQuotaExceededError,
+    StudioSessionLimitError,
     StudioTimeoutError,
 )
 from matchbraid.studio.service import StudioService
@@ -48,6 +50,7 @@ def test_generation_produces_a_validated_usage_workspace() -> None:
     result = service.generate(
         intent="Create a champion usage workspace with chart, table and filters",
         game="lol",
+        session_id="a" * 32,
         base_spec=None,
     )
     assert result.status == "candidate"
@@ -61,6 +64,7 @@ def test_generation_produces_a_validated_usage_workspace() -> None:
     }
     assert {filter_.kind for filter_ in result.candidate.shared_filters} == {"team", "patch"}
     assert result.usage.total_tokens == 200
+    assert result.game == "lol"
     assert service.status().usage.request_count == 1
     assert service.status().usage.prompt_tokens == 120
 
@@ -71,6 +75,7 @@ def test_revision_uses_base_configuration_and_changes_requested_parameter() -> N
     result = service.generate(
         intent="Revise the table to ascending order",
         game="lol",
+        session_id="a" * 32,
         base_spec=base,
     )
     assert result.status == "candidate"
@@ -85,6 +90,7 @@ def test_unsupported_and_failure_modes_are_explicit() -> None:
     unsupported = service.generate(
         intent="Show historical bans and draft order",
         game="lol",
+        session_id="a" * 32,
         base_spec=None,
     )
     assert unsupported.status == "unsupported"
@@ -98,7 +104,7 @@ def test_unsupported_and_failure_modes_are_explicit() -> None:
         ("quota please", StudioQuotaExceededError),
     ):
         with pytest.raises(error_type):
-            service.generate(intent=intent, game="lol", base_spec=None)
+            service.generate(intent=intent, game="lol", session_id="a" * 32, base_spec=None)
 
 
 def test_configured_intent_limit_is_enforced() -> None:
@@ -111,6 +117,7 @@ def test_configured_intent_limit_is_enforced() -> None:
         service.generate(
             intent="This request is longer than twelve characters",
             game="lol",
+            session_id="a" * 32,
             base_spec=None,
         )
 
@@ -120,6 +127,7 @@ def test_invalid_candidate_is_returned_for_server_side_findings() -> None:
     result = service.generate(
         intent="Produce an invalid candidate",
         game="lol",
+        session_id="a" * 32,
         base_spec=None,
     )
     assert result.status == "invalid"
@@ -152,13 +160,53 @@ def test_provider_request_excludes_scenarios_and_restricted_sentinels() -> None:
         pools=[],
     )
     base = base.model_copy(update={"scenarios": [scenario]})
-    service.generate(intent="Revise the workspace", game="lol", base_spec=base)
+    service.generate(intent="Revise the workspace", game="lol", session_id="a" * 32, base_spec=base)
     request = provider.last_request
     assert request is not None
     serialized = json.dumps(request.base_workspace, sort_keys=True)
     assert sentinel not in serialized
     assert "scenarios" not in (request.base_workspace or {})
     assert "syn-aurora" not in json.dumps(request.manifest, sort_keys=True)
+
+
+def test_session_request_limit_is_enforced_per_session() -> None:
+    service = StudioService(
+        registry=default_registry(),
+        provider=DeterministicStudioProvider(),
+        max_requests_per_session=1,
+        max_tokens_per_session=1000,
+    )
+    service.generate(
+        intent="Create a champion usage workspace",
+        game="lol",
+        session_id="b" * 32,
+        base_spec=None,
+    )
+    with pytest.raises(StudioSessionLimitError):
+        service.generate(
+            intent="Create another champion usage workspace",
+            game="lol",
+            session_id="b" * 32,
+            base_spec=None,
+        )
+    other = service.generate(
+        intent="Create a champion usage workspace",
+        game="lol",
+        session_id="c" * 32,
+        base_spec=None,
+    )
+    assert other.status == "candidate"
+
+
+def test_candidate_game_must_match_selected_game() -> None:
+    service, _ = _service()
+    with pytest.raises(StudioGameMismatchError):
+        service.generate(
+            intent="wrong game candidate",
+            game="lol",
+            session_id="d" * 32,
+            base_spec=None,
+        )
 
 
 def test_openai_provider_uses_structured_output_and_keeps_key_out_of_payload() -> None:
@@ -199,6 +247,7 @@ def test_openai_provider_uses_structured_output_and_keeps_key_out_of_payload() -
     )
     request = ProviderRequest(
         intent="Create a usage workspace",
+        game="lol",
         manifest={"metrics": []},
         base_workspace=None,
         response_schema={"type": "object", "properties": {}},
@@ -208,5 +257,8 @@ def test_openai_provider_uses_structured_output_and_keeps_key_out_of_payload() -
     assert captured["url"] == OPENAI_CHAT_COMPLETIONS
     assert captured["headers"]["Authorization"] == "Bearer sk-test-secret-key"
     assert b"sk-test-secret-key" not in captured["body"]
-    assert json.loads(captured["body"])["response_format"]["type"] == "json_schema"
+    payload = json.loads(captured["body"])
+    assert payload["response_format"]["type"] == "json_schema"
+    user_content = json.loads(payload["messages"][1]["content"])
+    assert user_content["game"] == "lol"
     assert result.usage.total_tokens == 18

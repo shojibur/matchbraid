@@ -5,6 +5,7 @@ import { createMemoryHistory } from 'vue-router'
 
 import { apiKey } from '@/api/inject'
 import { createAppRouter } from '@/router'
+import { useUiStore } from '@/stores/ui'
 import StudioView from '@/views/StudioView.vue'
 
 import { envelope, errorEnvelope, fakeApi, readyValidation, studioCandidateSpec, studioGenerationFor, studioRoutes, studioStatus } from './support/fakeBackend'
@@ -80,6 +81,29 @@ describe('Braid Studio', () => {
     expect(wrapper.get('[data-testid="studio-validation"]').text()).toContain('Edits validated')
     expect((wrapper.get('[data-testid="studio-spec-editor"]').element as HTMLTextAreaElement).value).toContain('Edited Studio Workspace')
     expect(readyValidation().status).toBe('ready')
+  })
+
+  it('discards a response that arrives after the selected game changes', async () => {
+    let resolveResponse: ((response: Response) => void) | null = null
+    const routes = {
+      ...studioRoutes(),
+      'POST /api/v1/studio/generate': () =>
+        new Promise<Response>((resolve) => {
+          resolveResponse = resolve
+        }),
+    }
+    const { wrapper } = await mountStudio(routes)
+    const ui = useUiStore()
+    await wrapper.get('[data-testid="studio-request"]').setValue('Create a champion usage workspace')
+    await wrapper.get('[data-testid="studio-generate"]').trigger('click')
+    ui.selectGame('valorant')
+    await flushPromises()
+
+    resolveResponse!(envelope(studioGenerationFor('Create a champion usage workspace')))
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="studio-validation"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="studio-save"]').exists()).toBe(false)
   })
 
   it('keeps the non-AI path visible and disables generation when AI is off', async () => {

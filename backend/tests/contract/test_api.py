@@ -372,6 +372,7 @@ def test_openapi_contract_exposes_only_registered_operations() -> None:
         "/api/v1/draft-rules/catalog",
         "/api/v1/draft-rules/assess",
         "/api/v1/draft-rules/apply",
+        "/api/v1/draft-rules/compare",
         "/api/v1/studio/status",
         "/api/v1/studio/manifest",
         "/api/v1/studio/generate",

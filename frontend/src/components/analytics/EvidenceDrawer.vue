@@ -169,6 +169,26 @@ watch(
           </div>
         </section>
 
+        <section
+          v-if="record.comparison_context"
+          aria-labelledby="ev-comparison"
+          class="flex flex-col gap-1"
+          data-testid="evidence-comparison-context"
+        >
+          <h3 id="ev-comparison" class="font-medium">Scenario comparison</h3>
+          <p>
+            {{ record.comparison_context.left_name }} vs
+            {{ record.comparison_context.right_name }}
+          </p>
+          <p>{{ record.comparison_context.differing_games }} differing games</p>
+          <p class="font-mono text-xs break-all text-text-secondary">
+            Left: {{ record.comparison_context.left_digest }}
+          </p>
+          <p class="font-mono text-xs break-all text-text-secondary">
+            Right: {{ record.comparison_context.right_digest }}
+          </p>
+        </section>
+
         <section aria-labelledby="ev-filters" class="flex flex-col gap-1">
           <h3 id="ev-filters" class="font-medium">Applied filters</h3>
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-testid="evidence-filters">

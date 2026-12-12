@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from matchbraid.api.envelopes import ERROR_RESPONSES, AppError, Envelope, ErrorCode, meta
 from matchbraid.studio.contracts import (
@@ -15,11 +15,13 @@ from matchbraid.studio.contracts import (
 from matchbraid.studio.providers import (
     StudioDisabledError,
     StudioError,
+    StudioGameMismatchError,
     StudioIntentTooLargeError,
     StudioMalformedOutputError,
     StudioProviderAuthError,
     StudioProviderUnavailableError,
     StudioQuotaExceededError,
+    StudioSessionLimitError,
     StudioTimeoutError,
 )
 from matchbraid.studio.service import StudioService
@@ -37,8 +39,12 @@ StudioServiceDep = Annotated[StudioService, Depends(get_studio_service)]
 
 
 @router.get("/status")
-def status(request: Request, service: StudioServiceDep) -> Envelope[StudioStatus]:
-    return Envelope(data=service.status(), meta=meta(request))
+def status(
+    request: Request,
+    service: StudioServiceDep,
+    session_id: Annotated[str | None, Query(pattern=r"^[a-f0-9]{32}$")] = None,
+) -> Envelope[StudioStatus]:
+    return Envelope(data=service.status(session_id), meta=meta(request))
 
 
 @router.get("/manifest")
@@ -62,7 +68,12 @@ def generate(
                 field_path="base_spec",
             )
     try:
-        result = service.generate(intent=body.intent, game=body.game, base_spec=body.base_spec)
+        result = service.generate(
+            intent=body.intent,
+            game=body.game,
+            session_id=body.session_id,
+            base_spec=body.base_spec,
+        )
     except StudioDisabledError as error:
         raise AppError(503, ErrorCode.STUDIO_DISABLED, error.message, retryable=False) from error
     except StudioTimeoutError as error:
@@ -77,6 +88,10 @@ def generate(
         raise AppError(422, ErrorCode.STUDIO_OUTPUT_INVALID, error.message) from error
     except StudioIntentTooLargeError as error:
         raise AppError(413, ErrorCode.STUDIO_INTENT_TOO_LARGE, error.message) from error
+    except StudioSessionLimitError as error:
+        raise AppError(429, ErrorCode.STUDIO_SESSION_LIMIT_EXCEEDED, error.message, retryable=True) from error
+    except StudioGameMismatchError as error:
+        raise AppError(422, ErrorCode.STUDIO_GAME_MISMATCH, error.message) from error
     except StudioError as error:
         raise AppError(503, ErrorCode.STUDIO_PROVIDER_ERROR, error.message, retryable=error.retryable) from error
     return Envelope(data=result, meta=meta(request))

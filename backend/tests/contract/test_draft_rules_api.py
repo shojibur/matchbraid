@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -156,6 +157,54 @@ def test_evidence_binding_verifies_workspace_revision_and_scenario(client: TestC
     }
     response = client.post("/api/v1/draft-rules/assess", json={"scenario": scenario, "binding": unrelated})
     assert response.status_code == 409
+
+
+def test_scenario_comparison_reports_state_differences_and_evidence(client: TestClient) -> None:
+    spec = _fearless_spec(client)
+    left = copy.deepcopy(spec["scenarios"][0])
+    right = copy.deepcopy(spec["scenarios"][0])
+    left["name"] = "Baseline"
+    right["scenario_id"] = "alternative"
+    right["name"] = "Alternative"
+    left["games"][0]["selections"] = [
+        {
+            "selection_id": "game-1:coach-team-a:pick:synthetic-fearless-01:1",
+            "team_id": "coach-team-a",
+            "action": "pick",
+            "champion_id": "synthetic-fearless-01",
+            "role": "top",
+        }
+    ]
+    right["games"][0]["selections"] = [
+        {
+            "selection_id": "game-1:coach-team-a:pick:synthetic-fearless-02:1",
+            "team_id": "coach-team-a",
+            "action": "pick",
+            "champion_id": "synthetic-fearless-02",
+            "role": "top",
+        }
+    ]
+    compared = _success(client.post("/api/v1/draft-rules/compare", json={"left": left, "right": right}))
+    assert compared["left"]["name"] == "Baseline"
+    assert compared["right"]["name"] == "Alternative"
+    assert compared["differing_games"] >= 1
+    game_two = next(game for game in compared["games"] if game["game_number"] == 2)
+    assert "synthetic-fearless-01" in game_two["projected_locks_only_left"]
+    assert "synthetic-fearless-02" in game_two["projected_locks_only_right"]
+    evidence = _success(client.get(f"/api/v1/evidence/{compared['evidence_ref']}"))
+    assert evidence["classification"] == "hypothetical_scenario"
+    assert evidence["comparison_context"]["left_name"] == "Baseline"
+    assert evidence["comparison_context"]["right_name"] == "Alternative"
+    assert evidence["comparison_context"]["differing_games"] == compared["differing_games"]
+
+    spec["scenarios"] = [left, right]
+    created = _success(client.post("/api/v1/workspaces", json=spec), 201)
+    assert created["validation"]["status"] == "ready"
+    reopened = _success(client.get(f"/api/v1/workspaces/{created['id']}"))
+    assert [scenario["name"] for scenario in reopened["spec"]["scenarios"]] == [
+        "Baseline",
+        "Alternative",
+    ]
 
 
 def test_unsaved_derived_scenarios_keep_a_verified_workspace_source(client: TestClient) -> None:

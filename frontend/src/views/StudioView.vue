@@ -25,6 +25,17 @@ const api = useApi()
 const router = useRouter()
 const ui = useUiStore()
 
+const SESSION_KEY = 'matchbraid.studio.session'
+
+function loadSessionId(): string {
+  const existing = globalThis.sessionStorage?.getItem(SESSION_KEY)
+  if (existing && /^[a-f0-9]{32}$/.test(existing)) return existing
+  const created = globalThis.crypto.randomUUID().replace(/-/g, '')
+  globalThis.sessionStorage?.setItem(SESSION_KEY, created)
+  return created
+}
+
+const sessionId = ref(loadSessionId())
 const intent = ref('')
 const status = ref<StudioStatus | null>(null)
 const result = ref<StudioGenerationResult | null>(null)
@@ -36,6 +47,7 @@ const revise = ref(true)
 const generating = ref(false)
 const saving = ref(false)
 const error = ref<ApiError | null>(null)
+let generationTicket = 0
 const message = ref<string | null>(null)
 
 const canGenerate = computed(
@@ -55,7 +67,7 @@ const unsupported = computed(() => result.value?.unsupported_reasons ?? [])
 
 async function refreshStatus(): Promise<void> {
   try {
-    status.value = await api.studioStatus()
+    status.value = await api.studioStatus(sessionId.value)
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught : null
   }
@@ -71,15 +83,28 @@ async function loadCatalog(): Promise<void> {
 
 async function generate(): Promise<void> {
   if (!canGenerate.value) return
+  const ticket = ++generationTicket
+  const requestedGame = ui.selectedGame
+  const base = revise.value ? candidate.value : null
   generating.value = true
   error.value = null
   message.value = null
   try {
     const response = await api.generateWorkspace({
       intent: intent.value.trim(),
-      game: ui.selectedGame,
-      base_spec: revise.value ? candidate.value : null,
+      game: requestedGame,
+      session_id: sessionId.value,
+      base_spec: base,
     })
+    if (ticket !== generationTicket || requestedGame !== ui.selectedGame) return
+    if (response.game !== requestedGame) {
+      error.value = new ApiError({
+        status: 0,
+        code: 'UNEXPECTED_RESPONSE',
+        message: 'The generated workspace belongs to a different game and was discarded.',
+      })
+      return
+    }
     result.value = response
     if (response.candidate) {
       candidate.value = response.candidate
@@ -136,6 +161,7 @@ async function save(): Promise<void> {
 }
 
 function clearCandidate(): void {
+  generationTicket += 1
   result.value = null
   candidate.value = null
   validation.value = null
@@ -147,6 +173,7 @@ function clearCandidate(): void {
 watch(
   () => ui.selectedGame,
   () => {
+    generationTicket += 1
     clearCandidate()
     void loadCatalog()
   },
@@ -173,6 +200,12 @@ onMounted(() => {
       <CardContent class="flex flex-wrap items-center gap-2">
         <template v-if="status">
           <StatusIndicator :tone="status.enabled ? 'success' : 'neutral'" :label="status.enabled ? `Provider: ${status.provider}` : 'Runtime AI disabled'" />
+          <StatusIndicator
+            v-if="status.provider_type === 'simulation'"
+            tone="warning"
+            label="Simulation provider — deterministic tests only"
+            data-testid="studio-simulation-label"
+          />
           <StatusIndicator v-if="status.model" tone="neutral" :label="`Model: ${status.model}`" />
           <span class="font-mono text-xs text-text-secondary" data-testid="studio-usage">
             {{ status.usage.request_count }} requests · {{ status.usage.prompt_tokens + status.usage.completion_tokens }} tokens
@@ -201,6 +234,9 @@ onMounted(() => {
             data-testid="studio-request"
           />
           <p class="text-xs text-text-secondary">Game: {{ ui.selectedGame }} · {{ intent.length }}/4000 characters</p>
+          <p class="text-xs text-warning" data-testid="studio-privacy-warning">
+            {{ status?.privacy_notice ?? 'Do not paste restricted records, credentials, or private scenario content into prompts.' }}
+          </p>
         </div>
         <label v-if="candidate" class="flex items-center gap-2 text-sm">
           <input v-model="revise" type="checkbox" data-testid="studio-revise-toggle" />
@@ -274,7 +310,10 @@ onMounted(() => {
 
       <section aria-label="Generated workspace preview" class="flex flex-col gap-2">
         <h2 class="text-sm font-medium text-text-secondary">Preview</h2>
-        <WorkspaceCanvas :spec="candidate" :validation="validation" :catalog="catalog" />
+        <p class="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs" data-testid="structural-preview-notice">
+          Structural preview only. Save through the normal workspace flow to run analytical queries.
+        </p>
+        <WorkspaceCanvas :spec="candidate" :validation="validation" :catalog="catalog" structural-preview />
       </section>
     </template>
   </div>

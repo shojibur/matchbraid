@@ -54,6 +54,7 @@ All settings are non-secret and documented with defaults in [`.env.example`](../
 | `MATCHBRAID_AI_API_KEY` | unset | Server-side OpenAI key only; never returned by the API, logged, or sent in prompts. Required when `MATCHBRAID_AI_PROVIDER=openai`. |
 | `MATCHBRAID_AI_MODEL` | `gpt-4o-mini` | Bounded model identifier used only by the OpenAI provider. |
 | `MATCHBRAID_AI_TIMEOUT_SECONDS` / `MATCHBRAID_AI_MAX_OUTPUT_TOKENS` / `MATCHBRAID_AI_MAX_OUTPUT_BYTES` / `MATCHBRAID_AI_MAX_INTENT_CHARS` | `20` / `4096` / `262144` / `4000` | Bounded provider timeout, output size, and intent size. There are no automatic retries or provider fallbacks. |
+| `MATCHBRAID_AI_SESSION_MAX_REQUESTS` / `MATCHBRAID_AI_SESSION_MAX_TOKENS` | `20` / `50000` | In-memory per-session request and token caps; these are cost guards, not billing records, and reset on restart. |
 | `MATCHBRAID_API_HOST` / `MATCHBRAID_API_PORT` | `127.0.0.1` / `8000` | Loopback only. Containers may bind `0.0.0.0` only with `MATCHBRAID_BIND_ALL_INTERFACES=true`, behind a loopback-only host port. |
 | `MATCHBRAID_APP_DB` | `.local/app/matchbraid.sqlite` | Relative paths resolve from the repository root. Inside the repository the file must be under the ignored `.local/`; directory `0700`, file `0600`. |
 | `MATCHBRAID_CORS_ORIGINS` | `http://127.0.0.1:5173,http://localhost:5173` | Loopback `http` origins only. |

@@ -88,9 +88,24 @@ class StudioIntentTooLargeError(StudioError):
         super().__init__("The coaching request exceeds the configured Studio intent limit.")
 
 
+class StudioSessionLimitError(StudioError):
+    code = "STUDIO_SESSION_LIMIT_EXCEEDED"
+
+    def __init__(self) -> None:
+        super().__init__("This Studio session reached its configured request or token limit.")
+
+
+class StudioGameMismatchError(StudioError):
+    code = "STUDIO_GAME_MISMATCH"
+
+    def __init__(self) -> None:
+        super().__init__("The generated workspace game does not match the selected game.")
+
+
 @dataclass(frozen=True)
 class ProviderRequest:
     intent: str
+    game: str
     manifest: dict[str, Any]
     base_workspace: dict[str, Any] | None
     response_schema: dict[str, Any]
@@ -153,6 +168,7 @@ class OpenAIProvider:
                     "content": json.dumps(
                         {
                             "intent": request.intent,
+                            "game": request.game,
                             "manifest": request.manifest,
                             "base_workspace": request.base_workspace,
                         },

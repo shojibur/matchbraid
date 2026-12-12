@@ -41,6 +41,16 @@ class RuleFinding(BaseModel):
     projected: bool
 
 
+class ScenarioComparisonContext(BaseModel):
+    left_scenario_id: str
+    left_name: str
+    left_digest: str
+    right_scenario_id: str
+    right_name: str
+    right_digest: str
+    differing_games: int
+
+
 class RuleEvidenceContext(BaseModel):
     rules_profile_id: str
     rules_profile_version: int
@@ -81,6 +91,7 @@ class EvidenceRecord(BaseModel):
     source_references_truncated: bool
     limitations: list[str]
     rule_context: RuleEvidenceContext | None = None
+    comparison_context: ScenarioComparisonContext | None = None
 
 
 def evidence_ref(context: dict[str, object]) -> str:

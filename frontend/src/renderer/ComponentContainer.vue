@@ -14,6 +14,7 @@ const props = defineProps<{
   state: ContainerState
   issues: ValidationIssue[]
   scenario?: DraftScenario | null
+  structuralPreview?: boolean
 }>()
 
 const presentation = computed<StatusPresentation>(
@@ -42,22 +43,28 @@ const presentation = computed<StatusPresentation>(
       <StatusIndicator :tone="presentation.tone" :label="presentation.label" />
     </header>
     <div class="min-h-0 flex-1 overflow-auto p-3">
-      <slot v-if="state === 'available'" :scenario="scenario" />
-      <div v-else class="flex flex-col gap-2 text-sm text-text-secondary">
-        <p v-if="state === 'renderer_missing'">
-          The backend reports this component as available, but this frontend has no renderer for it.
-        </p>
-        <p v-else-if="state === 'blocked_by_policy'">
-          This component is ready, but the workspace policy does not authorize its execution.
-        </p>
-        <p v-else>No data is shown because this component cannot run in the current data mode.</p>
-        <ul v-if="issues.length" class="list-disc pl-5 text-xs">
-          <li v-for="issue in issues" :key="`${issue.code}:${issue.field_path}:${issue.reference_id}`">
-            {{ issue.message }}
-            <span class="font-mono">({{ issue.reference_id ?? issue.code }})</span>
-          </li>
-        </ul>
+      <div v-if="structuralPreview" class="flex h-full flex-col gap-2 text-sm text-text-secondary">
+        <p class="font-medium">Structural preview</p>
+        <p>Save the workspace through the normal flow to run this component.</p>
       </div>
+      <template v-else>
+        <slot v-if="state === 'available'" :scenario="scenario" />
+        <div v-else class="flex flex-col gap-2 text-sm text-text-secondary">
+          <p v-if="state === 'renderer_missing'">
+            The backend reports this component as available, but this frontend has no renderer for it.
+          </p>
+          <p v-else-if="state === 'blocked_by_policy'">
+            This component is ready, but the workspace policy does not authorize its execution.
+          </p>
+          <p v-else>No data is shown because this component cannot run in the current data mode.</p>
+          <ul v-if="issues.length" class="list-disc pl-5 text-xs">
+            <li v-for="issue in issues" :key="`${issue.code}:${issue.field_path}:${issue.reference_id}`">
+              {{ issue.message }}
+              <span class="font-mono">({{ issue.reference_id ?? issue.code }})</span>
+            </li>
+          </ul>
+        </div>
+      </template>
     </div>
   </section>
 </template>

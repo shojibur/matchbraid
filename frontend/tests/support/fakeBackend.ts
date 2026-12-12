@@ -889,6 +889,46 @@ export function draftBackend(initial: DraftScenario = fearlessScenario) {
       current = clone(body.scenario)
       return envelope(applyFake(current, body.command))
     },
+    'POST /api/v1/draft-rules/compare': async (request) => {
+      const body = (await request.json()) as { left: DraftScenario; right: DraftScenario }
+      const leftPicks = body.left.games[0]?.selections?.filter((item) => item.action === 'pick') ?? []
+      const rightPicks = body.right.games[0]?.selections?.filter((item) => item.action === 'pick') ?? []
+      return envelope({
+        left: {
+          scenario_id: body.left.scenario_id,
+          name: body.left.name,
+          digest: 'sha256:' + 'a'.repeat(64),
+        },
+        right: {
+          scenario_id: body.right.scenario_id,
+          name: body.right.name,
+          digest: 'sha256:' + 'b'.repeat(64),
+        },
+        games: [
+          {
+            game_number: 2,
+            left_game_id: 'game-2',
+            right_game_id: 'game-2',
+            left_status: 'hypothetical',
+            right_status: 'hypothetical',
+            confirmed_locks_only_left: [],
+            confirmed_locks_only_right: [],
+            projected_locks_only_left: leftPicks.map((item) => item.champion_id),
+            projected_locks_only_right: rightPicks.map((item) => item.champion_id),
+            available_only_left: [],
+            available_only_right: [],
+            pools: [],
+            left_conflicts: [],
+            right_conflicts: [],
+          },
+        ],
+        left_issue_count: 0,
+        right_issue_count: 0,
+        differing_games: 1,
+        evidence_ref: 'ev_comparison_synthetic',
+        evidence_classification: 'hypothetical_scenario',
+      })
+    },
   })
   return { ...fake, current: () => current }
 }
@@ -911,11 +951,22 @@ export function syntheticRecord(overrides: Partial<WorkspaceRecord> = {}): Works
 export const studioStatus: StudioStatus = {
   enabled: true,
   provider: 'deterministic-test',
+  provider_type: 'simulation',
   model: 'deterministic-test-v1',
-  reason: 'configured',
+  reason: 'simulation_test_provider',
   manifest_version: 'sha256:' + '0'.repeat(64),
-  limits: { max_intent_chars: 4000, max_output_bytes: 262144, timeout_seconds: 20, max_output_tokens: 4096 },
+  limits: {
+    max_intent_chars: 4000,
+    max_output_bytes: 262144,
+    timeout_seconds: 20,
+    max_output_tokens: 4096,
+    max_requests_per_session: 20,
+    max_tokens_per_session: 50000,
+  },
   usage: { request_count: 0, prompt_tokens: 0, completion_tokens: 0 },
+  session_usage: null,
+  privacy_notice:
+    'Do not paste restricted records, credentials, or private scenario content into prompts.',
 }
 
 export const studioCandidateSpec: WorkspaceSpec = {
@@ -984,9 +1035,11 @@ export function studioGenerationFor(intent: string, baseSpec?: WorkspaceSpec): S
       ],
       provider: 'deterministic-test',
       model: 'deterministic-test-v1',
+      game: 'lol',
       manifest_version: studioStatus.manifest_version,
       usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
       warnings: [],
+      privacy_notice: studioStatus.privacy_notice,
     }
   }
   const candidate = JSON.parse(JSON.stringify(baseSpec ?? studioCandidateSpec)) as WorkspaceSpec
@@ -1002,9 +1055,11 @@ export function studioGenerationFor(intent: string, baseSpec?: WorkspaceSpec): S
     unsupported_reasons: [],
     provider: 'deterministic-test',
     model: 'deterministic-test-v1',
+    game: 'lol',
     manifest_version: studioStatus.manifest_version,
     usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
     warnings: [],
+    privacy_notice: studioStatus.privacy_notice,
   }
 }
 

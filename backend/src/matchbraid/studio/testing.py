@@ -31,7 +31,7 @@ _USAGE = StudioUsage(prompt_tokens=120, completion_tokens=80, total_tokens=200)
 
 def _workspace_from_base(base: dict[str, Any], *, ascending: bool) -> StudioWorkspaceDraft:
     components = []
-    for component in base.get("components", []):
+    for index, component in enumerate(base.get("components", [])):
         parameters = dict(component.get("parameters", {}))
         if ascending and component["component_id"] == "table.data":
             parameters["sort"] = "count_asc"
@@ -39,21 +39,34 @@ def _workspace_from_base(base: dict[str, Any], *, ascending: bool) -> StudioWork
             parameters["split_by"] = ["observed_game"]
         components.append(
             StudioComponent(
-                instance_id=component["instance_id"],
+                instance_id=f"component-{index + 1}",
                 component_id=component["component_id"],
                 component_version=component["component_version"],
                 metric_id=component.get("metric_id"),
                 parameters=StudioComponentParameters.model_validate(parameters),
-                position=component["position"],
-                required_capabilities=component.get("required_capabilities", []),
+                position=Position(x=0 if index == 0 else 8, y=0, w=8 if index == 0 else 4, h=10),
+                required_capabilities=[],
+            )
+        )
+    instance_ids = [component.instance_id for component in components]
+    filters = []
+    for filter_ in base.get("shared_filters", []):
+        kind = filter_["kind"]
+        filters.append(
+            StudioFilter(
+                filter_id=f"{kind}-filter",
+                kind=kind,
+                label=kind.title(),
+                default=None,
+                component_scope=instance_ids,
             )
         )
     return StudioWorkspaceDraft(
-        title=f"{base.get('title', 'Generated workspace')} — revised",
+        title="Revised workspace",
         description="Revised coach-authored workspace using registered capabilities.",
         game=base.get("game", "lol"),
         components=components,
-        shared_filters=[StudioFilter.model_validate(filter_) for filter_ in base.get("shared_filters", [])],
+        shared_filters=filters,
     )
 
 
@@ -186,6 +199,8 @@ class DeterministicStudioProvider:
         )
         if "invalid candidate" in intent:
             workspace.components[0].component_id = "unknown.component"
+        if "wrong game" in intent:
+            workspace.game = "valorant"
         return ProviderResult(
             response=StudioModelResponse(
                 status="candidate",

@@ -13,6 +13,7 @@ import {
   type GameAvailability,
   type RuleIssue,
   type RulesProfile,
+  type ScenarioComparison,
   type ScenarioGame,
   type ScenarioPool,
   type WorkspaceRecord,
@@ -79,6 +80,9 @@ export const useDraftStore = defineStore('draft', () => {
   const scenarios = ref<DraftScenario[]>([])
   const activeScenarioId = ref<string | null>(null)
   const assessment = ref<DraftAssessment | null>(null)
+  const comparison = ref<ScenarioComparison | null>(null)
+  const comparing = ref(false)
+  const comparisonError = ref<ApiError | null>(null)
   const profile = ref<RulesProfile | null>(null)
   const catalog = ref<CatalogChampion[]>([])
   const catalogVersion = ref<string | null>(null)
@@ -122,8 +126,19 @@ export const useDraftStore = defineStore('draft', () => {
       const created = scenarioFromParameters(parameters)
       if (created) scenarios.value = [created]
     }
-    activeScenarioId.value = scenarios.value[0]?.scenario_id ?? null
+    const format = bestOf(parameters?.best_of)
+    const profileId = parameterString(parameters, 'rules_profile_id', PROFILE_ID)
+    const catalog = parameterString(parameters, 'champion_catalog_version', CATALOG_VERSION)
+    const matching = scenarios.value.find(
+      (item) =>
+        item.best_of === format &&
+        item.rules_profile_id === profileId &&
+        item.champion_catalog_version === catalog,
+    )
+    activeScenarioId.value = matching?.scenario_id ?? scenarios.value[0]?.scenario_id ?? null
     assessment.value = null
+    comparison.value = null
+    comparisonError.value = null
     commandIssues.value = []
     undoStack.value = []
     error.value = null
@@ -134,6 +149,78 @@ export const useDraftStore = defineStore('draft', () => {
 
   function setBinding(next: DraftBinding | null): void {
     binding.value = next
+  }
+
+  function nextScenarioId(): string {
+    let index = scenarios.value.length + 1
+    let candidate = `scenario-${index}`
+    while (scenarios.value.some((item) => item.scenario_id === candidate)) {
+      index += 1
+      candidate = `scenario-${index}`
+    }
+    return candidate
+  }
+
+  async function duplicateScenario(api: Api): Promise<void> {
+    const current = scenario.value
+    if (!current || scenarios.value.length >= 4) return
+    const copy: DraftScenario = clone(current)
+    copy.scenario_id = nextScenarioId()
+    copy.name = `${current.name} alternative`
+    scenarios.value = [...scenarios.value, copy]
+    activeScenarioId.value = copy.scenario_id
+    undoStack.value = []
+    comparison.value = null
+    comparisonError.value = null
+    binding.value = null
+    await assess(api)
+  }
+
+  async function setActiveScenario(api: Api, scenarioId: string): Promise<void> {
+    if (!scenarios.value.some((item) => item.scenario_id === scenarioId)) return
+    activeScenarioId.value = scenarioId
+    assessment.value = null
+    commandIssues.value = []
+    undoStack.value = []
+    comparison.value = null
+    comparisonError.value = null
+    binding.value = null
+    await assess(api)
+  }
+
+  function renameScenario(scenarioId: string, name: string): void {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    scenarios.value = scenarios.value.map((item) =>
+      item.scenario_id === scenarioId ? { ...item, name: trimmed } : item,
+    )
+    comparison.value = null
+    comparisonError.value = null
+    prepareLocalScenarioBinding()
+  }
+
+  async function compareScenarios(
+    api: Api,
+    leftId: string,
+    rightId: string,
+  ): Promise<void> {
+    const left = scenarios.value.find((item) => item.scenario_id === leftId)
+    const right = scenarios.value.find((item) => item.scenario_id === rightId)
+    if (!left || !right || leftId === rightId) return
+    comparing.value = true
+    comparisonError.value = null
+    try {
+      comparison.value = await api.compareDrafts({ left: clone(left), right: clone(right) })
+    } catch (caught) {
+      comparisonError.value = asApiError(caught)
+    } finally {
+      comparing.value = false
+    }
+  }
+
+  function clearComparison(): void {
+    comparison.value = null
+    comparisonError.value = null
   }
 
   function prepareLocalScenarioBinding(): void {
@@ -332,6 +419,9 @@ export const useDraftStore = defineStore('draft', () => {
     activeScenarioId,
     scenario,
     assessment,
+    comparison,
+    comparing,
+    comparisonError,
     profile,
     catalog,
     catalogVersion,
@@ -346,6 +436,11 @@ export const useDraftStore = defineStore('draft', () => {
     hasScenario,
     initialize,
     setBinding,
+    duplicateScenario,
+    setActiveScenario,
+    renameScenario,
+    compareScenarios,
+    clearComparison,
     loadReferenceData,
     assess,
     apply,

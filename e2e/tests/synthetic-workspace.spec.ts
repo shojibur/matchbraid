@@ -426,16 +426,27 @@ test('Braid Studio generates, revises, rejects unsupported intent, saves, and re
     data,
     meta: { request_id: 'e2e-studio' },
   })
-  await page.route('**/api/v1/studio/status', (route) =>
+  await page.route(/\/api\/v1\/studio\/status(?:\?.*)?$/, (route) =>
     route.fulfill({
       json: envelope({
         enabled: true,
         provider: 'deterministic-test',
+        provider_type: 'simulation',
         model: 'deterministic-test-v1',
-        reason: 'configured',
+        reason: 'simulation_test_provider',
         manifest_version: 'sha256:' + 'b'.repeat(64),
-        limits: { max_intent_chars: 4000, max_output_bytes: 262144, timeout_seconds: 20, max_output_tokens: 4096 },
+        limits: {
+          max_intent_chars: 4000,
+          max_output_bytes: 262144,
+          timeout_seconds: 20,
+          max_output_tokens: 4096,
+          max_requests_per_session: 20,
+          max_tokens_per_session: 50000,
+        },
         usage: { request_count: 0, prompt_tokens: 0, completion_tokens: 0 },
+        session_usage: null,
+        privacy_notice:
+          'Do not paste restricted records, credentials, or private scenario content into prompts.',
       }),
     }),
   )
@@ -459,9 +470,12 @@ test('Braid Studio generates, revises, rejects unsupported intent, saves, and re
           ],
           provider: 'deterministic-test',
           model: 'deterministic-test-v1',
+          game: 'lol',
           manifest_version: 'sha256:' + 'b'.repeat(64),
           usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
           warnings: [],
+          privacy_notice:
+            'Do not paste restricted records, credentials, or private scenario content into prompts.',
         }),
       })
     }
@@ -479,9 +493,12 @@ test('Braid Studio generates, revises, rejects unsupported intent, saves, and re
         unsupported_reasons: [],
         provider: 'deterministic-test',
         model: 'deterministic-test-v1',
+        game: 'lol',
         manifest_version: 'sha256:' + 'b'.repeat(64),
         usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
         warnings: [],
+        privacy_notice:
+          'Do not paste restricted records, credentials, or private scenario content into prompts.',
       }),
     })
   })
@@ -509,4 +526,49 @@ test('Braid Studio generates, revises, rejects unsupported intent, saves, and re
   await expect(page.getByTestId('workspace-validation-status')).toHaveText('Ready')
   await expect(page.getByTestId('workspace-canvas')).toBeVisible()
   await expect(page.getByTestId('runtime-status')).toContainText('Runtime AI disabled')
+})
+
+test('Fearless Draft Lab branches, compares, saves, and reopens alternatives', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('tool-select').selectOption('fearless-draft-lab')
+  await page.getByTestId('title-input').fill('E2E Branch Comparison')
+  await page.getByTestId('create-workspace').click()
+  await expect(page.getByTestId('workspace-validation-status')).toHaveText('Ready')
+
+  const addPick = async (teamId: string, championId: string) => {
+    await page.getByTestId('draft-add-team').selectOption(teamId)
+    await page.getByTestId('draft-add-action').selectOption('pick')
+    await page.getByTestId('draft-add-champion').selectOption(championId)
+    await page.getByTestId('draft-add-role').selectOption('top')
+    await page.getByTestId('draft-add-selection').click()
+  }
+
+  await addPick('coach-team-a', 'synthetic-fearless-01')
+  await page.getByTestId('scenario-duplicate').click()
+  await expect(page.getByTestId('scenario-select')).toHaveValue('scenario-2')
+  await expect(page.getByTestId('scenario-name')).toHaveValue('Baseline alternative')
+  await page.getByTestId('scenario-name').fill('Aggressive alternative')
+  await page.getByTestId('scenario-name').press('Tab')
+
+  const copied = page
+    .getByTestId('draft-picks-coach-team-a')
+    .locator('button[data-testid^="remove-selection-"]')
+  await copied.first().click()
+  await addPick('coach-team-a', 'synthetic-fearless-02')
+
+  await page.getByTestId('scenario-compare').click()
+  await expect(page.getByTestId('comparison-game-2')).toContainText('Aster')
+  await expect(page.getByTestId('comparison-game-2')).toContainText('Bastion')
+  await expect(page.getByTestId('comparison-evidence')).toBeVisible()
+
+  await page.getByTestId('save-scenario').click()
+  await expect(page.getByTestId('scenario-saved')).toHaveText('Scenario saved as revision 2.')
+  await page.reload()
+  await expect(page.getByTestId('scenario-select')).toHaveValue('baseline')
+  await page.getByTestId('scenario-select').selectOption('scenario-2')
+  await expect(page.getByTestId('scenario-name')).toHaveValue('Aggressive alternative')
+  await expect(page.getByTestId('draft-picks-coach-team-a')).toContainText('Bastion')
+  await page.getByTestId('scenario-compare').click()
+  await expect(page.getByTestId('comparison-game-2')).toContainText('Aster')
+  await expect(page.getByTestId('comparison-game-2')).toContainText('Bastion')
 })

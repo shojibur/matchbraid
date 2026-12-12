@@ -35,6 +35,8 @@ class Settings(BaseModel):
     ai_max_output_tokens: int = Field(default=4096, ge=256, le=16384)
     ai_max_output_bytes: int = Field(default=262144, ge=16384, le=1048576)
     ai_max_intent_chars: int = Field(default=4000, ge=100, le=16000)
+    ai_session_max_requests: int = Field(default=20, ge=1, le=1000)
+    ai_session_max_tokens: int = Field(default=50000, ge=1000, le=1000000)
     app_db: Path
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
@@ -92,6 +94,8 @@ class Settings(BaseModel):
             ai_max_output_tokens = int(values.get("MATCHBRAID_AI_MAX_OUTPUT_TOKENS", "4096"))
             ai_max_output_bytes = int(values.get("MATCHBRAID_AI_MAX_OUTPUT_BYTES", "262144"))
             ai_max_intent_chars = int(values.get("MATCHBRAID_AI_MAX_INTENT_CHARS", "4000"))
+            ai_session_max_requests = int(values.get("MATCHBRAID_AI_SESSION_MAX_REQUESTS", "20"))
+            ai_session_max_tokens = int(values.get("MATCHBRAID_AI_SESSION_MAX_TOKENS", "50000"))
         except ValueError as error:
             raise ConfigError("AI_SETTING_INVALID", "AI numeric settings must be numbers.") from error
 
@@ -143,6 +147,8 @@ class Settings(BaseModel):
                 ai_max_output_tokens=ai_max_output_tokens,
                 ai_max_output_bytes=ai_max_output_bytes,
                 ai_max_intent_chars=ai_max_intent_chars,
+                ai_session_max_requests=ai_session_max_requests,
+                ai_session_max_tokens=ai_session_max_tokens,
                 app_db=app_db,
                 api_host=api_host,
                 api_port=api_port,
