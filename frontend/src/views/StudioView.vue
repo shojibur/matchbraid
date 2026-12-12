@@ -281,7 +281,7 @@ onMounted(() => {
             :tone="validation.status === 'invalid' ? 'error' : validation.status === 'ready' ? 'success' : 'warning'"
             :label="`Candidate: ${validation.status}`"
           />
-          <p v-if="message" class="text-sm text-text-secondary">{{ message }}</p>
+          <p v-if="message" role="status" class="text-sm text-text-secondary">{{ message }}</p>
           <ul v-if="validation.issues.length > 0" class="list-disc pl-5 text-xs text-text-secondary">
             <li v-for="issue in validation.issues" :key="`${issue.code}:${issue.field_path}`">
               <span class="font-mono">{{ issue.field_path ?? 'spec' }}</span> — {{ issue.message }}

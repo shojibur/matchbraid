@@ -19,6 +19,7 @@ export interface FindingCapture {
   title: string
   classification: EvidenceClassification
   contextLabel: string
+  verified: boolean
 }
 
 export function captureFromQueryResult(result: QueryResult, instanceId?: string): FindingCapture {
@@ -32,6 +33,7 @@ export function captureFromQueryResult(result: QueryResult, instanceId?: string)
     title: usage ? 'Observed champion usage' : 'Observed pick and ban counts',
     classification: result.evidence_classification,
     contextLabel: `${result.metric_id} · workspace revision ${result.revision}`,
+    verified: true,
   }
 }
 
@@ -49,6 +51,7 @@ export function captureFromComparison(
     title: `${comparison.left.name} vs ${comparison.right.name}`,
     classification: comparison.evidence_classification,
     contextLabel: `${comparison.differing_games} differing games · scenario comparison`,
+    verified: comparison.workspace_binding_verified && comparison.scenario_persisted,
   }
 }
 
@@ -64,8 +67,11 @@ export function captureFromDraftAssessment(
     workspaceId,
     instanceId,
     title: 'Draft rule assessment',
-    classification: 'deterministic_rule_validation',
+    classification: assessment.evidence_classification,
     contextLabel: `Deterministic rule validation · scenario digest ${assessment.scenario_digest}`,
+    verified:
+      assessment.rule_context?.workspace_binding_verified === true &&
+      assessment.rule_context?.scenario_persisted === true,
   }
 }
 
@@ -95,6 +101,8 @@ export function snapshotSource(finding: SavedFinding): {
   instanceId: string | null
   metricName: string | null
   datasetVersion: string | null
+  workspaceRevision: number | null
+  specDigest: string | null
   synthetic: boolean
 } {
   const evidence = asRecord(finding.snapshot.evidence)
@@ -103,8 +111,16 @@ export function snapshotSource(finding: SavedFinding): {
     instanceId: text(evidence?.instance_id),
     metricName: text(evidence?.metric_name),
     datasetVersion: text(evidence?.dataset_version),
+    workspaceRevision: count(evidence?.workspace_revision),
+    specDigest: text(evidence?.spec_digest),
     synthetic: evidence?.synthetic === true,
   }
+}
+
+export function snapshotRuleProfile(finding: SavedFinding): string | null {
+  const evidence = asRecord(finding.snapshot.evidence)
+  const rule = asRecord(evidence?.rule_context)
+  return text(rule?.rules_profile_id)
 }
 
 export function snapshotSample(finding: SavedFinding): SnapshotSample | null {

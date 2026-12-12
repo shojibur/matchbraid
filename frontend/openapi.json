@@ -4066,6 +4066,17 @@
             "title": "Differing Games",
             "type": "integer"
           },
+          "instance_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance Id"
+          },
           "left_digest": {
             "title": "Left Digest",
             "type": "string"
@@ -4089,6 +4100,16 @@
           "right_scenario_id": {
             "title": "Right Scenario Id",
             "type": "string"
+          },
+          "scenario_persisted": {
+            "default": false,
+            "title": "Scenario Persisted",
+            "type": "boolean"
+          },
+          "workspace_binding_verified": {
+            "default": false,
+            "title": "Workspace Binding Verified",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4148,6 +4169,16 @@
           "right_issue_count": {
             "title": "Right Issue Count",
             "type": "integer"
+          },
+          "scenario_persisted": {
+            "default": false,
+            "title": "Scenario Persisted",
+            "type": "boolean"
+          },
+          "workspace_binding_verified": {
+            "default": false,
+            "title": "Workspace Binding Verified",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4166,6 +4197,16 @@
       "ScenarioComparisonRequest": {
         "additionalProperties": false,
         "properties": {
+          "binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "left": {
             "$ref": "#/components/schemas/DraftScenario"
           },

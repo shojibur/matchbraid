@@ -437,6 +437,28 @@ def compare(body: ScenarioComparisonRequest, request: Request) -> Envelope[Scena
             error.issues[0].message,
             field_path="body",
         ) from error
+    verified: VerifiedBinding | None = None
+    if body.binding is not None:
+        verified = _verify_binding(request, body.left, body.binding)
+        if verified is None or not verified.scenario_persisted:
+            raise AppError(
+                422,
+                ErrorCode.REQUEST_INVALID,
+                "Save both scenarios in the bound workspace before saving comparison evidence.",
+                field_path="binding.scenario_digest",
+            )
+        stored = request.app.state.store.get(verified.workspace_id)
+        right_saved = next(
+            (item for item in stored.spec.scenarios if item.scenario_id == body.right.scenario_id),
+            None,
+        )
+        if right_saved is None or scenario_digest(right_saved) != scenario_digest(body.right):
+            raise AppError(
+                422,
+                ErrorCode.REQUEST_INVALID,
+                "The right scenario must be saved in the bound workspace before comparison evidence can be saved.",
+                field_path="binding.scenario_digest",
+            )
     combined_digest = "sha256:" + hashlib.sha256(f"{result.left.digest}:{result.right.digest}".encode()).hexdigest()
     conflict_games = sum(1 for game in result.games if game.left_conflicts or game.right_conflicts)
     record = EvidenceRecord(
@@ -461,10 +483,10 @@ def compare(body: ScenarioComparisonRequest, request: Request) -> Envelope[Scena
         dataset_version=body.left.champion_catalog_version,
         dataset_digest=combined_digest,
         registry_version=request.app.state.registry.version,
-        workspace_id="0" * 32,
-        workspace_revision=1,
-        spec_digest=combined_digest,
-        instance_id="draft-comparison",
+        workspace_id=verified.workspace_id if verified else "0" * 32,
+        workspace_revision=verified.revision if verified else 1,
+        spec_digest=verified.spec_digest if verified else combined_digest,
+        instance_id=verified.instance_id if verified else "draft-comparison",
         component_id="draft.selection-board",
         applied_filters=[],
         parameters={
@@ -528,11 +550,20 @@ def compare(body: ScenarioComparisonRequest, request: Request) -> Envelope[Scena
             right_name=body.right.name,
             right_digest=result.right.digest,
             differing_games=result.differing_games,
+            workspace_binding_verified=verified is not None,
+            scenario_persisted=bool(verified and verified.scenario_persisted),
+            instance_id=verified.instance_id if verified else None,
         ),
     )
     reference = evidence_ref(record.model_dump(mode="json", exclude={"evidence_ref"}))
     record = record.model_copy(update={"evidence_ref": reference})
-    response_result = result.model_copy(update={"evidence_ref": reference})
+    response_result = result.model_copy(
+        update={
+            "evidence_ref": reference,
+            "workspace_binding_verified": verified is not None,
+            "scenario_persisted": bool(verified and verified.scenario_persisted),
+        }
+    )
     request.app.state.evidence_store.put_with_result(record, response_result.model_dump(mode="json"))
     return Envelope(
         data=response_result,

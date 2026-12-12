@@ -107,6 +107,8 @@ M4C/M5B local results (2026-12-12): backend 249 passed; frontend 52 passed; Play
 
 M7A local results (2026-12-12): backend 258 passed; Ruff, format, and strict mypy clean. Added migration `0002` and persistent preparation sessions, workspace links, server-captured evidence snapshots, and Coach Brief APIs. Frontend/E2E/Docker verification is recorded after the preparation UI pass.
 
+M8A local results (2026-12-12): backend 262 passed; Ruff, format, and strict mypy clean; frontend 65 passed across 12 files, with type-check, lint, and production build passing; Playwright 9 passed. Added the explicit `python -m matchbraid.demo` fictional journey and captured browser screenshots under `.local/screenshots/m8a/`. On the local production-preview/headless-Chromium setup, workspace open p95 was 122 ms cold (n=5) and 281 ms warm (n=10), filter refresh p95 33 ms (n=10), and deterministic draft validation p95 7 ms (n=20), all within the proposed targets. These are local synthetic measurements, not representative-data benchmarks.
+
 [`ci.yml`](../.github/workflows/ci.yml) runs these jobs plus contract-drift and Compose smoke checks on GitHub-hosted runners. The owner reported that all five jobs passed on GitHub for M1 commit `4cb338a`; M2 changes have not run on GitHub. CI never receives GRID data, restricted reports, or provider credentials; real-data validation remains owner-local. Report passed, failed, skipped, and unexecuted tests separately.
 
 ## 5. Milestones

@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M7A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, and connected match preparation/Coach Briefs with durable evidence snapshots. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M8A product experience and demonstration
+
+- **Work:** Hardened saved findings so they require a verified current workspace/component binding, reject stale or cross-workspace evidence, and preserve the original Evidence DNA classification; rule artifacts are labeled separately without rewriting provenance. Improved Command Center resume/navigation, preparation journey links, analytical table/chart readability, Fearless champion filtering, Studio candidate/structural-preview clarity, and Coach Brief print layout. Added an explicit, non-destructive `python -m matchbraid.demo` command that creates a fictional Bo5 preparation, two Fearless branches, a simulation-provider workspace, saved analytical and comparison findings, and a completed Coach Brief.
+- **Verification:** Captured real Chromium screenshots under `.local/screenshots/m8a/` for Command Center, analytics, Fearless comparison, Studio, preparation session, and Coach Brief. Measured on the local production-preview/headless-Chromium setup: workspace open p95 122 ms cold (n=5) and 281 ms warm (n=10), filter refresh p95 33 ms (n=10), and deterministic draft validation p95 7 ms (n=20), all within the proposed targets; these are local synthetic measurements, not representative-data benchmarks. Backend **262 passed**, Ruff/format/mypy clean; frontend **65 passed**, typecheck/lint/build clean; Playwright **9 passed**. Docker is verified separately after the final changes.
+- **Status:** Demo artifacts are explicitly fictional, labeled, and non-destructive. Saved findings distinguish historical source revisions from current links. Real GRID, real metadata, paid live AI, and external collaboration remain disabled. Nothing was committed or pushed.
 
 ### 2026-12-12 — M7A connected match preparation and Coach Brief
 

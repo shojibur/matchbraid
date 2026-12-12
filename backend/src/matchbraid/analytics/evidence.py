@@ -49,6 +49,9 @@ class ScenarioComparisonContext(BaseModel):
     right_name: str
     right_digest: str
     differing_games: int
+    workspace_binding_verified: bool = False
+    scenario_persisted: bool = False
+    instance_id: str | None = None
 
 
 class RuleEvidenceContext(BaseModel):

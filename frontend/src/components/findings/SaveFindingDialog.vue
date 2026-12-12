@@ -40,7 +40,14 @@ const workspaceLinked = computed(
   () => selectedSession.value?.workspace_links.some((link) => link.workspace_id === props.capture.workspaceId) ?? false,
 )
 const isConflict = computed(() => saveError.value?.code === 'REVISION_CONFLICT')
-const canSave = computed(() => !!selectedSession.value && !saving.value && note.value.length <= 4000)
+const canSave = computed(
+  () =>
+    !!selectedSession.value &&
+    props.capture.verified &&
+    workspaceLinked.value &&
+    !saving.value &&
+    note.value.length <= 4000,
+)
 
 function asError(caught: unknown): ApiError {
   return caught instanceof ApiError
@@ -234,8 +241,15 @@ onMounted(loadSessions)
             class="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs text-warning"
             data-testid="save-finding-workspace-warning"
           >
-            This workspace is not linked to the selected session. The server will reject the save; link it from the
-            preparation overview first.
+            This workspace is not linked to the selected session. Link it from the preparation overview first.
+          </p>
+          <p
+            v-else-if="!capture.verified"
+            class="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs text-warning"
+            data-testid="save-finding-unverified-warning"
+          >
+            Save the scenario in its workspace before preserving this finding. Unsaved or unbound evidence cannot be
+            attributed to a workspace.
           </p>
 
           <div class="flex flex-col gap-1.5">

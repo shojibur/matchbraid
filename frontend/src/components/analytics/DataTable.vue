@@ -44,7 +44,7 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
     <template #default="{ result }">
       <table
         v-if="result.result.kind === 'lol.draft.observed-counts'"
-        class="w-full text-left text-xs"
+        class="w-full text-left text-sm"
         data-testid="data-table"
         data-result-kind="lol.draft.observed-counts"
       >
@@ -69,15 +69,15 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
             class="border-b border-border/50"
             :data-champion-id="row.champion_id"
           >
-            <th scope="row" class="py-1 pr-2 font-normal">{{ row.champion_name }}</th>
+            <th scope="row" class="min-w-0 break-words py-1.5 pr-2 font-normal">{{ row.champion_name }}</th>
             <td
               v-if="draftResult(result).series.includes('pick' as Series)"
-              class="py-1 pr-2 text-right font-mono"
+              class="py-1.5 pr-2 text-right font-mono"
               data-column="pick"
             >
               {{ row.pick_count }}
             </td>
-            <td v-if="draftResult(result).series.includes('ban' as Series)" class="py-1 text-right font-mono" data-column="ban">
+            <td v-if="draftResult(result).series.includes('ban' as Series)" class="py-1.5 text-right font-mono" data-column="ban">
               {{ row.ban_count }}
             </td>
           </tr>
@@ -85,7 +85,7 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
       </table>
       <table
         v-else
-        class="w-full text-left text-xs"
+        class="w-full text-left text-sm"
         data-testid="data-table"
         data-result-kind="lol.metadata.observed-champion-usage"
       >
@@ -107,9 +107,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
             :data-team-id="row.team_id"
             :data-champion-id="row.champion_id"
           >
-            <th scope="row" class="py-1 pr-2 font-normal">{{ row.team_name }}</th>
-            <td class="py-1 pr-2">{{ row.champion_name }}</td>
-            <td class="py-1 text-right font-mono" data-column="observed_game">{{ row.observed_game_count }}</td>
+            <th scope="row" class="min-w-0 break-words py-1.5 pr-2 font-normal">{{ row.team_name }}</th>
+            <td class="min-w-0 break-words py-1.5 pr-2">{{ row.champion_name }}</td>
+            <td class="py-1.5 text-right font-mono" data-column="observed_game">{{ row.observed_game_count }}</td>
           </tr>
         </tbody>
       </table>

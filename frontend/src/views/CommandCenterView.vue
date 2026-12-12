@@ -34,6 +34,7 @@ const dataset = useAsync(() => api.datasetStatus(ui.selectedGame))
 const tools = useAsync(() => api.predefinedTools(ui.selectedGame))
 const workspaces = useAsync(() => api.listWorkspaces({ game: ui.selectedGame }))
 const metrics = useAsync(() => api.metrics(ui.selectedGame))
+const preparations = useAsync(() => api.listPreparations())
 
 watch(
   () => ui.selectedGame,
@@ -43,10 +44,16 @@ watch(
     void tools.reload()
     void workspaces.reload()
     void metrics.reload()
+    void preparations.reload()
   },
 )
 
 const selectedTool = computed(() => tools.data.value?.find((tool) => tool.tool_id === selectedToolId.value))
+const recentPreparations = computed(() =>
+  (preparations.data.value?.items ?? [])
+    .filter((item) => item.game === ui.selectedGame)
+    .slice(0, 3),
+)
 const canCreate = computed(() => !!selectedTool.value && newTitle.value.trim().length > 0 && !creating.value)
 
 function selectGame(game: GameId): void {
@@ -80,16 +87,58 @@ async function createWorkspace(): Promise<void> {
 
     <Card data-testid="preparation-entry">
       <CardHeader>
-        <CardTitle>Match Preparation</CardTitle>
+        <CardTitle>Start or resume preparation</CardTitle>
         <CardDescription>
           Organize matchup context, linked workspaces, saved findings, and an editable Coach Brief. No AI is required.
         </CardDescription>
       </CardHeader>
-      <CardContent class="flex flex-wrap items-center gap-3">
-        <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants()" data-testid="home-prepare-link">
-          Open Match Preparation
-        </RouterLink>
-        <p class="text-sm text-text-secondary">Resume a session or start a new opponent preparation.</p>
+      <CardContent class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants()" data-testid="home-prepare-link">
+            Open Match Preparation
+          </RouterLink>
+          <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline' })">
+            Braid Studio
+          </RouterLink>
+          <p class="text-sm text-text-secondary">Resume a session or start a new opponent preparation.</p>
+        </div>
+        <LoadingState v-if="preparations.status.value === 'loading'" label="Loading preparation sessions" />
+        <ErrorState
+          v-else-if="preparations.status.value === 'error'"
+          title="Preparation sessions could not be loaded"
+          :error="preparations.error.value"
+          :retry="preparations.reload"
+        />
+        <div v-else-if="recentPreparations.length > 0" class="flex flex-col gap-2">
+          <h3 class="text-xs font-medium text-text-secondary">Recent {{ gameNames[ui.selectedGame] }} preparation</h3>
+          <ul class="divide-y rounded-md border" data-testid="recent-preparations">
+            <li
+              v-for="session in recentPreparations"
+              :key="session.session_id"
+              class="flex flex-wrap items-center justify-between gap-2 p-3"
+            >
+              <div class="min-w-0">
+                <RouterLink
+                  :to="{ name: 'preparation', params: { id: session.session_id } }"
+                  class="text-sm font-medium hover:underline"
+                >
+                  {{ session.title }}
+                </RouterLink>
+                <p class="text-xs text-text-secondary">
+                  {{ session.our_team }} vs {{ session.opponent }} · Bo{{ session.best_of }} ·
+                  {{ session.planned_match_date }}
+                </p>
+              </div>
+              <StatusIndicator
+                :tone="session.status === 'ready' ? 'success' : 'neutral'"
+                :label="session.status === 'ready' ? 'Ready' : 'Draft'"
+              />
+            </li>
+          </ul>
+        </div>
+        <p v-else class="text-sm text-text-secondary">
+          No saved preparation for this game yet. Create one to connect scouting, draft plans, and a brief.
+        </p>
       </CardContent>
     </Card>
 

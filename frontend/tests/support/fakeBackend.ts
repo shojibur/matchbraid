@@ -950,6 +950,8 @@ export function draftBackend(initial: DraftScenario = fearlessScenario) {
         left_issue_count: 0,
         right_issue_count: 0,
         differing_games: 1,
+        workspace_binding_verified: true,
+        scenario_persisted: true,
         evidence_ref: 'ev_comparison_synthetic',
         evidence_classification: 'hypothetical_scenario',
       })

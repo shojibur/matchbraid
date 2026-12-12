@@ -115,11 +115,18 @@
   }
   main {
     overflow: visible !important;
+    margin: 0 !important;
     padding: 0 !important;
   }
   .print-brief {
     max-width: none !important;
     color: #111 !important;
+    font-size: 11pt;
+    line-height: 1.5;
+  }
+  .print-brief h2,
+  .print-brief h3 {
+    break-after: avoid;
   }
   .print-brief * {
     color: #111 !important;

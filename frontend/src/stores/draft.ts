@@ -151,6 +151,15 @@ export const useDraftStore = defineStore('draft', () => {
     binding.value = next
   }
 
+  function hasSavedScenario(scenarioId: string): boolean {
+    try {
+      const saved = JSON.parse(savedSnapshot.value) as DraftScenario[]
+      return saved.some((item) => item.scenario_id === scenarioId)
+    } catch {
+      return false
+    }
+  }
+
   function nextScenarioId(): string {
     let index = scenarios.value.length + 1
     let candidate = `scenario-${index}`
@@ -184,7 +193,15 @@ export const useDraftStore = defineStore('draft', () => {
     undoStack.value = []
     comparison.value = null
     comparisonError.value = null
-    binding.value = null
+    if (binding.value && hasSavedScenario(scenarioId)) {
+      binding.value = {
+        ...binding.value,
+        scenario_digest: null,
+        source_scenario_digest: null,
+      }
+    } else {
+      binding.value = null
+    }
     await assess(api)
   }
 
@@ -209,8 +226,31 @@ export const useDraftStore = defineStore('draft', () => {
     if (!left || !right || leftId === rightId) return
     comparing.value = true
     comparisonError.value = null
+    const saved = JSON.parse(savedSnapshot.value || '[]') as DraftScenario[]
+    const savedLeft = saved.find((item) => item.scenario_id === leftId)
+    const savedRight = saved.find((item) => item.scenario_id === rightId)
+    const bothSaved =
+      savedLeft !== undefined &&
+      savedRight !== undefined &&
+      JSON.stringify(savedLeft) === JSON.stringify(left) &&
+      JSON.stringify(savedRight) === JSON.stringify(right)
+    const comparisonBinding =
+      bothSaved && binding.value
+        ? {
+            workspace_id: binding.value.workspace_id,
+            revision: binding.value.revision,
+            spec_digest: binding.value.spec_digest,
+            instance_id: binding.value.instance_id,
+            scenario_digest: null,
+            source_scenario_digest: null,
+          }
+        : null
     try {
-      comparison.value = await api.compareDrafts({ left: clone(left), right: clone(right) })
+      comparison.value = await api.compareDrafts({
+        left: clone(left),
+        right: clone(right),
+        binding: comparisonBinding,
+      })
     } catch (caught) {
       comparisonError.value = asApiError(caught)
     } finally {

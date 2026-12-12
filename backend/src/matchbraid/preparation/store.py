@@ -449,28 +449,55 @@ class PreparationStore:
     ) -> PreparationSession:
         with self._engine.begin() as connection:
             self._check_revision(connection, session_id, expected_revision)
-            if not any(link.workspace_id == workspace_id for link in self._links(session_id, connection)):
+            links = self._links(session_id, connection)
+            link = next((item for item in links if item.workspace_id == workspace_id), None)
+            if link is None:
                 raise PreparationConflictError("workspace_not_linked")
+            if link.stale:
+                raise PreparationConflictError("workspace_link_stale")
             entry = evidence_store.get_with_result(evidence_ref)
             if entry is None:
                 raise EvidenceSnapshotUnavailableError
             record, result = entry
-            if record.workspace_id not in {"0" * 32, workspace_id}:
+            if record.workspace_id == "0" * 32 or self._workspaces is None:
+                raise PreparationConflictError("evidence_workspace_unverified")
+            if record.workspace_id != workspace_id:
                 raise PreparationConflictError("evidence_workspace_mismatch")
+            if record.workspace_revision != link.revision or record.spec_digest != link.spec_digest:
+                raise PreparationConflictError("evidence_workspace_stale")
+            try:
+                workspace = self._workspaces.get(workspace_id)
+            except WorkspaceNotFoundError as error:
+                raise PreparationConflictError("workspace_not_found") from error
+            component = next(
+                (item for item in workspace.spec.components if item.instance_id == record.instance_id),
+                None,
+            )
+            if component is None:
+                raise PreparationConflictError("evidence_component_unverified")
             if record.comparison_context is not None:
                 kind = "scenario_comparison"
-                classification = "hypothetical_scenario"
-            elif record.metric_id == "lol.fearless.draft-validation":
+                if not record.comparison_context.scenario_persisted:
+                    raise PreparationConflictError("evidence_scenario_unpersisted")
+                if component.component_id != "draft.selection-board":
+                    raise PreparationConflictError("evidence_component_mismatch")
+            elif record.rule_context is not None:
                 kind = "analytical"
-                classification = "deterministic_rule_validation"
+                if not record.rule_context.scenario_persisted:
+                    raise PreparationConflictError("evidence_scenario_unpersisted")
+                if component.component_id not in {
+                    "draft.selection-board",
+                    "draft.validation-summary",
+                }:
+                    raise PreparationConflictError("evidence_component_mismatch")
             else:
                 kind = "analytical"
-                classification = record.classification
-            evidence_payload = record.model_dump(mode="json")
-            evidence_payload["classification"] = classification
+                if component.metric_id != record.metric_id or component.component_id != record.component_id:
+                    raise PreparationConflictError("evidence_component_mismatch")
+            classification = record.classification
             snapshot = SavedEvidenceSnapshot(
                 captured_at=datetime.now(UTC),
-                evidence=evidence_payload,
+                evidence=record.model_dump(mode="json"),
                 result=result,
             )
             snapshot_json = _json(snapshot.model_dump(mode="json"))

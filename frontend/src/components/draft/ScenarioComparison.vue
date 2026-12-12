@@ -33,7 +33,7 @@ const list = (ids: string[]) => (ids.length > 0 ? ids.map(label).join(', ') : 'N
         Deterministic state differences only — no effectiveness, win probability, or proficiency scores.
       </CardDescription>
     </CardHeader>
-    <CardContent class="flex flex-col gap-4">
+    <CardContent class="flex max-h-[44rem] flex-col gap-4 overflow-auto">
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p>
           <span class="font-medium">{{ comparison.left.name }}</span>

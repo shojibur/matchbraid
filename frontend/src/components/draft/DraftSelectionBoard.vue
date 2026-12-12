@@ -47,6 +47,16 @@ const poolForm = reactive<{ teamId: string; role: Role; championIds: string[] }>
 const comparisonOpen = ref(false)
 const compareLeft = ref('')
 const compareRight = ref('')
+const championSearch = ref('')
+const championOptions = computed(() => {
+  const query = championSearch.value.trim().toLowerCase()
+  if (!query) return store.catalog
+  return store.catalog.filter(
+    (champion) =>
+      champion.name.toLowerCase().includes(query) ||
+      champion.champion_id.toLowerCase().includes(query),
+  )
+})
 
 const activeScenario = computed(() => store.scenario)
 const games = computed(() => activeScenario.value?.games ?? [])
@@ -408,6 +418,16 @@ function inspectEvidence(): void {
           data-testid="draft-add-form"
           @submit.prevent="addSelection"
         >
+          <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-5">
+            <Label for="draft-champion-search" class="text-xs">Find champion</Label>
+            <Input
+              id="draft-champion-search"
+              v-model="championSearch"
+              placeholder="Filter the 80-champion synthetic catalog"
+              class="h-8 text-xs"
+              data-testid="draft-champion-search"
+            />
+          </div>
           <div class="flex flex-col gap-1">
             <Label for="draft-add-team" class="text-xs">Team</Label>
             <select id="draft-add-team" v-model="form.teamId" class="h-8 rounded-md border bg-transparent px-2 text-xs" data-testid="draft-add-team">
@@ -430,8 +450,11 @@ function inspectEvidence(): void {
               data-testid="draft-add-champion"
             >
               <option value="" disabled class="bg-elevated">Select a champion</option>
-              <option v-for="champion in store.catalog" :key="champion.champion_id" :value="champion.champion_id" class="bg-elevated">
+              <option v-for="champion in championOptions" :key="champion.champion_id" :value="champion.champion_id" class="bg-elevated">
                 {{ champion.name }}{{ unavailable.has(champion.champion_id) ? ' — unavailable' : '' }}
+              </option>
+              <option v-if="championOptions.length === 0" disabled class="bg-elevated">
+                No champions match this filter
               </option>
             </select>
           </div>
@@ -557,7 +580,7 @@ function inspectEvidence(): void {
               class="min-h-20 rounded-md border bg-transparent px-2 py-1 text-xs"
               data-testid="pool-champions"
             >
-              <option v-for="champion in store.catalog" :key="champion.champion_id" :value="champion.champion_id" class="bg-elevated">
+              <option v-for="champion in championOptions" :key="champion.champion_id" :value="champion.champion_id" class="bg-elevated">
                 {{ champion.name }}
               </option>
             </select>

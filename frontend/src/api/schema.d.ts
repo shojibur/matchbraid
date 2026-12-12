@@ -1993,6 +1993,8 @@ export interface components {
         ScenarioComparisonContext: {
             /** Differing Games */
             differing_games: number;
+            /** Instance Id */
+            instance_id?: string | null;
             /** Left Digest */
             left_digest: string;
             /** Left Name */
@@ -2005,6 +2007,16 @@ export interface components {
             right_name: string;
             /** Right Scenario Id */
             right_scenario_id: string;
+            /**
+             * Scenario Persisted
+             * @default false
+             */
+            scenario_persisted: boolean;
+            /**
+             * Workspace Binding Verified
+             * @default false
+             */
+            workspace_binding_verified: boolean;
         };
         /** ScenarioComparisonModel */
         ScenarioComparisonModel: {
@@ -2025,9 +2037,20 @@ export interface components {
             right: components["schemas"]["ScenarioSummaryModel"];
             /** Right Issue Count */
             right_issue_count: number;
+            /**
+             * Scenario Persisted
+             * @default false
+             */
+            scenario_persisted: boolean;
+            /**
+             * Workspace Binding Verified
+             * @default false
+             */
+            workspace_binding_verified: boolean;
         };
         /** ScenarioComparisonRequest */
         ScenarioComparisonRequest: {
+            binding?: components["schemas"]["DraftBinding"] | null;
             left: components["schemas"]["DraftScenario"];
             right: components["schemas"]["DraftScenario"];
         };

@@ -254,10 +254,21 @@ def test_saved_scenario_comparison_keeps_comparison_context(client: TestClient) 
     comparison = _success(
         client.post(
             "/api/v1/draft-rules/compare",
-            json={"left": scenario, "right": scenario},
+            json={
+                "left": scenario,
+                "right": scenario,
+                "binding": {
+                    "workspace_id": workspace["id"],
+                    "revision": workspace["revision"],
+                    "spec_digest": workspace["content_digest"],
+                    "instance_id": "draft-board",
+                },
+            },
         )
     )
     assert comparison["evidence_ref"]
+    assert comparison["workspace_binding_verified"] is True
+    assert comparison["scenario_persisted"] is True
     saved = _success(
         client.post(
             f"/api/v1/match-preparations/{session['session_id']}/findings",
@@ -309,10 +320,92 @@ def test_rule_validation_finding_keeps_rule_context(client: TestClient) -> None:
         )
     )
     finding = saved["findings"][0]
-    assert finding["classification"] == "deterministic_rule_validation"
-    assert finding["snapshot"]["evidence"]["classification"] == "deterministic_rule_validation"
+    assert finding["classification"] == "hypothetical_scenario"
+    assert finding["snapshot"]["evidence"]["classification"] == "hypothetical_scenario"
     assert finding["snapshot"]["evidence"]["rule_context"]["rules_profile_id"] == "lol-fst-2025-fearless-v1"
     assert finding["snapshot"]["result"]["valid"] is True
+
+
+def test_unbound_comparison_evidence_cannot_be_saved(client: TestClient) -> None:
+    session = _create_session(client)
+    workspace = _create_workspace(client, "fearless-draft-lab", "Unbound Comparison")
+    linked = _link(client, session, workspace, role="draft")
+    scenario = workspace["spec"]["scenarios"][0]
+    comparison = _success(
+        client.post(
+            "/api/v1/draft-rules/compare",
+            json={"left": scenario, "right": scenario},
+        )
+    )
+    assert comparison["workspace_binding_verified"] is False
+    response = client.post(
+        f"/api/v1/match-preparations/{session['session_id']}/findings",
+        json={
+            "expected_revision": linked["revision"],
+            "evidence_ref": comparison["evidence_ref"],
+            "workspace_id": workspace["id"],
+            "instance_id": "draft-board",
+            "note": "Unbound comparison",
+        },
+    )
+    assert response.status_code == 409
+    assert "evidence workspace unverified" in response.json()["error"]["message"]
+    unchanged = _success(client.get(f"/api/v1/match-preparations/{session['session_id']}"))
+    assert unchanged["findings"] == []
+
+
+def test_evidence_from_another_workspace_cannot_be_attributed(client: TestClient) -> None:
+    session = _create_session(client)
+    source = _create_workspace(client, "lol-metadata-usage-explorer", "Source Workspace")
+    other = _create_workspace(client, "lol-metadata-usage-explorer", "Other Workspace")
+    linked = _link(client, session, source)
+    linked = _link(client, linked, other)
+    query = _query_evidence(client, source, "usage-chart")
+    response = client.post(
+        f"/api/v1/match-preparations/{session['session_id']}/findings",
+        json={
+            "expected_revision": linked["revision"],
+            "evidence_ref": query["evidence_ref"],
+            "workspace_id": other["id"],
+            "instance_id": "usage-chart",
+            "note": "Cross-workspace attribution attempt",
+        },
+    )
+    assert response.status_code == 409
+    assert "evidence workspace mismatch" in response.json()["error"]["message"]
+    unchanged = _success(client.get(f"/api/v1/match-preparations/{session['session_id']}"))
+    assert unchanged["findings"] == []
+
+
+def test_stale_workspace_evidence_is_rejected(client: TestClient) -> None:
+    session = _create_session(client)
+    workspace = _create_workspace(client, "lol-metadata-usage-explorer", "Changing Source")
+    linked = _link(client, session, workspace)
+    query = _query_evidence(client, workspace, "usage-chart")
+    updated_spec = dict(workspace["spec"])
+    updated_spec["workspace"] = {**updated_spec["workspace"], "title": "Changed Source"}
+    updated = _success(
+        client.put(
+            f"/api/v1/workspaces/{workspace['id']}",
+            params={"expected_revision": workspace["revision"]},
+            json=updated_spec,
+        )
+    )
+    assert updated["revision"] == 2
+    response = client.post(
+        f"/api/v1/match-preparations/{session['session_id']}/findings",
+        json={
+            "expected_revision": linked["revision"],
+            "evidence_ref": query["evidence_ref"],
+            "workspace_id": workspace["id"],
+            "instance_id": "usage-chart",
+            "note": "Stale evidence",
+        },
+    )
+    assert response.status_code == 409
+    assert "workspace link stale" in response.json()["error"]["message"]
+    unchanged = _success(client.get(f"/api/v1/match-preparations/{session['session_id']}"))
+    assert unchanged["findings"] == []
 
 
 def test_workspace_deletion_cascades_links_but_not_saved_findings(client: TestClient) -> None:

@@ -86,10 +86,10 @@ const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
           <li
             v-for="row in draftResult(result).rows"
             :key="row.champion_id"
-            class="grid grid-cols-[8rem_1fr] items-center gap-2 text-xs"
+            class="grid grid-cols-[minmax(8rem,12rem)_1fr] items-center gap-2 text-xs"
             :data-champion-id="row.champion_id"
           >
-            <span class="truncate" :title="row.champion_name">{{ row.champion_name }}</span>
+            <span class="min-w-0 break-words" :title="row.champion_name">{{ row.champion_name }}</span>
             <span class="flex flex-col gap-0.5">
               <span v-for="series in draftResult(result).series" :key="series" class="flex items-center gap-2">
                 <span
@@ -126,11 +126,11 @@ const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
           <li
             v-for="row in usageResult(result).rows"
             :key="usageRowKey(row)"
-            class="grid grid-cols-[10rem_1fr] items-center gap-2 text-xs"
+            class="grid grid-cols-[minmax(9rem,14rem)_1fr] items-center gap-2 text-xs"
             :data-team-id="row.team_id"
             :data-champion-id="row.champion_id"
           >
-            <span class="truncate" :title="`${row.team_name} · ${row.champion_name}`">
+            <span class="min-w-0 break-words" :title="`${row.team_name} · ${row.champion_name}`">
               {{ row.team_name }} · {{ row.champion_name }}
             </span>
             <span class="flex items-center gap-2">

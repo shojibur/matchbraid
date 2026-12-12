@@ -15,7 +15,7 @@ import LoadingState from '@/components/LoadingState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { gameNames } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -260,6 +260,9 @@ function workspaceLinked(finding: SavedFinding): boolean {
   <div v-else-if="session" class="flex flex-col gap-6">
     <PageHeader :title="session.title" :description="`${gameNames[session.game] ?? session.game} · ${session.our_team} vs ${session.opponent}`">
       <template #actions>
+        <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'ghost', size: 'sm' })">
+          All preparation
+        </RouterLink>
         <Badge :variant="session.status === 'ready' ? 'default' : 'outline'" data-testid="session-status">
           {{ session.status === 'ready' ? 'Ready' : 'Draft' }}
         </Badge>
@@ -276,6 +279,31 @@ function workspaceLinked(finding: SavedFinding): boolean {
       :error="saveError"
       :retry="isConflict ? load : undefined"
     />
+
+    <Card data-testid="preparation-journey">
+      <CardContent class="grid gap-3 pt-6 md:grid-cols-3">
+        <div>
+          <p class="text-sm font-medium">1. Link workspaces</p>
+          <p class="text-xs text-text-secondary">Attach scouting, draft, or generated workspaces.</p>
+          <a href="#linked-workspaces" class="text-xs underline">Go to linked workspaces</a>
+        </div>
+        <div>
+          <p class="text-sm font-medium">2. Save findings</p>
+          <p class="text-xs text-text-secondary">Capture evidence-backed observations and rule findings.</p>
+          <a href="#saved-findings" class="text-xs underline">Go to saved findings</a>
+        </div>
+        <div>
+          <p class="text-sm font-medium">3. Complete the brief</p>
+          <p class="text-xs text-text-secondary">Assemble a read-only brief for staff review.</p>
+          <RouterLink
+            :to="{ name: 'preparation-brief-present', params: { id: session.session_id } }"
+            class="text-xs underline"
+          >
+            Open presentation
+          </RouterLink>
+        </div>
+      </CardContent>
+    </Card>
 
     <div class="grid gap-4 xl:grid-cols-2">
       <Card>
@@ -370,7 +398,7 @@ function workspaceLinked(finding: SavedFinding): boolean {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="linked-workspaces">
         <CardHeader>
           <CardTitle>Linked workspaces</CardTitle>
           <CardDescription>
@@ -379,7 +407,7 @@ function workspaceLinked(finding: SavedFinding): boolean {
         </CardHeader>
         <CardContent class="flex flex-col gap-3">
           <ErrorState v-if="workspaceError" title="Workspaces could not be listed" :error="workspaceError" />
-          <form class="grid gap-2 sm:grid-cols-[1fr_auto]" data-testid="link-workspace-form" @submit.prevent="linkWorkspace">
+          <form class="grid gap-2 sm:grid-cols-2" data-testid="link-workspace-form" @submit.prevent="linkWorkspace">
             <div class="flex flex-col gap-1.5">
               <Label for="link-workspace">Workspace</Label>
               <select
@@ -473,7 +501,7 @@ function workspaceLinked(finding: SavedFinding): boolean {
       </Card>
     </div>
 
-    <Card>
+    <Card id="saved-findings">
       <CardHeader>
         <CardTitle>Saved findings</CardTitle>
         <CardDescription>

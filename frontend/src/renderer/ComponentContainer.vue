@@ -37,8 +37,8 @@ const presentation = computed<StatusPresentation>(
   >
     <header class="flex items-center justify-between gap-2 border-b px-3 py-2">
       <div class="min-w-0">
-        <h3 class="truncate text-sm font-medium">{{ title }}</h3>
-        <p class="truncate font-mono text-xs text-text-secondary">{{ instanceId }} · {{ componentId }}</p>
+        <h3 class="truncate text-sm font-medium" :title="title">{{ title }}</h3>
+        <p class="truncate font-mono text-xs text-text-secondary" :title="`${instanceId} · ${componentId}`">{{ instanceId }} · {{ componentId }}</p>
       </div>
       <StatusIndicator :tone="presentation.tone" :label="presentation.label" />
     </header>

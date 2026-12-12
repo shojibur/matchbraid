@@ -8,7 +8,7 @@ import {
   classificationGroupLabel,
   classificationOrder,
 } from '@/findings/classification'
-import { snapshotPreview, snapshotSample, snapshotSource } from '@/findings/findingCapture'
+import { snapshotPreview, snapshotRuleProfile, snapshotSample, snapshotSource } from '@/findings/findingCapture'
 
 const props = withDefaults(
   defineProps<{
@@ -56,6 +56,17 @@ function linkedTitle(finding: SavedFinding): string | null {
   if (!workspaceId) return null
   return props.workspaceLinks.find((link) => link.workspace_id === workspaceId)?.title ?? null
 }
+
+function revisionNote(finding: SavedFinding): string | null {
+  const source = snapshotSource(finding)
+  if (source.workspaceRevision === null) return null
+  const link = props.workspaceLinks.find((item) => item.workspace_id === source.workspaceId)
+  if (!link) return `Saved at workspace revision ${source.workspaceRevision}; source workspace is not linked.`
+  if (link.revision !== source.workspaceRevision || link.spec_digest !== source.specDigest) {
+    return `Saved at workspace revision ${source.workspaceRevision}; current link is revision ${link.revision}.`
+  }
+  return `Saved at workspace revision ${source.workspaceRevision}.`
+}
 </script>
 
 <template>
@@ -91,6 +102,12 @@ function linkedTitle(finding: SavedFinding): string | null {
           </div>
           <p class="text-xs text-text-secondary">{{ sourceLine(finding) }}</p>
           <p class="text-xs text-text-secondary">{{ sampleLine(finding) }}</p>
+          <p v-if="revisionNote(finding)" class="text-xs text-text-secondary" data-testid="finding-revision-note">
+            {{ revisionNote(finding) }}
+          </p>
+          <p v-if="snapshotRuleProfile(finding)" class="text-xs text-info" data-testid="finding-rule-context">
+            Deterministic rule validation · {{ snapshotRuleProfile(finding) }}
+          </p>
           <p v-if="linkedTitle(finding)" class="text-xs text-text-secondary">Linked workspace: {{ linkedTitle(finding) }}</p>
           <p v-else class="text-xs text-warning" data-testid="finding-source-missing">
             Source workspace is no longer linked; the preserved evidence snapshot is still available.

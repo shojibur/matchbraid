@@ -269,6 +269,7 @@ class ScenarioComparisonRequest(BaseModel):
 
     left: DraftScenario
     right: DraftScenario
+    binding: DraftBinding | None = None
 
 
 class ScenarioComparisonModel(BaseModel):
@@ -280,5 +281,7 @@ class ScenarioComparisonModel(BaseModel):
     left_issue_count: int
     right_issue_count: int
     differing_games: int
+    workspace_binding_verified: bool = False
+    scenario_persisted: bool = False
     evidence_ref: str
     evidence_classification: EvidenceClassification

@@ -50,6 +50,8 @@ function comparisonFixture(): ScenarioComparison {
     left_issue_count: 0,
     right_issue_count: 0,
     differing_games: 1,
+    workspace_binding_verified: true,
+    scenario_persisted: true,
     evidence_ref: 'ev_comparison_synthetic',
     evidence_classification: 'hypothetical_scenario',
   }
@@ -152,7 +154,7 @@ describe('finding capture entry points', () => {
       instanceId: 'draft-validation',
       kind: 'analytical',
       origin: 'rule_result',
-      classification: 'deterministic_rule_validation',
+      classification: 'hypothetical_scenario',
     })
     wrapper.unmount()
   })
