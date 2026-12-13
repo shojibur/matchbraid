@@ -8,8 +8,8 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Tagline:** Build your advantage.
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
-- **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it; M5C hardens its integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. M3F completes the synthetic League of Legends scouting toolkit. M5D adds a visual Braid Studio workspace builder that works with AI disabled or with an editable AI-generated candidate. M6 adds synthetic VALORANT tactical, spatial, and operator workspaces. M7B/M7C adds persistent Decision Drills and a Strategy Playbook integrated with preparation and Coach Brief. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System. VALORANT is implemented as secondary game support, not a second category entry.
+- **Current phase:** M8B is the release-completion milestone. The product now includes 17 synthetic analytical metrics, 19 predefined workspaces, visual workspace building, optional structured AI assistance, Fearless Draft, VALORANT spatial/tactical/operator analysis, Decision Drills, a Strategy Playbook, and connected preparation/Coach Briefs. M3E prepares the owner-gated metadata-only runtime without activating it; M5C hardens its integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -25,12 +25,20 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 
 ## Development methodology
 
-- Follow specification-driven development; do not implement features until requirements are approved.
-- Inspect existing project files and official hackathon/JetBrains guidance before making foundation decisions.
-- Preserve project provenance, exclude local or restricted data, and report only verifiable validation outcomes.
-- Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
+- Follow specification-driven development and implement only approved requirements.
+- Inspect existing registries, contracts, tests, and project conventions before changing code.
+- Keep one analytical/workspace engine and one shared renderer; add game-specific contracts only where required.
+- Treat synthetic data, real data, AI output, and coach-authored content as distinct provenance classes.
+- Verify with automated checks, browser journeys, and actual screenshots; report failures and limitations rather than claiming unverified outcomes.
+- Keep raw/restricted data, credentials, and local session state out of Git and AI context.
 
 ## AI-assisted engineering task log
+
+### 2026-12-13 — M8B final product release
+
+- **Work:** Consolidated the product into a release candidate. Removed obsolete planned-navigation placeholders, simplified coach-facing data/availability language, added a responsive shell and Command Center quick-start path, and added representative Studio prompts for both games including multi-metric and spatial requests. Completed the fictional demo with VALORANT map/spatial workspaces, findings, a drill, a strategy with coach-authored geometry annotations, and a ready Coach Brief; the simulation-provider workspace is labeled as deterministic simulation, not live AI. Moved the existing pinned HTTP transport into runtime dependencies so the demo works in the production image. Added a Caddy-based HTTPS/basic-auth `compose.prod.yaml`, persistent application volume, server-side AI configuration, and startup/recovery instructions. Captured release screenshots under `docs/screenshots/`. Added `docs/METHODOLOGY.md`, `docs/submission/DEVPOST.md`, `DEMO_SCRIPT.md`, and `JETBRAINS_CASE_STUDY.md`; rewrote README for the complete synthetic product and left the license choice pending owner approval.
+- **Validation:** Backend **279 passed**, Ruff/format/mypy clean; discovery utility **83 passed**; frontend **67 passed**, typecheck/lint/build clean; Playwright **9 passed**. Docker Compose remained healthy at migration `0004`. Production image demo support was verified by running `python -m matchbraid.demo` in the built backend image with a writable persistent-style data path. The Caddy production stack was smoke-tested with a temporary local credential: unauthenticated HTTPS returned 401, authenticated health and data requests returned 200, HTTP redirected to HTTPS, and an authenticated state-changing request passed through the gateway; the temporary stack, volume, and credentials were then removed. Manual Chromium smoke covered Command Center, both games, analytics, Fearless, spatial, visual builder, drills, playbook, preparation, and Coach Brief. No new automated test files or cases were added; existing assertions were updated for the final coach-facing wording.
+- **Status:** Release-ready for a synthetic-only, owner-hosted HTTPS/basic-auth judge environment. Remaining owner actions are deployment configuration, license selection, any paid live AI evaluation, and any real-metadata activation. No real GRID records, paid AI requests, or third-party map artwork were used.
 
 ### 2026-12-13 — M6 VALORANT intelligence
 
@@ -224,7 +232,7 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 
 ## Human review and validation
 
-The repository foundation is reported approved to proceed toward product specification development. Detailed implementation requirements, data access, and the MatchBraid code license/copyright decision remain pending. The intended primary entry is Category 2.
+Implementation is complete for the synthetic product scope. Owner decisions remain for the application-code license, deployment host/credentials, any live AI evaluation, and any real-metadata activation. The intended primary entry is Category 2.
 
 ## Technical challenges
 

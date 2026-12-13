@@ -331,13 +331,13 @@ async function saveFilters(): Promise<void> {
 
     <section v-else class="flex flex-col gap-3" aria-label="Specification editor">
       <p class="text-sm text-text-secondary">
-        Declarative WorkspaceSpec v1. It is validated by the server before saving and never executed as code.
+        Declarative workspace configuration, validated by the server before saving and never executed as code.
       </p>
       <Textarea
         v-model="draft"
         class="min-h-96 font-mono text-xs"
         spellcheck="false"
-        aria-label="WorkspaceSpec JSON"
+        aria-label="Workspace configuration JSON"
         data-testid="spec-editor"
       />
       <div class="flex flex-wrap gap-2">

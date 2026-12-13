@@ -217,7 +217,7 @@ onMounted(() => {
                   maxlength="160"
                   data-testid="preparation-historical-period"
                 />
-                <p class="text-xs text-text-secondary">No approved period catalog is connected. Keep “Unavailable” explicitly.</p>
+                <p class="text-xs text-text-secondary">Leave as “Unavailable” when the period is unknown.</p>
               </div>
               <div class="flex flex-col gap-1.5">
                 <Label for="preparation-tournament-context">Tournament context</Label>
@@ -227,7 +227,7 @@ onMounted(() => {
                   maxlength="160"
                   data-testid="preparation-tournament-context"
                 />
-                <p class="text-xs text-text-secondary">No tournament feed is connected. Keep “Unavailable” explicitly.</p>
+                <p class="text-xs text-text-secondary">Leave as “Unavailable” when the tournament context is unknown.</p>
               </div>
             </div>
 

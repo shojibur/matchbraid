@@ -100,7 +100,7 @@ describe('Pick/ban analytical workspace', () => {
     const summaries = wrapper.findAll('[data-testid="sample-summary"]').map((item) => item.text())
     expect(summaries).toHaveLength(2)
     expect(summaries[0]).toBe(summaries[1])
-    expect(summaries[0]).toContain('Synthetic')
+    expect(summaries[0]).toContain('Demonstration data')
     expect(summaries[0]).toContain('3 eligible of 5 games in scope')
     wrapper.unmount()
   })

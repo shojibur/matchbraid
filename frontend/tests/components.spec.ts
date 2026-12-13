@@ -34,8 +34,8 @@ describe('shared foundation components', () => {
     }
     const text = mount(DataQualityIndicator, { props: { dataset } }).text()
     expect(text).toContain('No dataset configured')
-    expect(text).toContain('0 of 28 registered capabilities available')
-    expect(text).toContain('Real GRID data: disabled')
+    expect(text).toContain('0 of 28 analyses available')
+    expect(text).toContain('Real match feed: not connected')
   })
 
 
@@ -52,8 +52,8 @@ describe('shared foundation components', () => {
       integrity_issue_categories: ['metadata_session_invalid'],
     }
     const text = mount(DataQualityIndicator, { props: { dataset } }).text()
-    expect(text).toContain('Event-backed GRID: disabled')
-    expect(text).toContain('metadata: owner_attested_metadata_active')
+    expect(text).toContain('Real match feed: not connected')
+    expect(text).toContain('Owner-attested metadata only')
     expect(text).not.toContain('Real GRID data: disabled')
   })
 

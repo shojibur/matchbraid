@@ -123,7 +123,7 @@ function overlapStatus(row: OverlapResult['rows'][number]): string {
 }
 
 function dataModeLabel(result: QueryResult): string {
-  return result.synthetic ? 'synthetic data' : `data mode: ${result.data_mode}`
+  return result.synthetic ? 'demonstration data' : `data mode: ${result.data_mode}`
 }
 
 function rowKey(row: ChampionCount | TeamChampionUsageRow): string {

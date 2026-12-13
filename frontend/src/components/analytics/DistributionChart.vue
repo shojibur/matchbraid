@@ -43,7 +43,7 @@ function usageResult(result: QueryResult): UsageResult {
 }
 
 function dataModeLabel(result: QueryResult): string {
-  return result.synthetic ? 'synthetic' : result.data_mode
+  return result.synthetic ? 'demonstration' : result.data_mode
 }
 
 function draftValue(row: ChampionCount, series: DraftSeries): number {

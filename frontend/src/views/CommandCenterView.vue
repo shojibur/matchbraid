@@ -187,6 +187,33 @@ async function createWorkspace(): Promise<void> {
       </div>
     </section>
 
+    <Card data-testid="quick-start">
+      <CardHeader>
+        <CardTitle>Start here</CardTitle>
+        <CardDescription>
+          Explore a completed fictional workflow in a few steps. Every result comes from synthetic
+          fixtures, and AI is optional.
+        </CardDescription>
+      </CardHeader>
+      <CardContent class="flex flex-wrap gap-2">
+        <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+          Build a workspace
+        </RouterLink>
+        <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+          Try Studio prompts
+        </RouterLink>
+        <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+          Run a decision drill
+        </RouterLink>
+        <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+          Open the playbook
+        </RouterLink>
+        <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+          Review preparation and brief
+        </RouterLink>
+      </CardContent>
+    </Card>
+
     <div class="grid gap-4 lg:grid-cols-3">
       <Card>
         <CardHeader>
@@ -195,7 +222,10 @@ async function createWorkspace(): Promise<void> {
         </CardHeader>
         <CardContent class="flex flex-col gap-2" data-testid="runtime-card">
           <template v-if="connection.system">
-            <StatusIndicator tone="warning" :label="`Data mode: ${connection.system.data_mode}`" />
+            <StatusIndicator
+              :tone="connection.system.data_mode === 'grid_metadata' ? 'neutral' : 'warning'"
+              :label="connection.system.data_mode === 'grid_metadata' ? 'Validated metadata' : 'Demonstration data'"
+            />
             <StatusIndicator
               tone="neutral"
               :label="`Runtime AI: ${connection.system.runtime_ai.status}`"
@@ -209,12 +239,10 @@ async function createWorkspace(): Promise<void> {
             <StatusIndicator
               v-else
               tone="neutral"
-              :label="`Synthetic mode: ${connection.system.synthetic_mode.status}`"
+              label="Synthetic fixtures: active"
             />
-            <StatusIndicator tone="neutral" :label="`Event-backed GRID: ${connection.system.grid_mode.status}`" />
-            <p class="font-mono text-xs text-text-secondary">
-              API {{ connection.system.version }} · registry {{ connection.system.registry_version }}
-            </p>
+            <StatusIndicator tone="neutral" label="Real match feed: not connected" />
+            <p class="text-xs text-text-secondary">Local application · data stays on this machine</p>
           </template>
           <ErrorState v-else-if="connection.state === 'offline'" title="The API is unreachable" />
           <LoadingState v-else label="Checking API" />
@@ -224,7 +252,7 @@ async function createWorkspace(): Promise<void> {
       <Card class="lg:col-span-2">
         <CardHeader>
           <CardTitle>Data readiness · {{ gameNames[ui.selectedGame] }}</CardTitle>
-          <CardDescription>Dataset and capability status for the selected game.</CardDescription>
+          <CardDescription>Available analyses and source coverage for the selected game.</CardDescription>
         </CardHeader>
         <CardContent>
           <LoadingState v-if="dataset.status.value === 'loading'" label="Loading dataset status" />
@@ -233,13 +261,12 @@ async function createWorkspace(): Promise<void> {
             <DataQualityIndicator v-for="item in dataset.data.value ?? []" :key="item.game" :dataset="item" />
           </template>
           <div class="mt-4">
-            <h3 class="mb-2 text-sm font-medium">Registered metrics</h3>
+            <h3 class="mb-2 text-sm font-medium">Available analyses</h3>
             <LoadingState v-if="metrics.status.value === 'loading'" label="Loading metrics" />
             <ErrorState v-else-if="metrics.status.value === 'error'" title="Metrics unavailable" :error="metrics.error.value" />
             <ul v-else class="flex flex-col gap-2" data-testid="metric-list">
               <li v-for="metric in metrics.data.value ?? []" :key="metric.metric_id" class="flex flex-wrap items-center gap-2 text-sm">
                 <span>{{ metric.name }}</span>
-                <span class="font-mono text-xs text-text-secondary">{{ metric.metric_id }}</span>
                 <StatusIndicator
                   :tone="availabilityPresentation[availability(metric)]?.tone ?? 'neutral'"
                   :label="availabilityLabel(metric)"

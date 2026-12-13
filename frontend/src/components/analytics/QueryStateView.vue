@@ -30,7 +30,7 @@ const sample = computed(() => result.value?.result.sample ?? null)
 const modeLabel = computed(() => {
   const current = result.value
   if (!current) return ''
-  return current.synthetic ? 'Synthetic' : `Data mode: ${current.data_mode}`
+  return current.synthetic ? 'Demonstration data' : `Data mode: ${current.data_mode}`
 })
 
 function usageSample(value: QueryResult): UsageResult['sample'] {
@@ -42,7 +42,7 @@ function draftSample(value: QueryResult): DraftResult['sample'] {
 }
 
 function dataMode(value: QueryResult): string {
-  return value.synthetic ? 'synthetic' : value.data_mode
+  return value.synthetic ? 'demonstration' : value.data_mode
 }
 
 function noMatchDescription(value: QueryResult): string {

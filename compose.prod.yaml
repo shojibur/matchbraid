@@ -1,0 +1,59 @@
+# Internet-facing demonstration deployment behind Caddy basic auth and HTTPS.
+# Only synthetic demonstration data is supported. No GRID repository is mounted.
+name: matchbraid-prod
+
+services:
+  api:
+    build: ./backend
+    env_file:
+      - path: .env.production
+        required: false
+    environment:
+      MATCHBRAID_DATA_MODE: synthetic
+      MATCHBRAID_BIND_ALL_INTERFACES: "true"
+      MATCHBRAID_API_HOST: 0.0.0.0
+    volumes:
+      - app-state:/data
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    env_file:
+      - path: .env.production
+        required: false
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  app-state:
+  caddy-data:
+  caddy-config:

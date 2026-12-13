@@ -25,20 +25,20 @@ const coverage = computed(() => props.dataset.capability_coverage)
   <div class="flex flex-col gap-2" data-testid="data-quality">
     <div class="flex flex-wrap items-center gap-2">
       <StatusIndicator :tone="presentation.tone" :label="presentation.label" />
-      <StatusIndicator tone="neutral" :label="`Mode: ${dataset.data_mode}`" />
       <StatusIndicator
         tone="neutral"
-        :label="dataset.data_mode === 'grid_metadata' ? 'Event-backed GRID: disabled' : 'Real GRID data: disabled'"
+        :label="dataset.data_mode === 'grid_metadata' ? 'Validated metadata' : 'Demonstration data'"
       />
+      <StatusIndicator tone="neutral" label="Real match feed: not connected" />
     </div>
     <!-- Coverage is reported as counts of registered capabilities, never as an analytical zero. -->
     <p class="text-sm text-text-secondary">
-      {{ coverage.available }} of {{ coverage.registered }} registered capabilities available ·
-      {{ coverage.unavailable }} unavailable · {{ coverage.unsupported }} unsupported by source data
+      {{ coverage.available }} of {{ coverage.registered }} analyses available ·
+      {{ coverage.unavailable }} unavailable · {{ coverage.unsupported }} not supported by the source
     </p>
-    <p class="font-mono text-xs text-text-secondary">
-      dataset {{ dataset.dataset_version ?? 'none' }} · {{ dataset.reason }} ·
-      {{ dataset.data_mode === 'grid_metadata' ? `metadata: ${dataset.metadata_mode.reason}` : `grid: ${dataset.grid_mode.reason}` }}
+    <p class="text-xs text-text-secondary">
+      {{ dataset.data_mode === 'grid_metadata' ? 'Owner-attested metadata only' : 'Independently authored synthetic fixtures only' }}.
+      Counts describe available analyses, not match results.
     </p>
   </div>
 </template>

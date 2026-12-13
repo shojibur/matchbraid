@@ -51,6 +51,20 @@ const error = ref<ApiError | null>(null)
 let generationTicket = 0
 const message = ref<string | null>(null)
 
+const promptExamples = computed(() =>
+  ui.selectedGame === 'valorant'
+    ? [
+        'Show map performance and attack/defense round performance for my team, with a comparison chart and a data table.',
+        'Create a utility workspace with ability-cast locations, density, and team/player/agent/ability comparison.',
+        'Combine operator-related events and first-elimination patterns by map, player, agent, and round phase.',
+      ]
+    : [
+        'Show champion usage by team and champion with a distribution chart and a data table.',
+        'Create a workspace with champion pool overlap and patch intelligence side by side, filtered by team and patch.',
+        'Show opponent performance and side performance for the selected team, with recent games and win-rate denominators.',
+      ],
+)
+
 const canGenerate = computed(
   () =>
     status.value?.enabled === true &&
@@ -246,6 +260,18 @@ onMounted(() => {
             placeholder="Example: Show champion usage by team with a chart and table, filtered by team and patch."
             data-testid="studio-request"
           />
+          <div class="flex flex-wrap gap-2" aria-label="Example coaching requests">
+            <Button
+              v-for="example in promptExamples"
+              :key="example"
+              variant="outline"
+              size="sm"
+              class="h-auto whitespace-normal text-left"
+              @click="intent = example"
+            >
+              {{ example }}
+            </Button>
+          </div>
           <p class="text-xs text-text-secondary">Game: {{ ui.selectedGame }} · {{ intent.length }}/4000 characters</p>
           <p class="text-xs text-warning" data-testid="studio-privacy-warning">
             {{ status?.privacy_notice ?? 'Do not paste restricted records, credentials, or private scenario content into prompts.' }}

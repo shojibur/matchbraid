@@ -61,7 +61,7 @@ describe('Command Center', () => {
   it('shows API-reported data readiness without inventing statistics', async () => {
     const { wrapper } = await mountView()
     expect(wrapper.get('[data-testid="game-lol"]').attributes('aria-checked')).toBe('true')
-    expect(wrapper.get('[data-testid="data-quality"]').text()).toContain('0 of 28 registered capabilities available')
+    expect(wrapper.get('[data-testid="data-quality"]').text()).toContain('0 of 28 analyses available')
     expect(wrapper.text()).toContain('No saved workspaces yet')
   })
 

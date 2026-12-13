@@ -11,15 +11,15 @@ test('synthetic-mode Command Center reports real API status with AI disabled', a
   const hosts = trackRequests(page)
   await page.goto('/')
 
-  await expect(page.getByTestId('synthetic-mode-banner')).toContainText('Synthetic mode')
+  await expect(page.getByTestId('synthetic-mode-banner')).toContainText('Demonstration data')
   await expect(page.getByText('API connected')).toBeVisible()
   await expect(page.getByTestId('runtime-ai-status')).toHaveText('Runtime AI: disabled')
   // Two synthetic metrics and the deterministic draft rules are available, so coverage is partial.
   await expect(page.getByTestId('data-quality')).toContainText('Partial coverage')
-  await expect(page.getByTestId('data-quality')).toContainText('18 of 29 registered capabilities available')
-  await expect(page.getByTestId('data-quality')).toContainText('Real GRID data: disabled')
+  await expect(page.getByTestId('data-quality')).toContainText('18 of 29 analyses available')
+  await expect(page.getByTestId('data-quality')).toContainText('Real match feed: not connected')
   await expect(page.getByRole('link', { name: 'Home' })).toBeVisible()
-  await expect(page.getByText('Planned').first()).toBeVisible()
+  await expect(page.getByTestId('quick-start')).toBeVisible()
 
   const status = await (await request.get('/api/v1/system/status')).json()
   expect(status.data.runtime_ai.status).toBe('disabled')
