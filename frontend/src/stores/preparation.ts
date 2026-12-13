@@ -33,6 +33,8 @@ function summaryOf(session: PreparationSession): PreparationSummary {
     best_of: session.best_of,
     status: session.status,
     updated_at: session.updated_at,
+    drill_links: session.drill_links,
+    strategy_links: session.strategy_links,
   }
 }
 

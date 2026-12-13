@@ -1136,6 +1136,8 @@ export function coachBriefFixture(overrides: Partial<CoachBrief> = {}): CoachBri
     risks: '',
     tactical_plans: '',
     training_priorities: '',
+    strategy_notes: '',
+    drill_notes: '',
     observations: [],
     discussion_points: [],
     checklist: [],
@@ -1192,6 +1194,8 @@ export function preparationSessionFixture(overrides: Partial<PreparationSession>
     best_of: 3,
     title: 'Synthetic Preparation',
     coach_notes: '',
+    drill_links: [],
+    strategy_links: [],
     historical_period: 'Unavailable',
     tournament_context: 'Unavailable',
     objectives: [],
@@ -1260,6 +1264,8 @@ export function preparationBackend(options: PreparationBackendOptions = {}) {
       best_of: session.best_of,
       status: session.status,
       updated_at: session.updated_at,
+      drill_links: session.drill_links,
+      strategy_links: session.strategy_links,
     }
   }
 
@@ -1291,6 +1297,8 @@ export function preparationBackend(options: PreparationBackendOptions = {}) {
   }
 
   const fake = fakeApi({
+    'GET /api/v1/drills': () => envelope({ items: [] }),
+    'GET /api/v1/playbook': () => envelope({ items: [] }),
     'GET /api/v1/match-preparations': () => {
       const items = [...sessions]
         .sort((left, right) => right.updated_at.localeCompare(left.updated_at))

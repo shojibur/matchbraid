@@ -36,7 +36,7 @@ def assert_error(response: Any, status: int, code: str) -> dict[str, Any]:
 def test_health_readiness_and_system_status(client: TestClient) -> None:
     assert assert_success(client.get("/api/v1/health")) == {"status": "ok"}
     ready = assert_success(client.get("/api/v1/ready"))
-    assert ready == {"status": "ready", "database": "ok", "migration_revision": "0003"}
+    assert ready == {"status": "ready", "database": "ok", "migration_revision": "0004"}
 
     status = assert_success(client.get("/api/v1/system/status"))
     assert status["data_mode"] == "synthetic"
@@ -444,6 +444,27 @@ def test_openapi_contract_exposes_only_registered_operations() -> None:
         "/api/v1/match-preparations/{session_id}/findings/{finding_id}",
         "/api/v1/match-preparations/{session_id}/links/{link_id}",
         "/api/v1/match-preparations/{session_id}/workspaces/{workspace_id}",
+        "/api/v1/drills",
+        "/api/v1/drills/sources",
+        "/api/v1/drills/sources/{source_type}/{source_id}",
+        "/api/v1/drills/{drill_id}",
+        "/api/v1/drills/{drill_id}/preview",
+        "/api/v1/drills/{drill_id}/duplicate",
+        "/api/v1/drills/{drill_id}/attempts",
+        "/api/v1/drills/{drill_id}/reveal",
+        "/api/v1/drills/{drill_id}/workspaces/{workspace_id}",
+        "/api/v1/drills/{drill_id}/workspace-links/{link_id}",
+        "/api/v1/drills/{drill_id}/preparations/{session_id}",
+        "/api/v1/playbook",
+        "/api/v1/playbook/maps",
+        "/api/v1/playbook/{strategy_id}",
+        "/api/v1/playbook/{strategy_id}/duplicate",
+        "/api/v1/playbook/{strategy_id}/archive",
+        "/api/v1/playbook/{strategy_id}/workspaces/{workspace_id}",
+        "/api/v1/playbook/{strategy_id}/workspace-links/{link_id}",
+        "/api/v1/playbook/{strategy_id}/findings/{finding_id}",
+        "/api/v1/playbook/{strategy_id}/drills/{drill_id}",
+        "/api/v1/playbook/{strategy_id}/preparations/{session_id}",
     }
     for path in ("/api/v1/workspaces", "/api/v1/workspaces/validate"):
         body = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]

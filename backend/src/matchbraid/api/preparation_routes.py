@@ -9,12 +9,15 @@ from fastapi import APIRouter, Depends, Query, Request
 from matchbraid.api.envelopes import ERROR_RESPONSES, AppError, Envelope, ErrorCode, meta
 from matchbraid.preparation.models import (
     BriefUpdateRequest,
+    DrillLink,
     FindingNoteRequest,
     PreparationCreateRequest,
     PreparationListResponse,
     PreparationSession,
+    PreparationSummary,
     PreparationUpdateRequest,
     SaveFindingRequest,
+    StrategyLink,
     WorkspaceLinkRequest,
 )
 from matchbraid.preparation.store import (
@@ -38,6 +41,24 @@ def get_preparation_store(request: Request) -> PreparationStore:
 
 
 PreparationDep = Annotated[PreparationStore, Depends(get_preparation_store)]
+
+
+def _coaching_links(session_id: str, request: Request) -> dict[str, object]:
+    coaching = request.app.state.coaching_store
+    return {
+        "drill_links": [DrillLink.model_validate(item) for item in coaching.drill_links_for_session(session_id)],
+        "strategy_links": [
+            StrategyLink.model_validate(item) for item in coaching.strategy_links_for_session(session_id)
+        ],
+    }
+
+
+def _with_coaching(session: PreparationSession, request: Request) -> PreparationSession:
+    return session.model_copy(update=_coaching_links(session.session_id, request))
+
+
+def _with_coaching_summary(session: PreparationSummary, request: Request) -> PreparationSummary:
+    return session.model_copy(update=_coaching_links(session.session_id, request))
 
 
 def _raise(error: Exception) -> NoReturn:
@@ -87,7 +108,12 @@ def list_sessions(
     store: PreparationDep,
     game: Annotated[str | None, Query(pattern=r"^(lol|valorant)$")] = None,
 ) -> Envelope[PreparationListResponse]:
-    return Envelope(data=PreparationListResponse(items=store.list(game=game)), meta=meta(request))
+    return Envelope(
+        data=PreparationListResponse(
+            items=[_with_coaching_summary(session, request) for session in store.list(game=game)]
+        ),
+        meta=meta(request),
+    )
 
 
 @router.post("", status_code=201)
@@ -98,7 +124,7 @@ def create_session(
         session = store.create(body)
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.get("/{session_id}")
@@ -107,7 +133,7 @@ def get_session(session_id: str, request: Request, store: PreparationDep) -> Env
         session = store.get(session_id)
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.get("/{session_id}/brief")
@@ -116,7 +142,7 @@ def get_brief(session_id: str, request: Request, store: PreparationDep) -> Envel
         session = store.get(session_id)
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.patch("/{session_id}")
@@ -130,7 +156,7 @@ def update_session(
         session = store.update(session_id, body)
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.delete("/{session_id}")
@@ -168,7 +194,7 @@ def link_workspace(
         )
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.delete("/{session_id}/links/{link_id}")
@@ -185,7 +211,7 @@ def unlink_workspace(
         )
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.put("/{session_id}/brief")
@@ -199,7 +225,7 @@ def update_brief(
         session = store.update_brief(session_id, body.expected_revision, body.brief)
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.post("/{session_id}/findings")
@@ -221,7 +247,7 @@ def save_finding(
         )
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.patch("/{session_id}/findings/{finding_id}")
@@ -241,7 +267,7 @@ def update_finding(
         )
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 @router.delete("/{session_id}/findings/{finding_id}")
@@ -260,7 +286,7 @@ def delete_finding(
         )
     except Exception as error:
         _raise(error)
-    return Envelope(data=session, meta=meta(request))
+    return Envelope(data=_with_coaching(session, request), meta=meta(request))
 
 
 def _request() -> Request:

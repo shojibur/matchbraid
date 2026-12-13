@@ -3,8 +3,10 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import {
   ApiError,
+  type DrillSummary,
   type PreparationSession,
   type SavedFinding,
+  type StrategySummary,
   type WorkspaceLink,
   type WorkspaceSummary,
 } from '@/api/client'
@@ -48,6 +50,10 @@ const linkForm = reactive({
 
 const findingError = ref<ApiError | null>(null)
 const noteDrafts = ref<Record<string, string>>({})
+const drills = ref<DrillSummary[]>([])
+const strategies = ref<StrategySummary[]>([])
+const drillToLink = ref('')
+const strategyToLink = ref('')
 
 const form = reactive({
   title: '',
@@ -114,6 +120,12 @@ async function load(): Promise<void> {
     syncForm(opened)
     syncNoteDrafts(opened)
     await loadWorkspaces(opened.game)
+    const [drillList, strategyList] = await Promise.all([
+      api.listDrills(opened.game),
+      api.listStrategies({ game: opened.game }),
+    ])
+    drills.value = drillList.items
+    strategies.value = strategyList.items
     status.value = 'ready'
   } catch (caught) {
     loadError.value = asError(caught)
@@ -193,6 +205,32 @@ async function unlinkWorkspace(link: WorkspaceLink): Promise<void> {
   } catch (caught) {
     linkError.value = asError(caught)
   }
+}
+
+async function attachDrill(): Promise<void> {
+  if (!session.value || !drillToLink.value) return
+  await api.linkDrillPreparation(drillToLink.value, session.value.session_id)
+  drillToLink.value = ''
+  await load()
+}
+
+async function detachDrill(drillId: string): Promise<void> {
+  if (!session.value) return
+  await api.unlinkDrillPreparation(drillId, session.value.session_id)
+  await load()
+}
+
+async function attachStrategy(): Promise<void> {
+  if (!session.value || !strategyToLink.value) return
+  await api.linkStrategyPreparation(strategyToLink.value, session.value.session_id)
+  strategyToLink.value = ''
+  await load()
+}
+
+async function detachStrategy(strategyId: string): Promise<void> {
+  if (!session.value) return
+  await api.unlinkStrategyPreparation(strategyId, session.value.session_id)
+  await load()
 }
 
 async function saveFindingNote(finding: SavedFinding): Promise<void> {
@@ -495,6 +533,49 @@ function workspaceLinked(finding: SavedFinding): boolean {
               >
                 Unlink
               </Button>
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card id="coaching-links">
+        <CardHeader>
+          <CardTitle>Decision Drills and strategies</CardTitle>
+          <CardDescription>
+            Attach coach-led drills and reusable strategies to this preparation and Coach Brief.
+          </CardDescription>
+        </CardHeader>
+        <CardContent class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <select v-model="drillToLink" class="h-9 min-w-56 rounded-md border bg-transparent px-2 text-sm">
+              <option value="">Select drill</option>
+              <option v-for="drill in drills" :key="drill.drill_id" :value="drill.drill_id">
+                {{ drill.title }}
+              </option>
+            </select>
+            <Button variant="outline" size="sm" data-testid="attach-drill" @click="attachDrill">Attach drill</Button>
+          </div>
+          <ul class="flex flex-col gap-1 text-sm">
+            <li v-for="link in session.drill_links" :key="link.drill_id" class="flex items-center gap-2">
+              <RouterLink :to="{ name: 'drills' }" class="font-medium hover:underline">{{ link.title }}</RouterLink>
+              <Badge variant="outline">{{ link.source_kind }}</Badge>
+              <Button variant="ghost" size="sm" @click="detachDrill(link.drill_id)">Remove</Button>
+            </li>
+          </ul>
+          <div class="flex flex-wrap items-end gap-2">
+            <select v-model="strategyToLink" class="h-9 min-w-56 rounded-md border bg-transparent px-2 text-sm">
+              <option value="">Select strategy</option>
+              <option v-for="strategy in strategies" :key="strategy.strategy_id" :value="strategy.strategy_id">
+                {{ strategy.title }}
+              </option>
+            </select>
+            <Button variant="outline" size="sm" data-testid="attach-strategy" @click="attachStrategy">Attach strategy</Button>
+          </div>
+          <ul class="flex flex-col gap-1 text-sm">
+            <li v-for="link in session.strategy_links" :key="link.strategy_id" class="flex items-center gap-2">
+              <RouterLink :to="{ name: 'playbook' }" class="font-medium hover:underline">{{ link.title }}</RouterLink>
+              <Badge variant="outline">{{ link.category }}</Badge>
+              <Button variant="ghost" size="sm" @click="detachStrategy(link.strategy_id)">Remove</Button>
             </li>
           </ul>
         </CardContent>

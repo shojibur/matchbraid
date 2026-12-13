@@ -150,6 +150,7 @@ class ValAbilityCast(BaseModel):
     side: Literal["attack", "defense"]
     x: float
     y: float
+    event_order: int
     quality: Literal["validated", "low_quality"]
     in_grid: bool
     location_semantics: Literal["cast_location"] = "cast_location"
@@ -166,6 +167,7 @@ class ValOperatorEvent(BaseModel):
     player_id: str
     agent_id: str
     event_type: Literal["operator_hold", "operator_damage", "operator_elimination"]
+    event_order: int
     side: Literal["attack", "defense"]
     round_phase: str
     x: float | None

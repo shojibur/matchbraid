@@ -318,6 +318,80 @@ def initialize_demo(settings: Settings) -> DemoResult:
         )
         revision = session["revision"]
 
+        drill_sources = _success(client.get("/api/v1/drills/sources", params={"game": "lol"}))
+        drill_source = next(source for source in drill_sources if source["source_type"] == "match")
+        drill = _success(
+            client.post(
+                "/api/v1/drills",
+                json={
+                    "game": "lol",
+                    "title": f"{DEMO_PREFIX}Fearless Decision Review",
+                    "source_type": "match",
+                    "source_id": drill_source["source_id"],
+                    "decision_index": min(4, drill_source["event_count"]),
+                    "visible_context": "Fictional synthetic draft; review the decision before revealing later picks.",
+                    "decision_point": "Choose the next pick before the subsequent synthetic sequence is shown.",
+                    "question": "Which fictional option should the coach discuss first?",
+                    "responses": [
+                        {
+                            "response_id": "demo-response-a",
+                            "label": "Option A",
+                            "text": "Continue the current synthetic plan.",
+                        },
+                        {
+                            "response_id": "demo-response-b",
+                            "label": "Option B",
+                            "text": "Switch to the alternative synthetic plan.",
+                        },
+                    ],
+                    "coach_feedback": "Demo feedback: compare the coach-authored alternatives without grading.",
+                    "discussion_notes": (
+                        "Recorded synthetic events follow the response; no real match outcome is claimed."
+                    ),
+                },
+            ),
+            201,
+        )
+        _success(client.put(f"/api/v1/drills/{drill['drill_id']}/preparations/{session['session_id']}"))
+
+        strategy = _success(
+            client.post(
+                "/api/v1/playbook",
+                json={
+                    "game": "lol",
+                    "title": f"{DEMO_PREFIX}Fearless Review Strategy",
+                    "category": "Fearless review",
+                    "description": "Reusable fictional strategy for reviewing coach-authored branches.",
+                    "tags": ["demo", "fearless", "synthetic"],
+                    "objectives": ["Compare branches before match day", "Rehearse the chosen plan"],
+                    "execution_notes": "Use the linked drill to discuss the decision before revealing later events.",
+                    "alternatives": [
+                        {
+                            "alternative_id": "demo-alternative-1",
+                            "strategy_id": None,
+                            "title": "Alternative opening",
+                            "description": "A coach-authored hypothetical branch; no effectiveness claim.",
+                        }
+                    ],
+                    "map_annotations": [],
+                },
+            ),
+            201,
+        )
+        _success(
+            client.put(
+                f"/api/v1/playbook/{strategy['strategy_id']}/workspaces/{draft['id']}",
+                json={"workspace_id": draft["id"], "scenario_id": None},
+            )
+        )
+        _success(
+            client.put(
+                f"/api/v1/playbook/{strategy['strategy_id']}/drills/{drill['drill_id']}",
+                json={"drill_id": drill["drill_id"]},
+            )
+        )
+        _success(client.put(f"/api/v1/playbook/{strategy['strategy_id']}/preparations/{session['session_id']}"))
+
         brief = session["brief"]
         brief.update(
             {
@@ -330,6 +404,8 @@ def initialize_demo(settings: Settings) -> DemoResult:
                 "risks": "Do not treat demo output as evidence about a real opponent.",
                 "tactical_plans": "Compare the two hypothetical Fearless openings before choosing.",
                 "training_priorities": "Rehearse the selected branch and review checklist items.",
+                "strategy_notes": "Use the linked Demo Fearless Review Strategy during staff review.",
+                "drill_notes": "Run the linked Demo Fearless Decision Review before revealing subsequent events.",
                 "observations": [
                     {
                         "observation_id": "demo-observation-1",

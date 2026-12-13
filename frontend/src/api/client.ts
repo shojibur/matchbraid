@@ -60,6 +60,26 @@ export type StudioGenerationRequest = Schemas['StudioGenerationRequest']
 export type StudioGenerationResult = Schemas['StudioGenerationResult']
 export type StudioUnsupportedReason = Schemas['StudioUnsupportedReason']
 export type PreparationSession = Schemas['PreparationSession']
+export type Drill = Schemas['Drill']
+export type DrillSummary = Schemas['DrillSummary']
+export type DrillAttempt = Schemas['DrillAttempt']
+export type DrillReveal = Schemas['DrillReveal']
+export type DrillSourceOption = Schemas['DrillSourceOption']
+export type DrillSourceDetail = Schemas['DrillSourceDetail']
+export type DrillCreateRequest = Schemas['DrillCreateRequest']
+export type DrillUpdateRequest = Schemas['DrillUpdateRequest']
+export type DrillAttemptRequest = Schemas['DrillAttemptRequest']
+export type Strategy = Schemas['Strategy']
+export type StrategySummary = Schemas['StrategySummary']
+export type StrategyCreateRequest = Schemas['StrategyCreateRequest']
+export type StrategyUpdateRequest = Schemas['StrategyUpdateRequest']
+export type StrategyLinkWorkspaceRequest = Schemas['StrategyLinkWorkspaceRequest']
+export type StrategyLinkFindingRequest = Schemas['StrategyLinkFindingRequest']
+export type StrategyLinkDrillRequest = Schemas['StrategyLinkDrillRequest']
+export type MapGeometryOption = Schemas['MapGeometryOption']
+export type MapAnnotation = Schemas['MapAnnotation']
+export type StrategyAlternative = Schemas['StrategyAlternative']
+export type DrillEvent = Schemas['DrillEvent']
 export type PreparationSummary = Schemas['PreparationSummary']
 export type PreparationListResponse = Schemas['PreparationListResponse']
 export type PreparationCreateRequest = Schemas['PreparationCreateRequest']
@@ -282,6 +302,175 @@ export function createApi(options: { baseUrl?: string; fetch?: typeof fetch } = 
             path: { session_id: sessionId, finding_id: findingId },
             query: { expected_revision: expectedRevision },
           },
+        }),
+      ),
+    listDrills: (game?: 'lol' | 'valorant') =>
+      unwrap(client.GET('/api/v1/drills', { params: { query: game ? { game } : {} } })),
+    getDrill: (id: string) =>
+      unwrap(client.GET('/api/v1/drills/{drill_id}', { params: { path: { drill_id: id } } })),
+    previewDrill: (id: string) =>
+      unwrap(
+        client.GET('/api/v1/drills/{drill_id}/preview', {
+          params: { path: { drill_id: id } },
+        }),
+      ),
+    listDrillSources: (game: 'lol' | 'valorant') =>
+      unwrap(client.GET('/api/v1/drills/sources', { params: { query: { game } } })),
+    getDrillSource: (sourceType: 'match' | 'round' | 'draft_scenario' | 'manual', sourceId: string, game: 'lol' | 'valorant') =>
+      unwrap(
+        client.GET('/api/v1/drills/sources/{source_type}/{source_id}', {
+          params: { path: { source_type: sourceType, source_id: sourceId }, query: { game } },
+        }),
+      ),
+    createDrill: (body: DrillCreateRequest) =>
+      unwrap(client.POST('/api/v1/drills', { body })),
+    updateDrill: (id: string, body: DrillUpdateRequest) =>
+      unwrap(
+        client.PATCH('/api/v1/drills/{drill_id}', {
+          params: { path: { drill_id: id } },
+          body,
+        }),
+      ),
+    duplicateDrill: (id: string) =>
+      unwrap(
+        client.POST('/api/v1/drills/{drill_id}/duplicate', {
+          params: { path: { drill_id: id } },
+        }),
+      ),
+    deleteDrill: (id: string) =>
+      unwrap(client.DELETE('/api/v1/drills/{drill_id}', { params: { path: { drill_id: id } } })),
+    recordDrillAttempt: (id: string, body: DrillAttemptRequest) =>
+      unwrap(
+        client.POST('/api/v1/drills/{drill_id}/attempts', {
+          params: { path: { drill_id: id } },
+          body,
+        }),
+      ),
+    revealDrill: (id: string, attemptId: string) =>
+      unwrap(
+        client.POST('/api/v1/drills/{drill_id}/reveal', {
+          params: { path: { drill_id: id } },
+          body: { attempt_id: attemptId },
+        }),
+      ),
+    linkDrillWorkspace: (id: string, workspaceId: string) =>
+      unwrap(
+        client.PUT('/api/v1/drills/{drill_id}/workspaces/{workspace_id}', {
+          params: { path: { drill_id: id, workspace_id: workspaceId } },
+        }),
+      ),
+    unlinkDrillWorkspace: (id: string, linkId: string) =>
+      unwrap(
+        client.DELETE('/api/v1/drills/{drill_id}/workspace-links/{link_id}', {
+          params: { path: { drill_id: id, link_id: linkId } },
+        }),
+      ),
+    linkDrillPreparation: (id: string, sessionId: string) =>
+      unwrap(
+        client.PUT('/api/v1/drills/{drill_id}/preparations/{session_id}', {
+          params: { path: { drill_id: id, session_id: sessionId } },
+        }),
+      ),
+    unlinkDrillPreparation: (id: string, sessionId: string) =>
+      unwrap(
+        client.DELETE('/api/v1/drills/{drill_id}/preparations/{session_id}', {
+          params: { path: { drill_id: id, session_id: sessionId } },
+        }),
+      ),
+    listStrategies: (filters?: {
+      game?: 'lol' | 'valorant'
+      query?: string
+      tag?: string
+      category?: string
+      archived?: boolean
+    }) => unwrap(client.GET('/api/v1/playbook', { params: { query: filters ?? {} } })),
+    getStrategy: (id: string) =>
+      unwrap(
+        client.GET('/api/v1/playbook/{strategy_id}', {
+          params: { path: { strategy_id: id } },
+        }),
+      ),
+    listMapGeometry: (game: 'lol' | 'valorant') =>
+      unwrap(client.GET('/api/v1/playbook/maps', { params: { query: { game } } })),
+    createStrategy: (body: StrategyCreateRequest) =>
+      unwrap(client.POST('/api/v1/playbook', { body })),
+    updateStrategy: (id: string, body: StrategyUpdateRequest) =>
+      unwrap(
+        client.PATCH('/api/v1/playbook/{strategy_id}', {
+          params: { path: { strategy_id: id } },
+          body,
+        }),
+      ),
+    duplicateStrategy: (id: string) =>
+      unwrap(
+        client.POST('/api/v1/playbook/{strategy_id}/duplicate', {
+          params: { path: { strategy_id: id } },
+        }),
+      ),
+    archiveStrategy: (id: string, expectedRevision: number, archived = true) =>
+      unwrap(
+        client.POST('/api/v1/playbook/{strategy_id}/archive', {
+          params: {
+            path: { strategy_id: id },
+            query: { expected_revision: expectedRevision, archived },
+          },
+        }),
+      ),
+    deleteStrategy: (id: string) =>
+      unwrap(
+        client.DELETE('/api/v1/playbook/{strategy_id}', {
+          params: { path: { strategy_id: id } },
+        }),
+      ),
+    linkStrategyWorkspace: (id: string, workspaceId: string, scenarioId: string | null) =>
+      unwrap(
+        client.PUT('/api/v1/playbook/{strategy_id}/workspaces/{workspace_id}', {
+          params: { path: { strategy_id: id, workspace_id: workspaceId } },
+          body: { workspace_id: workspaceId, scenario_id: scenarioId },
+        }),
+      ),
+    unlinkStrategyWorkspace: (id: string, linkId: string) =>
+      unwrap(
+        client.DELETE('/api/v1/playbook/{strategy_id}/workspace-links/{link_id}', {
+          params: { path: { strategy_id: id, link_id: linkId } },
+        }),
+      ),
+    linkStrategyFinding: (id: string, sessionId: string, findingId: string) =>
+      unwrap(
+        client.PUT('/api/v1/playbook/{strategy_id}/findings/{finding_id}', {
+          params: { path: { strategy_id: id, finding_id: findingId } },
+          body: { session_id: sessionId, finding_id: findingId },
+        }),
+      ),
+    unlinkStrategyFinding: (id: string, findingId: string) =>
+      unwrap(
+        client.DELETE('/api/v1/playbook/{strategy_id}/findings/{finding_id}', {
+          params: { path: { strategy_id: id, finding_id: findingId } },
+        }),
+      ),
+    linkStrategyDrill: (id: string, drillId: string) =>
+      unwrap(
+        client.PUT('/api/v1/playbook/{strategy_id}/drills/{drill_id}', {
+          params: { path: { strategy_id: id, drill_id: drillId } },
+          body: { drill_id: drillId },
+        }),
+      ),
+    unlinkStrategyDrill: (id: string, drillId: string) =>
+      unwrap(
+        client.DELETE('/api/v1/playbook/{strategy_id}/drills/{drill_id}', {
+          params: { path: { strategy_id: id, drill_id: drillId } },
+        }),
+      ),
+    linkStrategyPreparation: (id: string, sessionId: string) =>
+      unwrap(
+        client.PUT('/api/v1/playbook/{strategy_id}/preparations/{session_id}', {
+          params: { path: { strategy_id: id, session_id: sessionId } },
+        }),
+      ),
+    unlinkStrategyPreparation: (id: string, sessionId: string) =>
+      unwrap(
+        client.DELETE('/api/v1/playbook/{strategy_id}/preparations/{session_id}', {
+          params: { path: { strategy_id: id, session_id: sessionId } },
         }),
       ),
   }

@@ -22,7 +22,7 @@ Example = Callable[[str], dict[str, Any]]
 def test_migrations_create_schema_and_downgrade_cleanly(tmp_path: Path) -> None:
     engine = create_app_engine(tmp_path / "state" / "app.sqlite")
     upgrade_to_head(engine)
-    assert migration_state(engine) == ("0003", "0003")
+    assert migration_state(engine) == ("0004", "0004")
 
     with sqlite3.connect(tmp_path / "state" / "app.sqlite") as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(workspaces)")}
@@ -43,10 +43,10 @@ def test_migrations_create_schema_and_downgrade_cleanly(tmp_path: Path) -> None:
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.downgrade(config, "base")
-    assert migration_state(engine) == (None, "0003")
+    assert migration_state(engine) == (None, "0004")
     upgrade_to_head(engine)
     upgrade_to_head(engine)  # idempotent
-    assert migration_state(engine) == ("0003", "0003")
+    assert migration_state(engine) == ("0004", "0004")
 
 
 def test_database_files_are_private(tmp_path: Path) -> None:
@@ -114,5 +114,8 @@ def test_persisted_spec_contains_only_declarative_configuration(tmp_path: Path, 
         "match_preparation_sessions",
         "match_preparation_workspace_links",
         "saved_findings",
+        "decision_drills",
+        "drill_attempts",
+        "strategies",
     }
     assert WorkspaceSpec.model_validate_json(stored, strict=True).workspace.game == "valorant"

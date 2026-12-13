@@ -45,6 +45,7 @@ from matchbraid.analytics.metrics import (
 from matchbraid.analytics.store import AnalyticsStore
 from matchbraid.analytics.synthetic_valorant import build_dataset as build_valorant_dataset
 from matchbraid.analytics.valorant import ValorantAnalytics
+from matchbraid.api.coaching_routes import drills_router, playbook_router
 from matchbraid.api.draft_routes import router as draft_router
 from matchbraid.api.envelopes import install_error_handlers
 from matchbraid.api.middleware import LocalRequestGuardMiddleware, RequestContextMiddleware
@@ -52,6 +53,7 @@ from matchbraid.api.preparation_routes import router as preparation_router
 from matchbraid.api.query_routes import router as query_router
 from matchbraid.api.routes import router
 from matchbraid.api.studio_routes import router as studio_router
+from matchbraid.coaching.store import CoachingStore
 from matchbraid.config import ConfigError, Settings
 from matchbraid.db import create_app_engine, upgrade_to_head
 from matchbraid.observability import configure_logging
@@ -140,6 +142,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         app.state.engine = engine
         app.state.store = WorkspaceStore(engine, data_mode=active_mode)
         app.state.preparation_store = PreparationStore(engine, app.state.store, data_mode=active_mode)
+        app.state.coaching_store = CoachingStore(engine, app.state.store, data_mode=active_mode)
         try:
             yield
         finally:
@@ -169,6 +172,8 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         app.include_router(draft_router)
     app.include_router(studio_router)
     app.include_router(preparation_router)
+    app.include_router(drills_router)
+    app.include_router(playbook_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(active_settings.cors_origins),

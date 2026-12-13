@@ -103,6 +103,8 @@ async function loadSessions(): Promise<void> {
               best_of: direct.best_of,
               status: direct.status,
               updated_at: direct.updated_at,
+              drill_links: direct.drill_links,
+              strategy_links: direct.strategy_links,
             },
             ...matching,
           ]

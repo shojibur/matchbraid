@@ -20,6 +20,26 @@ _CLOSED = ConfigDict(extra="forbid", strict=True)
 PreparationStatus = Literal["draft", "ready"]
 
 
+class DrillLink(BaseModel):
+    model_config = _CLOSED
+
+    drill_id: WorkspaceId
+    title: Annotated[str, Field(min_length=1, max_length=120)]
+    game: GameId
+    source_kind: Literal["recorded_synthetic", "coach_authored"]
+    source_type: Literal["match", "round", "draft_scenario", "manual"]
+
+
+class StrategyLink(BaseModel):
+    model_config = _CLOSED
+
+    strategy_id: WorkspaceId
+    title: Annotated[str, Field(min_length=1, max_length=120)]
+    game: GameId
+    category: Annotated[str, Field(min_length=1, max_length=80)]
+    archived: bool = False
+
+
 def _iso_date(value: object) -> object:
     if isinstance(value, str):
         return date.fromisoformat(value)
@@ -141,6 +161,8 @@ class CoachBrief(BaseModel):
     risks: Annotated[str, Field(max_length=4000)] = ""
     tactical_plans: Annotated[str, Field(max_length=4000)] = ""
     training_priorities: Annotated[str, Field(max_length=4000)] = ""
+    strategy_notes: Annotated[str, Field(max_length=4000)] = ""
+    drill_notes: Annotated[str, Field(max_length=4000)] = ""
     observations: Annotated[list[CoachObservation], Field(max_length=50)] = []
     discussion_points: Annotated[list[Annotated[str, Field(min_length=1, max_length=500)]], Field(max_length=50)] = []
     checklist: Annotated[list[ChecklistItem], Field(max_length=50)] = []
@@ -175,6 +197,8 @@ class PreparationSession(BaseModel):
     workspace_links: Annotated[list[WorkspaceLink], Field(max_length=12)] = []
     findings: Annotated[list[SavedFinding], Field(max_length=50)] = []
     brief: CoachBrief = Field(default_factory=CoachBrief)
+    drill_links: Annotated[list[DrillLink], Field(max_length=50)] = []
+    strategy_links: Annotated[list[StrategyLink], Field(max_length=50)] = []
     created_at: ISODateTime
     updated_at: datetime
 
@@ -199,6 +223,8 @@ class PreparationSummary(BaseModel):
     best_of: Literal[1, 3, 5]
     status: PreparationStatus
     updated_at: datetime
+    drill_links: Annotated[list[DrillLink], Field(max_length=50)] = []
+    strategy_links: Annotated[list[StrategyLink], Field(max_length=50)] = []
 
 
 class PreparationCreateRequest(BaseModel):

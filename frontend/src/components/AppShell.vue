@@ -15,6 +15,8 @@ const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
   { label: 'Braid Studio', icon: Sparkles, to: '/studio' },
   { label: 'Visual builder', icon: SquarePen, to: '/builder' },
+  { label: 'Decision Drills', icon: ClipboardList, to: '/drills' },
+  { label: 'Strategy Playbook', icon: LibraryBig, to: '/playbook' },
   { label: 'Prepare', icon: ClipboardList, to: '/prepare' },
   { label: 'Workspaces', icon: LayoutGrid },
   { label: 'Templates', icon: LibraryBig },

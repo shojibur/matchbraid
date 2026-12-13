@@ -56,6 +56,8 @@ function emptyBrief(): CoachBrief {
     risks: '',
     tactical_plans: '',
     training_priorities: '',
+    strategy_notes: '',
+    drill_notes: '',
     observations: [],
     discussion_points: [],
     checklist: [],
@@ -331,9 +333,25 @@ function printBrief(): void {
             <h3 class="text-sm font-medium">Training priorities</h3>
             <p class="whitespace-pre-wrap text-sm">{{ brief.training_priorities }}</p>
           </section>
+          <section v-if="brief.strategy_notes || session.strategy_links.length">
+            <h3 class="text-sm font-medium">Strategy Playbook references</h3>
+            <p v-if="brief.strategy_notes" class="whitespace-pre-wrap text-sm">{{ brief.strategy_notes }}</p>
+            <ul class="list-disc pl-5 text-sm">
+              <li v-for="link in session.strategy_links" :key="link.strategy_id">{{ link.title }} · {{ link.category }}</li>
+            </ul>
+          </section>
+          <section v-if="brief.drill_notes || session.drill_links.length">
+            <h3 class="text-sm font-medium">Decision Drill references</h3>
+            <p v-if="brief.drill_notes" class="whitespace-pre-wrap text-sm">{{ brief.drill_notes }}</p>
+            <ul class="list-disc pl-5 text-sm">
+              <li v-for="link in session.drill_links" :key="link.drill_id">
+                {{ link.title }} · {{ link.source_kind === 'recorded_synthetic' ? 'recorded synthetic' : 'coach-authored' }}
+              </li>
+            </ul>
+          </section>
         </div>
         <p
-          v-if="!brief.opponent_tendencies && !brief.risks && !brief.tactical_plans && !brief.training_priorities"
+          v-if="!brief.opponent_tendencies && !brief.risks && !brief.tactical_plans && !brief.training_priorities && !brief.strategy_notes && !brief.drill_notes && session.strategy_links.length === 0 && session.drill_links.length === 0"
           class="text-sm text-text-secondary"
         >
           No tactical plans recorded.
@@ -583,6 +601,30 @@ function printBrief(): void {
                   maxlength="4000"
                   data-testid="brief-training-priorities"
                 />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <Label for="brief-strategy-notes">Strategy Playbook references</Label>
+                <Textarea
+                  id="brief-strategy-notes"
+                  v-model="draft.strategy_notes"
+                  maxlength="4000"
+                  data-testid="brief-strategy-notes"
+                />
+                <p v-if="session.strategy_links.length" class="text-xs text-text-secondary">
+                  Attached: {{ session.strategy_links.map((link) => link.title).join(', ') }}
+                </p>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <Label for="brief-drill-notes">Decision Drill references</Label>
+                <Textarea
+                  id="brief-drill-notes"
+                  v-model="draft.drill_notes"
+                  maxlength="4000"
+                  data-testid="brief-drill-notes"
+                />
+                <p v-if="session.drill_links.length" class="text-xs text-text-secondary">
+                  Attached: {{ session.drill_links.map((link) => link.title).join(', ') }}
+                </p>
               </div>
             </div>
           </template>

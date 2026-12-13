@@ -119,6 +119,12 @@ async function createWorkspace(): Promise<void> {
           <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-builder-link">
             Visual builder
           </RouterLink>
+          <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-drills-link">
+            Decision Drills
+          </RouterLink>
+          <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-playbook-link">
+            Strategy Playbook
+          </RouterLink>
           <p class="text-sm text-text-secondary">Resume a session or start a new opponent preparation.</p>
         </div>
         <LoadingState v-if="preparations.status.value === 'loading'" label="Loading preparation sessions" />
