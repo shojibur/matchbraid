@@ -212,6 +212,13 @@ _USAGE_TEAM_SCOPE = """
         WHERE gt.game_id = g.game_id AND gt.team_id = CAST($team AS VARCHAR)
     ))
 """
+_USAGE_OPPONENT_SCOPE = """
+    (CAST($opponent AS VARCHAR) IS NULL OR EXISTS (
+        SELECT 1 FROM usage_game_teams ot
+        WHERE ot.game_id = g.game_id AND ot.team_id = CAST($opponent AS VARCHAR)
+          AND (CAST($team AS VARCHAR) IS NULL OR ot.team_id <> CAST($team AS VARCHAR))
+    ))
+"""
 _USAGE_COUNTS = RegisteredQuery(
     "lol.metadata.usage-counts.v1",
     f"""
@@ -220,7 +227,7 @@ _USAGE_COUNTS = RegisteredQuery(
     JOIN usage_games g ON g.game_id = e.game_id
     JOIN usage_teams t ON t.team_id = e.team_id
     JOIN usage_champions c ON c.champion_id = e.champion_id
-    WHERE g.eligible AND {_USAGE_SCOPE}
+    WHERE g.eligible AND {_USAGE_SCOPE} AND {_USAGE_OPPONENT_SCOPE}
       AND (CAST($team AS VARCHAR) IS NULL OR e.team_id = CAST($team AS VARCHAR))
     GROUP BY e.team_id, t.name, e.champion_id, c.name
     """,  # noqa: S608 - fixed text; only bound parameters vary
@@ -230,7 +237,7 @@ _USAGE_SCOPE_COUNTS = RegisteredQuery(
     f"""
     SELECT g.exclusion_reason, count(*) AS games, sum(g.duplicates_ignored) AS ignored
     FROM usage_games g
-    WHERE {_USAGE_SCOPE} AND {_USAGE_TEAM_SCOPE}
+    WHERE {_USAGE_SCOPE} AND {_USAGE_TEAM_SCOPE} AND {_USAGE_OPPONENT_SCOPE}
     GROUP BY g.exclusion_reason
     """,  # noqa: S608
 )
@@ -240,7 +247,7 @@ _USAGE_ELIGIBLE_BOUNDARIES = RegisteredQuery(
     SELECT count(DISTINCT g.series_id), min(g.played_on), max(g.played_on),
            list(DISTINCT g.patch ORDER BY g.patch)
     FROM usage_games g
-    WHERE g.exclusion_reason IS NULL AND {_USAGE_SCOPE} AND {_USAGE_TEAM_SCOPE}
+    WHERE g.exclusion_reason IS NULL AND {_USAGE_SCOPE} AND {_USAGE_TEAM_SCOPE} AND {_USAGE_OPPONENT_SCOPE}
     """,  # noqa: S608
 )
 _USAGE_OBSERVATION_COUNT = RegisteredQuery(
@@ -249,7 +256,7 @@ _USAGE_OBSERVATION_COUNT = RegisteredQuery(
     SELECT count(DISTINCT e.game_id || '|' || e.team_id || '|' || e.champion_id)
     FROM usage_entries e
     JOIN usage_games g ON g.game_id = e.game_id
-    WHERE g.eligible AND {_USAGE_SCOPE}
+    WHERE g.eligible AND {_USAGE_SCOPE} AND {_USAGE_OPPONENT_SCOPE}
       AND (CAST($team AS VARCHAR) IS NULL OR e.team_id = CAST($team AS VARCHAR))
     """,  # noqa: S608
 )
@@ -258,7 +265,7 @@ _USAGE_SOURCE_REFERENCES = RegisteredQuery(
     f"""
     SELECT g.source_ref, g.exclusion_reason
     FROM usage_games g
-    WHERE {_USAGE_SCOPE} AND {_USAGE_TEAM_SCOPE}
+    WHERE {_USAGE_SCOPE} AND {_USAGE_TEAM_SCOPE} AND {_USAGE_OPPONENT_SCOPE}
     ORDER BY g.game_id
     LIMIT 41
     """,  # noqa: S608
@@ -391,7 +398,7 @@ class LolChampionUsageAnalytics:
         patch: str | None,
         sort: SortOrder,
     ) -> ChampionUsageRun:
-        parameters = {"team": team, "patch": patch}
+        parameters = {"team": team, "patch": patch, "opponent": None}
         order = {
             "count_desc": "observed_games DESC, t.name ASC, c.name ASC, e.team_id ASC, e.champion_id ASC",
             "count_asc": "observed_games ASC, t.name ASC, c.name ASC, e.team_id ASC, e.champion_id ASC",
@@ -473,9 +480,9 @@ class LolChampionUsageAnalytics:
     # --- Scouting metrics ---------------------------------------------------------------------
 
     def _scouting_sample(
-        self, *, team: str | None, patch: str | None
+        self, *, team: str | None, patch: str | None, opponent: str | None = None
     ) -> tuple[UsageSampleSummary, list[UsageSourceReference], bool]:
-        parameters = {"team": team, "patch": patch}
+        parameters = {"team": team, "patch": patch, "opponent": opponent}
         scope_rows = self._store.fetch(_USAGE_SCOPE_COUNTS, parameters)
         in_scope = 0
         eligible = 0
@@ -806,7 +813,7 @@ class LolChampionUsageAnalytics:
             ),
             sort=sort,
         )
-        sample, references, truncated = self._scouting_sample(team=team, patch=patch)
+        sample, references, truncated = self._scouting_sample(team=team, patch=patch, opponent=opponent)
         return ScoutingRun(
             result=TeamCompositionsResult(
                 kind="lol.team.compositions",
@@ -826,7 +833,7 @@ class LolChampionUsageAnalytics:
         patch: str | None,
         sort: SortOrder,
     ) -> ScoutingRun:
-        sample, references, truncated = self._scouting_sample(team=team, patch=patch)
+        sample, references, truncated = self._scouting_sample(team=team, patch=patch, opponent=opponent)
         if team is None:
             return ScoutingRun(
                 result=OpponentPerformanceResult(
@@ -993,7 +1000,7 @@ class LolChampionUsageAnalytics:
                 ),
                 reverse=sort == "count_desc",
             )
-        sample, references, truncated = self._scouting_sample(team=team, patch=patch)
+        sample, references, truncated = self._scouting_sample(team=team, patch=patch, opponent=opponent)
         return ScoutingRun(
             result=SidePerformanceResult(
                 kind="lol.side.performance",
@@ -1014,9 +1021,13 @@ class LolChampionUsageAnalytics:
         sort: SortOrder,
     ) -> ScoutingRun:
         current_entries = self._team_entries(self._scouting_entries(patch), team)
-        comparison_entries = self._team_entries(self._scouting_entries(comparison_patch), team)
+        comparison_entries = (
+            [] if comparison_patch is None else self._team_entries(self._scouting_entries(comparison_patch), team)
+        )
         current_games = self._team_games(self._scouting_games(patch), team)
-        comparison_games = self._team_games(self._scouting_games(comparison_patch), team)
+        comparison_games = (
+            [] if comparison_patch is None else self._team_games(self._scouting_games(comparison_patch), team)
+        )
 
         def champion_counts(entries: list[_ScoutingEntry]) -> dict[tuple[str, str], int]:
             games_by_key: dict[tuple[str, str], set[str]] = defaultdict(set)

@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it; M5C hardens its integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. M3F completes the synthetic League of Legends scouting toolkit. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it; M5C hardens its integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. M3F completes the synthetic League of Legends scouting toolkit. M5D adds a visual Braid Studio workspace builder that works with AI disabled or with an editable AI-generated candidate. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M5D visual Braid Studio
+
+- **Work:** Added a registry-driven visual workspace builder at `/builder` with blank, predefined-template, existing-workspace, and AI-candidate entry paths. It supports add/remove/duplicate for compatible registered components, drag-to-swap layout editing plus keyboard move/resize controls, metric and schema-driven parameter configuration, evidence settings, scoped shared-filter construction with compatibility pruning and reset, structural preview through the existing `WorkspaceCanvas` and server validator, and calculated preview only for saved revisions through the normal query authorization path. Save, revisioned update, reusable copy, and reopen preserve manual configuration with AI disabled; JSON remains available as an advanced editor. All eight LoL metrics and available draft components are exposed through the same manifest/registry surface. Corrected opponent-scoped Evidence DNA samples and prevented missing comparison patches from aggregating all patches.
+- **Validation:** Backend **279 passed**, Ruff/format/mypy clean; discovery utility **83 passed**; frontend **67 passed**, typecheck/lint/build clean; Playwright **9 passed**. Manually demonstrated a no-AI multi-metric workspace with two components and filters: configured, resized, saved, calculated, reopened, and saved as a reusable copy. Also edited a deterministic-provider AI candidate visually, saved it, reopened it through `/builder/:id`, and updated its title as a new revision; screenshots are under `.local/screenshots/m5d/`. No automated test files or cases were added.
+- **Status:** Visual Braid Studio is feature-complete for the requested non-AI and AI-assisted paths. Runtime AI remains disabled by default, no paid request was made, and real GRID activation remains owner-blocked.
 
 ### 2026-12-12 — M3F League of Legends scouting toolkit
 

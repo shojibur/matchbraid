@@ -116,6 +116,9 @@ async function createWorkspace(): Promise<void> {
           <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline' })">
             Braid Studio
           </RouterLink>
+          <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-builder-link">
+            Visual builder
+          </RouterLink>
           <p class="text-sm text-text-secondary">Resume a session or start a new opponent preparation.</p>
         </div>
         <LoadingState v-if="preparations.status.value === 'loading'" label="Loading preparation sessions" />

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 
+import BuilderView from '@/views/BuilderView.vue'
 import CommandCenterView from '@/views/CommandCenterView.vue'
 import CoachBriefView from '@/views/CoachBriefView.vue'
 import PreparationCenterView from '@/views/PreparationCenterView.vue'
@@ -16,6 +17,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: '/', name: 'home', component: CommandCenterView },
       { path: '/workspaces/:id', name: 'workspace', component: WorkspaceView, props: true },
       { path: '/studio', name: 'studio', component: StudioView },
+      { path: '/builder', name: 'builder', component: BuilderView },
+      { path: '/builder/:id', name: 'builder-edit', component: BuilderView, props: true },
       { path: '/prepare', name: 'prepare', component: PreparationCenterView },
       { path: '/prepare/:id', name: 'preparation', component: PreparationSessionView, props: true },
       { path: '/prepare/:id/brief', name: 'preparation-brief', component: CoachBriefView, props: true },

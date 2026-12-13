@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import WorkspaceBuilder from '@/components/builder/WorkspaceBuilder.vue'
 import WorkspaceCanvas from '@/renderer/WorkspaceCanvas.vue'
 import { useUiStore } from '@/stores/ui'
 
@@ -151,6 +152,9 @@ async function save(): Promise<void> {
   saving.value = true
   error.value = null
   try {
+    const checked = await api.validateWorkspace(candidate.value)
+    validation.value = checked
+    if (checked.status === 'invalid') return
     const record = await api.createWorkspace(candidate.value)
     await router.push({ name: 'workspace', params: { id: record.id } })
   } catch (caught) {
@@ -158,6 +162,15 @@ async function save(): Promise<void> {
   } finally {
     saving.value = false
   }
+}
+
+function onVisualBuilderUpdate(next: WorkspaceSpec): void {
+  candidate.value = next
+  editor.value = JSON.stringify(next, null, 2)
+}
+
+function onVisualBuilderValidation(checked: WorkspaceValidation | null): void {
+  validation.value = checked
 }
 
 function clearCandidate(): void {
@@ -292,6 +305,28 @@ onMounted(() => {
               {{ saving ? 'Saving…' : 'Save as workspace' }}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Visual builder</CardTitle>
+          <CardDescription>
+            Continue editing this AI-generated candidate with the same controls used by the standalone
+            builder. Save explicitly when the candidate is ready.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WorkspaceBuilder
+            :model-value="candidate"
+            mode="embedded"
+            :allow-save="false"
+            :show-preview="false"
+            :show-validation="false"
+            :show-advanced="false"
+            @update:model-value="onVisualBuilderUpdate"
+            @update:validation="onVisualBuilderValidation"
+          />
         </CardContent>
       </Card>
 

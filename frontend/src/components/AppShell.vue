@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpen, ClipboardList, FlaskConical, House, LayoutGrid, LibraryBig, Settings, Sparkles } from '@lucide/vue'
+import { BookOpen, ClipboardList, FlaskConical, House, LayoutGrid, LibraryBig, Settings, Sparkles, SquarePen } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { useConnectionStore } from '@/stores/connection'
@@ -14,6 +14,7 @@ const connection = useConnectionStore()
 const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
   { label: 'Braid Studio', icon: Sparkles, to: '/studio' },
+  { label: 'Visual builder', icon: SquarePen, to: '/builder' },
   { label: 'Prepare', icon: ClipboardList, to: '/prepare' },
   { label: 'Workspaces', icon: LayoutGrid },
   { label: 'Templates', icon: LibraryBig },

@@ -18,6 +18,7 @@ import SaveFindingDialog from '@/components/findings/SaveFindingDialog.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { validationPresentation } from '@/components/status'
+import { buttonVariants } from '@/components/ui/button'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
@@ -244,6 +245,9 @@ async function saveFilters(): Promise<void> {
   <div v-else-if="record" class="flex flex-col gap-4">
     <WorkspaceHeader :record="record">
       <template #actions>
+        <RouterLink :to="{ name: 'builder-edit', params: { id: record.id } }" :class="buttonVariants({ variant: 'outline', size: 'sm' })" data-testid="edit-visually">
+          Edit visually
+        </RouterLink>
         <Button variant="outline" size="sm" data-testid="delete-workspace" @click="deleteWorkspace">Delete</Button>
       </template>
     </WorkspaceHeader>
