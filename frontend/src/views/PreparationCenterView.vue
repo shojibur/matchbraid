@@ -7,7 +7,7 @@ import { useApi } from '@/api/inject'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { gameNames } from '@/components/status'
 import { Button } from '@/components/ui/button'
@@ -109,7 +109,10 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader
+    <PageHero
+      image="/assets/matchbraid/match-preparation.webp"
+      position="center 55%"
+      eyebrow="Plan · scout · brief"
       title="Match Preparation"
       description="Create a match-specific session, attach validated workspaces, and prepare a Coach Brief. Unavailable context is stored explicitly, never replaced with an invented catalog."
     />

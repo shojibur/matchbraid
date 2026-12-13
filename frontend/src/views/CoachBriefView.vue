@@ -10,7 +10,7 @@ import {
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -384,7 +384,11 @@ function printBrief(): void {
   </article>
 
   <div v-else-if="session && draft" class="flex flex-col gap-5">
-    <PageHeader
+    <PageHero
+      image="/assets/matchbraid/coach-brief.webp"
+      position="center center"
+      compact
+      eyebrow="Match briefing"
       title="Coach Brief"
       :description="`${session.our_team} vs ${session.opponent} · revision ${session.revision} · saved explicitly`"
     >
@@ -400,7 +404,7 @@ function printBrief(): void {
           {{ saving ? 'Saving…' : 'Save brief' }}
         </Button>
       </template>
-    </PageHeader>
+    </PageHero>
 
     <ErrorState
       v-if="saveError"

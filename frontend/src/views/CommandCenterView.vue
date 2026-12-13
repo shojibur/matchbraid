@@ -8,7 +8,8 @@ import DataQualityIndicator from '@/components/DataQualityIndicator.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
+import HeroBackdrop from '@/components/hero/HeroBackdrop.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { availabilityPresentation, gameNames, validationPresentation } from '@/components/status'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -54,6 +55,12 @@ const modeDescription = computed(() =>
     ? 'Start or resume coaching preparation. Only validated metadata capabilities run, using the owner-attested normalized export.'
     : 'Start or resume coaching preparation. Only implemented capabilities run, and in this mode every result comes from independently authored synthetic data.',
 )
+const heroImage = computed(() =>
+  ui.selectedGame === 'valorant'
+    ? '/assets/matchbraid/valorant-command-center.webp'
+    : '/assets/matchbraid/lol-command-center.webp',
+)
+const heroPosition = computed(() => (ui.selectedGame === 'valorant' ? 'left center' : 'right center'))
 const selectedTool = computed(() => tools.data.value?.find((tool) => tool.tool_id === selectedToolId.value))
 const recentPreparations = computed(() =>
   (preparations.data.value?.items ?? [])
@@ -96,7 +103,10 @@ async function createWorkspace(): Promise<void> {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader
+    <PageHero
+      :image="heroImage"
+      :position="heroPosition"
+      eyebrow="MatchBraid · Game intelligence"
       title="Command Center"
       :description="modeDescription"
     />
@@ -187,35 +197,43 @@ async function createWorkspace(): Promise<void> {
       </div>
     </section>
 
-    <Card data-testid="quick-start">
-      <CardHeader>
-        <CardTitle>Start here</CardTitle>
-        <CardDescription>
-          Explore a completed fictional workflow in a few steps. Every result comes from synthetic
-          fixtures, and AI is optional.
-        </CardDescription>
-      </CardHeader>
-      <CardContent class="flex flex-wrap gap-2">
-        <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-          Build a workspace
-        </RouterLink>
-        <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-          Try Studio prompts
-        </RouterLink>
-        <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-          Run a decision drill
-        </RouterLink>
-        <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-          Open the playbook
-        </RouterLink>
-        <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-          Review preparation and brief
-        </RouterLink>
-      </CardContent>
-    </Card>
+    <HeroBackdrop
+      image="/assets/matchbraid/brand-hero.webp"
+      position="center 55%"
+      compact
+      label="Start here"
+      data-testid="quick-start"
+    >
+      <div class="flex flex-col gap-3 p-5">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Start here</h2>
+          <p class="mt-1 max-w-3xl text-sm text-white/80">
+            Explore a completed fictional workflow in a few steps. Every result comes from synthetic
+            fixtures, and AI is optional.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+            Build a workspace
+          </RouterLink>
+          <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+            Try Studio prompts
+          </RouterLink>
+          <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+            Run a decision drill
+          </RouterLink>
+          <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+            Open the playbook
+          </RouterLink>
+          <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+            Review preparation and brief
+          </RouterLink>
+        </div>
+      </div>
+    </HeroBackdrop>
 
     <div class="grid gap-4 lg:grid-cols-3">
-      <Card>
+      <Card class="game-texture">
         <CardHeader>
           <CardTitle>Runtime</CardTitle>
           <CardDescription>Reported by the running API, not assumed by the interface.</CardDescription>

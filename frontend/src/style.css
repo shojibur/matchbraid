@@ -43,6 +43,41 @@
   color-scheme: dark;
 }
 
+/* Game identities preserve shared MatchBraid tokens while changing atmosphere. */
+[data-game='lol'] {
+  --mb-app: #070b17;
+  --mb-sidebar: #091122;
+  --mb-surface: #0f172a;
+  --mb-elevated: #17243d;
+  --mb-border: #2a3a55;
+  --mb-primary: #c7a45b;
+  --mb-accent: #2dd4bf;
+  --primary-foreground: #08101f;
+  --mb-texture: url('/assets/matchbraid/texture-navy-gold.webp');
+}
+
+[data-game='valorant'] {
+  --mb-app: #0b0c0f;
+  --mb-sidebar: #111318;
+  --mb-surface: #17191f;
+  --mb-elevated: #21252d;
+  --mb-border: #343945;
+  --mb-primary: #d34b5b;
+  --mb-accent: #a8b3c4;
+  --primary-foreground: #ffffff;
+  --mb-texture: url('/assets/matchbraid/texture-charcoal-crimson.webp');
+}
+
+.game-texture {
+  background-image: linear-gradient(
+      color-mix(in srgb, var(--mb-surface) 94%, transparent),
+      color-mix(in srgb, var(--mb-surface) 94%, transparent)
+    ),
+    var(--mb-texture);
+  background-size: cover;
+  background-position: center;
+}
+
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
@@ -96,6 +131,36 @@
   :focus-visible {
     outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='card'],
+  [data-slot='button'],
+  nav a {
+    transition:
+      transform 160ms ease,
+      border-color 160ms ease,
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  [data-slot='card']:hover {
+    border-color: color-mix(in srgb, var(--mb-accent) 45%, var(--mb-border));
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  }
+  nav a:hover {
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

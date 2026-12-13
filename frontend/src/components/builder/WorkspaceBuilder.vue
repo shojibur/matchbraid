@@ -124,6 +124,9 @@ const gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${spec.value.layout.columns}, minmax(0, 1fr))`,
   gridAutoRows: `${spec.value.layout.row_height}px`,
   gap: `${Math.min(spec.value.layout.gap, 16)}px`,
+  backgroundImage:
+    'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
+  backgroundSize: `${100 / spec.value.layout.columns}% ${spec.value.layout.row_height}px`,
 }))
 const filterKindChoices = computed(() => {
   const kinds = Object.keys(filterOptions.value)
@@ -660,10 +663,12 @@ onMounted(() => {
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div class="flex flex-col gap-4">
-        <Card>
+        <Card class="game-texture">
           <CardHeader>
-            <CardTitle>Components</CardTitle>
-            <CardDescription>Add, duplicate, remove, and configure registered components.</CardDescription>
+            <CardTitle>Component palette</CardTitle>
+            <CardDescription>
+              Add, duplicate, remove, and configure registered components. Drag cards to arrange the canvas.
+            </CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-3">
             <p v-if="spec.components.length === 0" class="text-sm text-text-secondary" data-testid="builder-empty">
@@ -892,7 +897,7 @@ onMounted(() => {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card class="overflow-hidden border-brand/30">
           <CardHeader>
             <CardTitle>Visual layout</CardTitle>
             <CardDescription>
@@ -906,7 +911,7 @@ onMounted(() => {
                 :key="component.instance_id"
                 type="button"
                 draggable="true"
-                class="min-h-0 overflow-hidden rounded border bg-elevated p-2 text-left text-xs"
+                class="min-h-0 overflow-hidden rounded-lg border bg-elevated/90 p-2 text-left text-xs shadow-sm transition-colors hover:border-brand"
                 :class="selectedIndex === index ? 'border-brand' : ''"
                 :style="{
                   gridColumn: `${component.position.x + 1} / span ${component.position.w}`,

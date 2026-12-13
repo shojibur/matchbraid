@@ -15,7 +15,7 @@ import {
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -334,14 +334,18 @@ async function unlinkSession(sessionId: string): Promise<void> {
   <LoadingState v-if="status === 'loading'" label="Opening Decision Drills" />
   <ErrorState v-else-if="status === 'error'" title="Decision Drills could not be opened" :error="loadError" :retry="load" />
   <div v-else class="flex flex-col gap-6">
-    <PageHeader
+    <PageHero
+      image="/assets/matchbraid/decision-drills.webp"
+      position="center center"
+      compact
+      eyebrow="Decide · respond · reveal"
       title="Decision Drills"
       description="Coach-led decision review with server-enforced chronological visibility. Responses are recorded before reveal; no automatic grading or counterfactual inference."
     >
       <template #actions>
         <Button size="sm" data-testid="new-drill" @click="newDrill">New drill</Button>
       </template>
-    </PageHeader>
+    </PageHero>
 
     <div class="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
       <Card>

@@ -14,7 +14,7 @@ import {
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import StrategyMapAnnotations from '@/components/playbook/StrategyMapAnnotations.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -280,14 +280,18 @@ async function detachPreparation(sessionId: string): Promise<void> {
   <LoadingState v-if="status === 'loading'" label="Opening Strategy Playbook" />
   <ErrorState v-else-if="status === 'error'" title="The Strategy Playbook could not be opened" :error="loadError" :retry="load" />
   <div v-else class="flex flex-col gap-6">
-    <PageHeader
+    <PageHero
+      image="/assets/matchbraid/strategy-playbook.webp"
+      position="center center"
+      compact
+      eyebrow="Reusable coaching knowledge"
       title="Strategy Playbook"
       description="Persistent, searchable coach-authored strategies with workspaces, evidence snapshots, drills, and spatial annotations."
     >
       <template #actions>
         <Button size="sm" data-testid="new-strategy" @click="newStrategy">New strategy</Button>
       </template>
-    </PageHeader>
+    </PageHero>
 
     <Card>
       <CardContent class="flex flex-wrap items-end gap-2 pt-6">

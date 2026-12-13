@@ -14,7 +14,7 @@ import { useApi } from '@/api/inject'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import { gameNames } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -296,7 +296,12 @@ function workspaceLinked(finding: SavedFinding): boolean {
     :retry="load"
   />
   <div v-else-if="session" class="flex flex-col gap-6">
-    <PageHeader :title="session.title" :description="`${gameNames[session.game] ?? session.game} · ${session.our_team} vs ${session.opponent}`">
+    <PageHero
+      image="/assets/matchbraid/match-preparation.webp"
+      position="center 55%"
+      :eyebrow="`${gameNames[session.game] ?? session.game} · ${session.our_team} vs ${session.opponent}`"
+      :title="session.title"
+    >
       <template #actions>
         <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'ghost', size: 'sm' })">
           All preparation
@@ -309,7 +314,7 @@ function workspaceLinked(finding: SavedFinding): boolean {
           Coach Brief
         </Button>
       </template>
-    </PageHeader>
+    </PageHero>
 
     <ErrorState
       v-if="saveError"

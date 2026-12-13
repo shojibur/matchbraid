@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { Lock } from '@lucide/vue'
 
 import type { Api } from '@/api/client'
 import type { ComponentInstance, DraftScenario, ScenarioPool } from '@/api/client'
@@ -121,6 +122,11 @@ function runComparison(): void {
 
 function selections(teamId: string, action: Action) {
   return (game.value?.selections ?? []).filter((item) => item.team_id === teamId && item.action === action)
+}
+
+function championInitials(championId: string): string {
+  const name = championName(championId)
+  return name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
 }
 
 function teamLabel(teamId: string): string {
@@ -366,12 +372,17 @@ function inspectEvidence(): void {
                 <li
                   v-for="selection in selections(teamId, 'pick')"
                   :key="selection.selection_id"
-                  class="flex items-center justify-between gap-2 text-xs"
+                  class="flex items-center justify-between gap-2 rounded-lg border border-teal-400/30 bg-gradient-to-br from-teal-500/15 to-transparent p-2 text-xs shadow-sm"
                   :data-testid="`draft-selection-${selection.selection_id}`"
                 >
-                  <span>
-                    {{ championName(selection.champion_id) }}
-                    <span class="font-mono text-text-secondary">({{ selection.role ?? 'unassigned' }})</span>
+                  <span class="flex min-w-0 items-center gap-2">
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-teal-400/20 text-xs font-semibold text-teal-200">
+                      {{ championInitials(selection.champion_id) }}
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block truncate font-medium">{{ championName(selection.champion_id) }}</span>
+                      <span class="font-mono text-text-secondary">{{ selection.role ?? 'unassigned' }}</span>
+                    </span>
                   </span>
                   <Button
                     v-if="editable"
@@ -392,10 +403,16 @@ function inspectEvidence(): void {
                 <li
                   v-for="selection in selections(teamId, 'ban')"
                   :key="selection.selection_id"
-                  class="flex items-center justify-between gap-2 text-xs"
+                  class="relative flex items-center justify-between gap-2 rounded-lg border border-red-400/30 bg-red-950/20 p-2 text-xs"
                   :data-testid="`draft-selection-${selection.selection_id}`"
                 >
-                  <span>{{ championName(selection.champion_id) }}</span>
+                  <span class="flex items-center gap-2">
+                    <span class="flex size-8 items-center justify-center rounded-md bg-red-400/10 text-xs font-semibold text-red-200">
+                      {{ championInitials(selection.champion_id) }}
+                    </span>
+                    <span class="text-text-secondary line-through">{{ championName(selection.champion_id) }}</span>
+                    <Lock class="size-3 text-red-300/70" aria-hidden="true" />
+                  </span>
                   <Button
                     v-if="editable"
                     variant="ghost"
@@ -489,7 +506,9 @@ function inspectEvidence(): void {
           <p class="text-xs text-text-secondary">Picks from completed earlier games.</p>
           <ul class="mt-1 flex flex-wrap gap-1">
             <li v-for="championId in gameAvailability?.confirmed_fearless_champion_ids ?? []" :key="championId">
-              <Badge variant="default">{{ championName(championId) }}</Badge>
+              <Badge variant="default">
+                <span class="inline-flex items-center gap-1"><Lock class="size-3" aria-hidden="true" />{{ championName(championId) }}</span>
+              </Badge>
             </li>
           </ul>
           <p v-if="!(gameAvailability?.confirmed_fearless_champion_ids.length)" class="mt-1 text-xs text-text-secondary">None.</p>
@@ -499,7 +518,9 @@ function inspectEvidence(): void {
           <p class="text-xs text-text-secondary">Picks from earlier hypothetical games.</p>
           <ul class="mt-1 flex flex-wrap gap-1">
             <li v-for="championId in gameAvailability?.projected_fearless_champion_ids ?? []" :key="championId">
-              <Badge variant="outline">{{ championName(championId) }}</Badge>
+              <Badge variant="outline">
+                <span class="inline-flex items-center gap-1"><Lock class="size-3" aria-hidden="true" />{{ championName(championId) }}</span>
+              </Badge>
             </li>
           </ul>
           <p v-if="!(gameAvailability?.projected_fearless_champion_ids.length)" class="mt-1 text-xs text-text-secondary">None.</p>

@@ -7,7 +7,7 @@ import { ApiError, type WorkspaceRecord, type WorkspaceSpec } from '@/api/client
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import WorkspaceBuilder from '@/components/builder/WorkspaceBuilder.vue'
 import { useUiStore } from '@/stores/ui'
 
@@ -70,7 +70,10 @@ function onSavedCopy(record: WorkspaceRecord): void {
     :retry="load"
   />
   <div v-else class="flex flex-col gap-6">
-    <PageHeader
+    <PageHero
+      image="/assets/matchbraid/braid-studio.webp"
+      position="center center"
+      eyebrow="Visual composition"
       title="Visual workspace builder"
       :description="
         savedRecord

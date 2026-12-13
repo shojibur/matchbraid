@@ -35,6 +35,7 @@ const selectedRegion = ref<string | null>(props.instance.parameters.region_id ??
 const selectedEvent = ref<SpatialRow | null>(null)
 const density = ref(props.instance.parameters.show_density === true)
 const markerSize = computed(() => props.instance.parameters.marker_size ?? 6)
+const timeline = ref(100)
 
 const result = computed<SpatialResult | null>(() => {
   if (props.state?.status !== 'ready') return null
@@ -48,11 +49,28 @@ const viewBox = computed(() => {
   if (!current) return '0 0 1000 1000'
   return `${offsetX.value} ${offsetY.value} ${current.width / scale.value} ${current.height / scale.value}`
 })
+const totalRows = computed(() => {
+  const current = result.value
+  if (!current) return 0
+  return current.kind === 'val.ability-casts'
+    ? current.rows.length
+    : current.rows.filter((row) => row.x !== null && row.y !== null).length
+})
 const markerRows = computed<SpatialRow[]>(() => {
   const current = result.value
   if (!current) return []
-  if (current.kind === 'val.ability-casts') return current.rows
-  return current.rows.filter((row) => row.x !== null && row.y !== null)
+  const rows =
+    current.kind === 'val.ability-casts'
+      ? current.rows
+      : current.rows.filter((row) => row.x !== null && row.y !== null)
+  const ordered = [...rows].sort(
+    (a, b) =>
+      a.game_id.localeCompare(b.game_id) ||
+      a.round_id.localeCompare(b.round_id) ||
+      a.event_id.localeCompare(b.event_id),
+  )
+  const limit = Math.ceil((ordered.length * timeline.value) / 100)
+  return ordered.slice(0, limit)
 })
 const maxDensity = computed(() => {
   if (result.value?.kind !== 'val.ability-casts') return 1
@@ -88,7 +106,31 @@ const visibleRows = computed(() => {
 const visibleDensity = computed(() => {
   if (result.value?.kind !== 'val.ability-casts') return []
   const region = geometry.value?.regions.find((item) => item.region_id === selectedRegion.value)
-  const cells = result.value.density_cells
+  const width = geometry.value?.width ?? 0
+  const height = geometry.value?.height ?? 0
+  if (!width || !height) return []
+  const bins = Math.max(4, Math.min(20, props.instance.parameters.density_bins ?? 10))
+  const counts = new Map<string, { x: number; y: number; w: number; h: number; count: number; group: 'primary' | 'comparison' }>()
+  for (const row of visibleRows.value) {
+    if (row.x === null || row.y === null) continue
+    const column = Math.min(bins - 1, Math.max(0, Math.floor((row.x / width) * bins)))
+    const rowIndex = Math.min(bins - 1, Math.max(0, Math.floor((row.y / height) * bins)))
+    const group = 'group' in row && row.group === 'comparison' ? 'comparison' : 'primary'
+    const key = `${group}:${column}:${rowIndex}`
+    const existing = counts.get(key)
+    if (existing) existing.count += 1
+    else {
+      counts.set(key, {
+        x: (column * width) / bins,
+        y: (rowIndex * height) / bins,
+        w: width / bins,
+        h: height / bins,
+        count: 1,
+        group,
+      })
+    }
+  }
+  const cells = [...counts.values()]
   if (!region) return cells
   return cells.filter((cell) =>
     pointInPolygon(cell.x + cell.w / 2, cell.y + cell.h / 2, region.polygon),
@@ -208,6 +250,24 @@ function inspect(): void {
             <Button v-if="selectedRegion" variant="ghost" size="sm" @click="selectedRegion = null">
               Clear region
             </Button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label for="spatial-timeline" class="font-medium">Event timeline</label>
+            <input
+              id="spatial-timeline"
+              v-model.number="timeline"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              class="min-w-40 flex-1"
+              :aria-label="`Show first ${timeline}% of events`"
+              data-testid="spatial-timeline"
+            />
+            <span class="font-mono text-text-secondary">
+              {{ visibleRows.length }} / {{ totalRows }} events
+            </span>
+            <Button variant="ghost" size="sm" @click="timeline = 100">All events</Button>
           </div>
           <p class="text-xs text-text-secondary" data-testid="spatial-legend">
             <template v-if="isAbility">

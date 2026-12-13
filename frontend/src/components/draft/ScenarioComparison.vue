@@ -63,7 +63,7 @@ const list = (ids: string[]) => (ids.length > 0 ? ids.map(label).join(', ') : 'N
       <section
         v-for="game in comparison.games"
         :key="game.game_number"
-        class="flex flex-col gap-3 rounded-md border p-3"
+        class="flex flex-col gap-3 rounded-xl border bg-gradient-to-br from-white/[0.05] to-transparent p-4 shadow-sm"
         :data-testid="`comparison-game-${game.game_number}`"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">

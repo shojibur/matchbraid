@@ -3,12 +3,14 @@ import { ClipboardList, House, LibraryBig, Sparkles, SquarePen } from '@lucide/v
 import { computed } from 'vue'
 
 import { useConnectionStore } from '@/stores/connection'
+import { useUiStore } from '@/stores/ui'
 
 import type { NavigationItem } from './navigation'
 import SidebarNavigation from './SidebarNavigation.vue'
 import StatusIndicator from './StatusIndicator.vue'
 
 const connection = useConnectionStore()
+const ui = useUiStore()
 
 const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
@@ -39,7 +41,7 @@ const modeBanner = computed(() =>
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col bg-app text-text lg:flex-row">
+  <div :data-game="ui.selectedGame" class="flex min-h-screen flex-col bg-app text-text lg:flex-row">
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-elevated focus:px-3 focus:py-2"

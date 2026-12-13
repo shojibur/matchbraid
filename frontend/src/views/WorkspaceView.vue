@@ -20,6 +20,7 @@ import StatusIndicator from '@/components/StatusIndicator.vue'
 import { validationPresentation } from '@/components/status'
 import { buttonVariants } from '@/components/ui/button'
 import { Button } from '@/components/ui/button'
+import HeroBackdrop from '@/components/hero/HeroBackdrop.vue'
 import { Textarea } from '@/components/ui/textarea'
 import WorkspaceHeader from '@/components/WorkspaceHeader.vue'
 import WorkspaceCanvas from '@/renderer/WorkspaceCanvas.vue'
@@ -207,6 +208,20 @@ const hasDraftScenario = computed(
 )
 
 const hasQueries = computed(() => queries.executable.value.length > 0)
+const workspaceHeroImage = computed(() => {
+  if (record.value?.spec.workspace.game === 'valorant') {
+    return '/assets/matchbraid/valorant-command-center.webp'
+  }
+  if (record.value?.spec.components.some((component) => component.component_id === 'draft.selection-board')) {
+    return '/assets/matchbraid/fearless-draft.webp'
+  }
+  return '/assets/matchbraid/lol-command-center.webp'
+})
+const workspaceHeroPosition = computed(() => {
+  if (record.value?.spec.workspace.game === 'valorant') return 'left center'
+  if (workspaceHeroImage.value.endsWith('fearless-draft.webp')) return 'center 45%'
+  return 'right center'
+})
 const preparationId = computed(() => {
   const value = route.query.preparation
   return typeof value === 'string' ? value : null
@@ -243,14 +258,18 @@ async function saveFilters(): Promise<void> {
     :retry="load"
   />
   <div v-else-if="record" class="flex flex-col gap-4">
-    <WorkspaceHeader :record="record">
-      <template #actions>
-        <RouterLink :to="{ name: 'builder-edit', params: { id: record.id } }" :class="buttonVariants({ variant: 'outline', size: 'sm' })" data-testid="edit-visually">
-          Edit visually
-        </RouterLink>
-        <Button variant="outline" size="sm" data-testid="delete-workspace" @click="deleteWorkspace">Delete</Button>
-      </template>
-    </WorkspaceHeader>
+    <HeroBackdrop :image="workspaceHeroImage" :position="workspaceHeroPosition" compact>
+      <div class="p-4 md:p-5">
+        <WorkspaceHeader :record="record">
+          <template #actions>
+            <RouterLink :to="{ name: 'builder-edit', params: { id: record.id } }" :class="buttonVariants({ variant: 'outline', size: 'sm' })" data-testid="edit-visually">
+              Edit visually
+            </RouterLink>
+            <Button variant="outline" size="sm" data-testid="delete-workspace" @click="deleteWorkspace">Delete</Button>
+          </template>
+        </WorkspaceHeader>
+      </div>
+    </HeroBackdrop>
 
     <div role="tablist" aria-label="Workspace views" class="flex gap-2">
       <Button

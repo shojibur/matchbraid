@@ -12,7 +12,7 @@ import {
 } from '@/api/client'
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
-import PageHeader from '@/components/PageHeader.vue'
+import PageHero from '@/components/hero/PageHero.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -214,7 +214,10 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <PageHeader
+    <PageHero
+      image="/assets/matchbraid/braid-studio.webp"
+      position="center center"
+      eyebrow="AI-assisted or manual"
       title="Braid Studio"
       description="Describe a coaching workspace. The server compiles a typed proposal from registered capabilities, validates it, and saves only when you explicitly choose."
     />
