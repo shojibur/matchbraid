@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Team Champion Pool Overlap",
+    "description": "Compare observed champion pools for two teams, including shared and exclusive champions and deterministic overlap in synthetic games.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-LOL-001",
+      "CAP-LOL-009"
+    ],
+    "metrics": [
+      "lol.champion-pool.overlap.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "overlap-table",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "lol.champion-pool.overlap.v1",
+      "parameters": {
+        "sort": "label_asc",
+        "show_sample_status": true
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 12
+      },
+      "required_capabilities": [
+        "CAP-LOL-001",
+        "CAP-LOL-009"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "verified_derived_calculation",
+          "historical_association",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "team",
+      "kind": "team",
+      "label": "Team",
+      "default": "syn-aurora",
+      "component_scope": [
+        "overlap-table"
+      ]
+    },
+    {
+      "filter_id": "comparison-team",
+      "kind": "comparison_team",
+      "label": "Comparison team",
+      "default": "syn-basalt",
+      "component_scope": [
+        "overlap-table"
+      ]
+    },
+    {
+      "filter_id": "patch",
+      "kind": "patch",
+      "label": "Patch",
+      "default": null,
+      "component_scope": [
+        "overlap-table"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "team-filter",
+      "source_filter_id": "team",
+      "event": "filter.changed",
+      "targets": [
+        "overlap-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "comparison-team-filter",
+      "source_filter_id": "comparison-team",
+      "event": "filter.changed",
+      "targets": [
+        "overlap-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "patch-filter",
+      "source_filter_id": "patch",
+      "event": "filter.changed",
+      "targets": [
+        "overlap-table"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}

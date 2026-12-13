@@ -315,6 +315,186 @@
         "title": "ChampionCount",
         "type": "object"
       },
+      "ChampionPatchChangeRow": {
+        "properties": {
+          "champion_id": {
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "champion_name": {
+            "title": "Champion Name",
+            "type": "string"
+          },
+          "comparison_count": {
+            "title": "Comparison Count",
+            "type": "integer"
+          },
+          "current_count": {
+            "title": "Current Count",
+            "type": "integer"
+          },
+          "delta": {
+            "title": "Delta",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "usage_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Change"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "champion_id",
+          "champion_name",
+          "current_count",
+          "comparison_count",
+          "delta",
+          "usage_change"
+        ],
+        "title": "ChampionPatchChangeRow",
+        "type": "object"
+      },
+      "ChampionPoolOverlapResult": {
+        "properties": {
+          "comparison_champion_count": {
+            "title": "Comparison Champion Count",
+            "type": "integer"
+          },
+          "comparison_exclusive_count": {
+            "title": "Comparison Exclusive Count",
+            "type": "integer"
+          },
+          "comparison_label": {
+            "title": "Comparison Label",
+            "type": "string"
+          },
+          "kind": {
+            "const": "lol.champion-pool.overlap",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "team",
+              "player"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "overlap_coefficient": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Coefficient"
+          },
+          "primary_champion_count": {
+            "title": "Primary Champion Count",
+            "type": "integer"
+          },
+          "primary_exclusive_count": {
+            "title": "Primary Exclusive Count",
+            "type": "integer"
+          },
+          "primary_label": {
+            "title": "Primary Label",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ChampionPoolOverlapRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          },
+          "shared_champion_count": {
+            "title": "Shared Champion Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "mode",
+          "primary_label",
+          "comparison_label",
+          "rows",
+          "primary_champion_count",
+          "comparison_champion_count",
+          "shared_champion_count",
+          "primary_exclusive_count",
+          "comparison_exclusive_count",
+          "overlap_coefficient",
+          "sample"
+        ],
+        "title": "ChampionPoolOverlapResult",
+        "type": "object"
+      },
+      "ChampionPoolOverlapRow": {
+        "properties": {
+          "champion_id": {
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "champion_name": {
+            "title": "Champion Name",
+            "type": "string"
+          },
+          "comparison_observed_game_count": {
+            "title": "Comparison Observed Game Count",
+            "type": "integer"
+          },
+          "in_comparison": {
+            "title": "In Comparison",
+            "type": "boolean"
+          },
+          "in_primary": {
+            "title": "In Primary",
+            "type": "boolean"
+          },
+          "primary_observed_game_count": {
+            "title": "Primary Observed Game Count",
+            "type": "integer"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "champion_id",
+          "champion_name",
+          "primary_observed_game_count",
+          "comparison_observed_game_count",
+          "in_primary",
+          "in_comparison",
+          "shared"
+        ],
+        "title": "ChampionPoolOverlapRow",
+        "type": "object"
+      },
       "ChampionUsageResult": {
         "properties": {
           "kind": {
@@ -749,6 +929,172 @@
           "executable"
         ],
         "title": "ComponentState",
+        "type": "object"
+      },
+      "CompositionPairRow": {
+        "properties": {
+          "champion_a_id": {
+            "title": "Champion A Id",
+            "type": "string"
+          },
+          "champion_a_name": {
+            "title": "Champion A Name",
+            "type": "string"
+          },
+          "champion_b_id": {
+            "title": "Champion B Id",
+            "type": "string"
+          },
+          "champion_b_name": {
+            "title": "Champion B Name",
+            "type": "string"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "observed_game_count": {
+            "title": "Observed Game Count",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "champion_a_id",
+          "champion_a_name",
+          "champion_b_id",
+          "champion_b_name",
+          "observed_game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "CompositionPairRow",
+        "type": "object"
+      },
+      "CompositionPatchChangeRow": {
+        "properties": {
+          "champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champion Ids",
+            "type": "array"
+          },
+          "champion_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champion Names",
+            "type": "array"
+          },
+          "comparison_count": {
+            "title": "Comparison Count",
+            "type": "integer"
+          },
+          "current_count": {
+            "title": "Current Count",
+            "type": "integer"
+          },
+          "delta": {
+            "title": "Delta",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "champion_ids",
+          "champion_names",
+          "current_count",
+          "comparison_count",
+          "delta"
+        ],
+        "title": "CompositionPatchChangeRow",
+        "type": "object"
+      },
+      "CompositionRow": {
+        "properties": {
+          "champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champion Ids",
+            "type": "array"
+          },
+          "champion_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champion Names",
+            "type": "array"
+          },
+          "composition_id": {
+            "title": "Composition Id",
+            "type": "string"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "observed_game_count": {
+            "title": "Observed Game Count",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "composition_id",
+          "team_id",
+          "team_name",
+          "champion_ids",
+          "champion_names",
+          "observed_game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "CompositionRow",
         "type": "object"
       },
       "DataRequirements": {
@@ -2685,6 +3031,94 @@
         "title": "ModeStatus",
         "type": "object"
       },
+      "OpponentPerformanceResult": {
+        "properties": {
+          "kind": {
+            "const": "lol.opponent.performance",
+            "title": "Kind",
+            "type": "string"
+          },
+          "patch_rows": {
+            "items": {
+              "$ref": "#/components/schemas/PatchPerformanceRow"
+            },
+            "title": "Patch Rows",
+            "type": "array"
+          },
+          "recent_games": {
+            "items": {
+              "$ref": "#/components/schemas/RecentGameRow"
+            },
+            "title": "Recent Games",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OpponentPerformanceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          },
+          "trend_rows": {
+            "items": {
+              "$ref": "#/components/schemas/TrendRow"
+            },
+            "title": "Trend Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "patch_rows",
+          "recent_games",
+          "trend_rows",
+          "sample"
+        ],
+        "title": "OpponentPerformanceResult",
+        "type": "object"
+      },
+      "OpponentPerformanceRow": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "opponent_id": {
+            "title": "Opponent Id",
+            "type": "string"
+          },
+          "opponent_name": {
+            "title": "Opponent Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opponent_id",
+          "opponent_name",
+          "game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "OpponentPerformanceRow",
+        "type": "object"
+      },
       "Origin": {
         "additionalProperties": false,
         "properties": {
@@ -2742,6 +3176,357 @@
           "text"
         ],
         "title": "OutstandingQuestion",
+        "type": "object"
+      },
+      "PatchIntelligenceResult": {
+        "properties": {
+          "comparison_patch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Patch"
+          },
+          "composition_changes": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionPatchChangeRow"
+            },
+            "title": "Composition Changes",
+            "type": "array"
+          },
+          "current_patch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Patch"
+          },
+          "kind": {
+            "const": "lol.patch.intelligence",
+            "title": "Kind",
+            "type": "string"
+          },
+          "performance_changes": {
+            "items": {
+              "$ref": "#/components/schemas/PerformancePatchChangeRow"
+            },
+            "title": "Performance Changes",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ChampionPatchChangeRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          },
+          "team_pool_changes": {
+            "items": {
+              "$ref": "#/components/schemas/TeamPoolPatchChangeRow"
+            },
+            "title": "Team Pool Changes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "current_patch",
+          "comparison_patch",
+          "rows",
+          "team_pool_changes",
+          "composition_changes",
+          "performance_changes",
+          "sample"
+        ],
+        "title": "PatchIntelligenceResult",
+        "type": "object"
+      },
+      "PatchPerformanceRow": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "opponent_id": {
+            "title": "Opponent Id",
+            "type": "string"
+          },
+          "opponent_name": {
+            "title": "Opponent Name",
+            "type": "string"
+          },
+          "patch": {
+            "title": "Patch",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opponent_id",
+          "opponent_name",
+          "patch",
+          "game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "PatchPerformanceRow",
+        "type": "object"
+      },
+      "PerformancePatchChangeRow": {
+        "properties": {
+          "comparison_game_count": {
+            "title": "Comparison Game Count",
+            "type": "integer"
+          },
+          "comparison_losses": {
+            "title": "Comparison Losses",
+            "type": "integer"
+          },
+          "comparison_win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Win Rate"
+          },
+          "comparison_wins": {
+            "title": "Comparison Wins",
+            "type": "integer"
+          },
+          "current_game_count": {
+            "title": "Current Game Count",
+            "type": "integer"
+          },
+          "current_losses": {
+            "title": "Current Losses",
+            "type": "integer"
+          },
+          "current_win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Win Rate"
+          },
+          "current_wins": {
+            "title": "Current Wins",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "win_rate_delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate Delta"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "current_game_count",
+          "current_wins",
+          "current_losses",
+          "current_win_rate",
+          "comparison_game_count",
+          "comparison_wins",
+          "comparison_losses",
+          "comparison_win_rate",
+          "win_rate_delta"
+        ],
+        "title": "PerformancePatchChangeRow",
+        "type": "object"
+      },
+      "PlayerChampionPoolResult": {
+        "properties": {
+          "kind": {
+            "const": "lol.player.champion-pool",
+            "title": "Kind",
+            "type": "string"
+          },
+          "overlap_coefficient": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap Coefficient"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerPoolSummary"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerChampionPoolRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          },
+          "shared_champion_count": {
+            "title": "Shared Champion Count",
+            "type": "integer"
+          },
+          "shared_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared Champion Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "players",
+          "shared_champion_ids",
+          "shared_champion_count",
+          "overlap_coefficient",
+          "sample"
+        ],
+        "title": "PlayerChampionPoolResult",
+        "type": "object"
+      },
+      "PlayerChampionPoolRow": {
+        "properties": {
+          "champion_id": {
+            "title": "Champion Id",
+            "type": "string"
+          },
+          "champion_name": {
+            "title": "Champion Name",
+            "type": "string"
+          },
+          "observed_game_count": {
+            "title": "Observed Game Count",
+            "type": "integer"
+          },
+          "player_game_count": {
+            "title": "Player Game Count",
+            "type": "integer"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "usage_frequency": {
+            "title": "Usage Frequency",
+            "type": "number"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "player_id",
+          "player_name",
+          "champion_id",
+          "champion_name",
+          "observed_game_count",
+          "player_game_count",
+          "usage_frequency"
+        ],
+        "title": "PlayerChampionPoolRow",
+        "type": "object"
+      },
+      "PlayerPoolSummary": {
+        "properties": {
+          "distinct_champion_count": {
+            "title": "Distinct Champion Count",
+            "type": "integer"
+          },
+          "observed_game_count": {
+            "title": "Observed Game Count",
+            "type": "integer"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "player_id",
+          "player_name",
+          "observed_game_count",
+          "distinct_champion_count"
+        ],
+        "title": "PlayerPoolSummary",
         "type": "object"
       },
       "PoolAvailabilityModel": {
@@ -3493,6 +4278,24 @@
               },
               {
                 "$ref": "#/components/schemas/ChampionUsageResult"
+              },
+              {
+                "$ref": "#/components/schemas/PlayerChampionPoolResult"
+              },
+              {
+                "$ref": "#/components/schemas/TeamCompositionsResult"
+              },
+              {
+                "$ref": "#/components/schemas/OpponentPerformanceResult"
+              },
+              {
+                "$ref": "#/components/schemas/SidePerformanceResult"
+              },
+              {
+                "$ref": "#/components/schemas/PatchIntelligenceResult"
+              },
+              {
+                "$ref": "#/components/schemas/ChampionPoolOverlapResult"
               }
             ],
             "title": "Result"
@@ -3566,6 +4369,58 @@
           "migration_revision"
         ],
         "title": "ReadinessStatus",
+        "type": "object"
+      },
+      "RecentGameRow": {
+        "properties": {
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "opponent_id": {
+            "title": "Opponent Id",
+            "type": "string"
+          },
+          "opponent_name": {
+            "title": "Opponent Name",
+            "type": "string"
+          },
+          "patch": {
+            "title": "Patch",
+            "type": "string"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "win",
+              "loss"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "blue",
+              "red",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "played_on",
+          "patch",
+          "opponent_id",
+          "opponent_name",
+          "side",
+          "result"
+        ],
+        "title": "RecentGameRow",
         "type": "object"
       },
       "RemoveSelectionCommand": {
@@ -4752,6 +5607,92 @@
         "title": "SharedFilter",
         "type": "object"
       },
+      "SidePerformanceResult": {
+        "properties": {
+          "kind": {
+            "const": "lol.side.performance",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SidePerformanceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          },
+          "unassigned_game_count": {
+            "title": "Unassigned Game Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "unassigned_game_count",
+          "sample"
+        ],
+        "title": "SidePerformanceResult",
+        "type": "object"
+      },
+      "SidePerformanceRow": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "blue",
+              "red",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "side",
+          "game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "SidePerformanceRow",
+        "type": "object"
+      },
       "SourceReference": {
         "properties": {
           "exclusion_reason": {
@@ -5218,6 +6159,167 @@
           "observed_game_count"
         ],
         "title": "TeamChampionUsageRow",
+        "type": "object"
+      },
+      "TeamCompositionsResult": {
+        "properties": {
+          "kind": {
+            "const": "lol.team.compositions",
+            "title": "Kind",
+            "type": "string"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionPairRow"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/UsageSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "pairs",
+          "sample"
+        ],
+        "title": "TeamCompositionsResult",
+        "type": "object"
+      },
+      "TeamPoolPatchChangeRow": {
+        "properties": {
+          "added_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added Champion Ids",
+            "type": "array"
+          },
+          "added_champion_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added Champion Names",
+            "type": "array"
+          },
+          "comparison_distinct_champions": {
+            "title": "Comparison Distinct Champions",
+            "type": "integer"
+          },
+          "comparison_observed_games": {
+            "title": "Comparison Observed Games",
+            "type": "integer"
+          },
+          "current_distinct_champions": {
+            "title": "Current Distinct Champions",
+            "type": "integer"
+          },
+          "current_observed_games": {
+            "title": "Current Observed Games",
+            "type": "integer"
+          },
+          "removed_champion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Champion Ids",
+            "type": "array"
+          },
+          "removed_champion_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Champion Names",
+            "type": "array"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "current_distinct_champions",
+          "comparison_distinct_champions",
+          "added_champion_ids",
+          "added_champion_names",
+          "removed_champion_ids",
+          "removed_champion_names",
+          "current_observed_games",
+          "comparison_observed_games"
+        ],
+        "title": "TeamPoolPatchChangeRow",
+        "type": "object"
+      },
+      "TrendRow": {
+        "properties": {
+          "cumulative_losses": {
+            "title": "Cumulative Losses",
+            "type": "integer"
+          },
+          "cumulative_win_rate": {
+            "title": "Cumulative Win Rate",
+            "type": "number"
+          },
+          "cumulative_wins": {
+            "title": "Cumulative Wins",
+            "type": "integer"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "opponent_id": {
+            "title": "Opponent Id",
+            "type": "string"
+          },
+          "opponent_name": {
+            "title": "Opponent Name",
+            "type": "string"
+          },
+          "patch": {
+            "title": "Patch",
+            "type": "string"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "win",
+              "loss"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "played_on",
+          "patch",
+          "opponent_id",
+          "opponent_name",
+          "result",
+          "cumulative_wins",
+          "cumulative_losses",
+          "cumulative_win_rate"
+        ],
+        "title": "TrendRow",
         "type": "object"
       },
       "UsageExclusionCount": {

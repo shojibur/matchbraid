@@ -23,6 +23,7 @@ defineSlots<{ default(props: { result: QueryResult }): unknown }>()
 
 type UsageResult = Extract<QueryResult['result'], { kind: 'lol.metadata.observed-champion-usage' }>
 type DraftResult = Extract<QueryResult['result'], { kind: 'lol.draft.observed-counts' }>
+type SideResult = Extract<QueryResult['result'], { kind: 'lol.side.performance' }>
 
 const result = computed<QueryResult | null>(() => (props.state?.status === 'ready' ? props.state.result : null))
 const sample = computed(() => result.value?.result.sample ?? null)
@@ -45,9 +46,17 @@ function dataMode(value: QueryResult): string {
 }
 
 function noMatchDescription(value: QueryResult): string {
-  return value.result.kind === 'lol.metadata.observed-champion-usage'
-    ? 'Eligible games exist, but none contain a roster observation for the selected filters.'
-    : 'Eligible games exist, but none contain an action of the selected type.'
+  if (value.result.kind === 'lol.metadata.observed-champion-usage') {
+    return 'Eligible games exist, but none contain a roster observation for the selected filters.'
+  }
+  if (value.result.kind === 'lol.draft.observed-counts') {
+    return 'Eligible games exist, but none contain an action of the selected type.'
+  }
+  return 'Eligible games exist, but no scouting observations match the selected filters.'
+}
+
+function sideResult(value: QueryResult): SideResult {
+  return value.result as SideResult
 }
 
 function saveFinding(): void {
@@ -87,9 +96,15 @@ function saveFinding(): void {
           <template v-if="result.result.kind === 'lol.metadata.observed-champion-usage'">
             · {{ usageSample(result).counted_roster_observations }} roster observations counted
           </template>
-          <template v-else>
+          <template v-else-if="result.result.kind === 'lol.draft.observed-counts'">
             · {{ draftSample(result).counted_pick_actions }} picks and
             {{ draftSample(result).counted_ban_actions }} bans counted
+          </template>
+          <template v-else-if="result.result.kind === 'lol.side.performance'">
+            · {{ sideResult(result).unassigned_game_count }} games with unresolved side assignments
+          </template>
+          <template v-else>
+            · {{ result.result.rows.length }} result rows
           </template>
         </p>
         <div class="flex shrink-0 gap-2">

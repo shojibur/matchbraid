@@ -26,12 +26,19 @@ def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_
         **{key: item.availability for key, item in registry.metrics.items()},
         **{key: item.availability for key, item in registry.components.items()},
     }
-    assert len(entries) == 52
+    assert len(entries) == 58
     assert {key for key, availability in entries.items() if availability.synthetic == "available"} == {
         "CAP-LOL-001",
+        "CAP-LOL-002",
         "CAP-LOL-003",
         "CAP-LOL-004",
         "CAP-LOL-006",
+        "CAP-LOL-007",
+        "CAP-LOL-009",
+        "CAP-LOL-010",
+        "CAP-LOL-011",
+        "CAP-LOL-012",
+        "CAP-LOL-013",
         "CAP-LOL-022",
         "CAP-RULE-001",
         "CAP-RULE-002",
@@ -41,6 +48,12 @@ def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_
         "CAP-RULE-007",
         "lol.draft.observed-counts.v1",
         "lol.metadata.observed-champion-usage.v1",
+        "lol.player.champion-pool.v1",
+        "lol.team.compositions.v1",
+        "lol.opponent.performance.v1",
+        "lol.side.performance.v1",
+        "lol.patch.intelligence.v1",
+        "lol.champion-pool.overlap.v1",
         "chart.distribution",
         "table.data",
         "draft.selection-board",

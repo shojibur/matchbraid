@@ -22,15 +22,35 @@ export interface FindingCapture {
   verified: boolean
 }
 
+function queryTitle(result: QueryResult): string {
+  switch (result.result.kind) {
+    case 'lol.metadata.observed-champion-usage':
+      return 'Observed champion usage'
+    case 'lol.draft.observed-counts':
+      return 'Observed pick and ban counts'
+    case 'lol.player.champion-pool':
+      return 'Player champion pool'
+    case 'lol.team.compositions':
+      return 'Observed team compositions'
+    case 'lol.opponent.performance':
+      return 'Opponent performance'
+    case 'lol.side.performance':
+      return 'Side performance'
+    case 'lol.patch.intelligence':
+      return 'Patch intelligence'
+    case 'lol.champion-pool.overlap':
+      return 'Champion pool overlap'
+  }
+}
+
 export function captureFromQueryResult(result: QueryResult, instanceId?: string): FindingCapture {
-  const usage = result.result.kind === 'lol.metadata.observed-champion-usage'
   return {
     kind: 'analytical',
     origin: 'query',
     evidenceRef: result.evidence_ref,
     workspaceId: result.workspace_id,
     instanceId: instanceId ?? result.instance_id,
-    title: usage ? 'Observed champion usage' : 'Observed pick and ban counts',
+    title: queryTitle(result),
     classification: result.evidence_classification,
     contextLabel: `${result.metric_id} · workspace revision ${result.revision}`,
     verified: true,

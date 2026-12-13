@@ -148,7 +148,7 @@ def test_games_and_dataset_status_report_only_the_implemented_synthetic_dataset(
     # One metric works, so LoL is partial, not ready; VALORANT has no dataset at all.
     assert statuses["lol"]["status"] == "partial"
     assert statuses["lol"]["dataset_version"] == "synthetic-lol-draft-v1"
-    assert statuses["lol"]["capability_coverage"]["available"] == 11
+    assert statuses["lol"]["capability_coverage"]["available"] == 18
     assert statuses["valorant"]["status"] == "not_configured"
     assert statuses["valorant"]["dataset_version"] is None
     assert statuses["valorant"]["capability_coverage"]["available"] == 0
@@ -163,9 +163,16 @@ def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> 
     available = {item["capability_id"] for item in capabilities if item["availability"]["synthetic"] == "available"}
     assert available == {
         "CAP-LOL-001",
+        "CAP-LOL-002",
         "CAP-LOL-003",
         "CAP-LOL-004",
         "CAP-LOL-006",
+        "CAP-LOL-007",
+        "CAP-LOL-009",
+        "CAP-LOL-010",
+        "CAP-LOL-011",
+        "CAP-LOL-012",
+        "CAP-LOL-013",
         "CAP-LOL-022",
         "CAP-RULE-001",
         "CAP-RULE-002",
@@ -182,12 +189,24 @@ def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> 
     assert {item["metric_id"] for item in metrics} == {
         "lol.draft.observed-counts.v1",
         "lol.metadata.observed-champion-usage.v1",
+        "lol.player.champion-pool.v1",
+        "lol.team.compositions.v1",
+        "lol.opponent.performance.v1",
+        "lol.side.performance.v1",
+        "lol.patch.intelligence.v1",
+        "lol.champion-pool.overlap.v1",
         "val.map.outcome-counts.v1",
     }
     synthetic = {item["metric_id"]: item["availability"]["synthetic"] for item in metrics}
     assert synthetic == {
         "lol.draft.observed-counts.v1": "available",
         "lol.metadata.observed-champion-usage.v1": "available",
+        "lol.player.champion-pool.v1": "available",
+        "lol.team.compositions.v1": "available",
+        "lol.opponent.performance.v1": "available",
+        "lol.side.performance.v1": "available",
+        "lol.patch.intelligence.v1": "available",
+        "lol.champion-pool.overlap.v1": "available",
         "val.map.outcome-counts.v1": "unavailable",
     }
     assert all(item["availability"]["grid"] == "unverified" for item in metrics)
@@ -211,6 +230,13 @@ def test_predefined_tools_use_the_shared_contract(client: TestClient) -> None:
         "lol-opponent-pick-ban-explorer": "ready",
         "fearless-draft-lab": "ready",
         "lol-metadata-usage-explorer": "ready",
+        "lol-player-champion-pool": "ready",
+        "lol-team-compositions": "ready",
+        "lol-opponent-performance": "ready",
+        "lol-side-performance": "ready",
+        "lol-patch-intelligence": "ready",
+        "lol-champion-pool-overlap": "ready",
+        "lol-player-pool-overlap": "ready",
         "valorant-map-performance-review": "unavailable",
     }
     assert {tool["tool_id"]: tool["validation_status"] for tool in tools} == expected

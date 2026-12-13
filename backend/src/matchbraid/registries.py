@@ -52,9 +52,16 @@ _SYNTHETIC_ONLY = Availability(
 _SYNTHETIC_CAPABILITIES = frozenset(
     {
         "CAP-LOL-001",
+        "CAP-LOL-002",
         "CAP-LOL-003",
         "CAP-LOL-004",
         "CAP-LOL-006",
+        "CAP-LOL-007",
+        "CAP-LOL-009",
+        "CAP-LOL-010",
+        "CAP-LOL-011",
+        "CAP-LOL-012",
+        "CAP-LOL-013",
         "CAP-LOL-022",
         "CAP-RULE-001",
         "CAP-RULE-002",
@@ -67,9 +74,9 @@ _SYNTHETIC_CAPABILITIES = frozenset(
 
 # The only capabilities a validated metadata-only dataset may activate. These are roster/metadata
 # facts, not event-derived picks, bans, sequencing, or outcomes.
-_METADATA_CAPABILITIES = frozenset({"CAP-LOL-001", "CAP-LOL-022"})
+_METADATA_CAPABILITIES = frozenset({"CAP-LOL-001", "CAP-LOL-010", "CAP-LOL-022"})
 _METADATA_COMPONENTS = frozenset({"chart.distribution", "table.data"})
-_METADATA_METRICS = frozenset({"lol.metadata.observed-champion-usage.v1"})
+METADATA_METRICS = frozenset({"lol.metadata.observed-champion-usage.v1", "lol.side.performance.v1"})
 
 DatasetState = Literal["not_configured", "not_authorized", "processing", "partial", "ready", "error"]
 
@@ -298,6 +305,7 @@ def _capability(capability_id: str, game: GameId, name: str, support: SourceSupp
 _HISTORICAL_EVIDENCE: tuple[EvidenceClassification, ...] = (
     "directly_observed_event",
     "verified_derived_calculation",
+    "historical_association",
     "insufficient_evidence",
 )
 _RULE_EVIDENCE: tuple[EvidenceClassification, ...] = (
@@ -403,6 +411,96 @@ def default_registry() -> Registry:
                 availability=_SYNTHETIC_ONLY,
             ),
             Metric(
+                metric_id="lol.player.champion-pool.v1",
+                version=1,
+                game="lol",
+                name="Player champion pool",
+                description=(
+                    "Observed champion assignments per player, with usage frequency and champion diversity. "
+                    "No role or proficiency inference."
+                ),
+                required_capabilities=("CAP-LOL-001", "CAP-LOL-007"),
+                filter_kinds=("team", "patch", "player", "comparison_player"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="lol.team.compositions.v1",
+                version=1,
+                game="lol",
+                name="Observed team compositions",
+                description=(
+                    "Frequent five-champion compositions and champion-pair co-occurrence with historical "
+                    "outcomes; observed association, not causal synergy."
+                ),
+                required_capabilities=("CAP-LOL-001", "CAP-LOL-002", "CAP-LOL-013"),
+                filter_kinds=("team", "opponent", "patch"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="lol.opponent.performance.v1",
+                version=1,
+                game="lol",
+                name="Opponent performance",
+                description=(
+                    "Historical wins, losses, explicit win-rate denominators, opponent/patch splits, recent "
+                    "games, and chronological trends."
+                ),
+                required_capabilities=("CAP-LOL-001", "CAP-LOL-002", "CAP-LOL-011"),
+                filter_kinds=("team", "opponent", "patch"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="lol.side.performance.v1",
+                version=1,
+                game="lol",
+                name="Side performance",
+                description=(
+                    "Blue-side and red-side game counts, wins, losses, and win rates, with unresolved side "
+                    "assignments reported explicitly."
+                ),
+                required_capabilities=("CAP-LOL-001", "CAP-LOL-010", "CAP-LOL-022"),
+                filter_kinds=("team", "opponent", "patch"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="lol.patch.intelligence.v1",
+                version=1,
+                game="lol",
+                name="Patch intelligence",
+                description=(
+                    "Champion usage, team-pool, composition, and historical-performance changes between two patches."
+                ),
+                required_capabilities=(
+                    "CAP-LOL-001",
+                    "CAP-LOL-007",
+                    "CAP-LOL-009",
+                    "CAP-LOL-011",
+                    "CAP-LOL-012",
+                    "CAP-LOL-013",
+                ),
+                filter_kinds=("team", "patch", "comparison_patch"),
+                component_ids=("table.data",),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="lol.champion-pool.overlap.v1",
+                version=1,
+                game="lol",
+                name="Champion pool overlap",
+                description=(
+                    "Shared and exclusive observed champions between two teams or players, with deterministic "
+                    "overlap calculations."
+                ),
+                required_capabilities=("CAP-LOL-001", "CAP-LOL-009"),
+                filter_kinds=("team", "comparison_team", "player", "comparison_player", "patch"),
+                component_ids=("table.data",),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
                 metric_id="val.map.outcome-counts.v1",
                 version=1,
                 game="valorant",
@@ -420,6 +518,11 @@ def default_registry() -> Registry:
         for item in (
             FilterKind(kind="team", games=("lol", "valorant")),
             FilterKind(kind="patch", games=("lol",)),
+            FilterKind(kind="opponent", games=("lol",)),
+            FilterKind(kind="comparison_team", games=("lol",)),
+            FilterKind(kind="player", games=("lol",)),
+            FilterKind(kind="comparison_player", games=("lol",)),
+            FilterKind(kind="comparison_patch", games=("lol",)),
             FilterKind(kind="map", games=("valorant",)),
             FilterKind(kind="series_format", games=("lol",), allowed_defaults=("best_of_1", "best_of_3", "best_of_5")),
         )
@@ -477,7 +580,7 @@ def activate_metadata_dataset(
     metrics = {
         metric_id: (
             metric.model_copy(update={"availability": activated(metric.availability)})
-            if metric_id in _METADATA_METRICS
+            if metric_id in METADATA_METRICS
             else metric
         )
         for metric_id, metric in registry.metrics.items()

@@ -196,16 +196,17 @@ def test_metadata_activation_exposes_only_validated_metadata_capabilities(tmp_pa
         assert datasets[0]["data_mode"] == "grid_metadata"
         assert datasets[0]["status"] == "partial"
         assert datasets[0]["dataset_version"].startswith("grid-metadata-usage-")
-        assert datasets[0]["capability_coverage"]["available"] == 2
+        assert datasets[0]["capability_coverage"]["available"] == 3
 
         capabilities = _success(client.get("/api/v1/capabilities", params={"game": "lol"}))
         metadata_available = {
             item["capability_id"] for item in capabilities if item["availability"]["metadata"] == "available"
         }
-        assert metadata_available == {"CAP-LOL-001", "CAP-LOL-022"}
+        assert metadata_available == {"CAP-LOL-001", "CAP-LOL-010", "CAP-LOL-022"}
         metrics = _success(client.get("/api/v1/metrics", params={"game": "lol"}))
         assert {item["metric_id"] for item in metrics if item["availability"]["metadata"] == "available"} == {
-            "lol.metadata.observed-champion-usage.v1"
+            "lol.metadata.observed-champion-usage.v1",
+            "lol.side.performance.v1",
         }
         components = _success(client.get("/api/v1/components", params={"game": "lol"}))
         assert {item["component_id"] for item in components if item["availability"]["metadata"] == "available"} == {
@@ -221,7 +222,7 @@ def test_metadata_activation_exposes_only_validated_metadata_capabilities(tmp_pa
         assert "grid-ch-1" not in json.dumps(manifest)
 
         filters = _success(client.get("/api/v1/filter-options", params={"game": "lol"}))
-        assert set(filters[0]["options"]) == {"team", "patch"}
+        assert set(filters[0]["options"]) == {"team", "patch", "opponent"}
 
         workspace = _create_usage_workspace(client)
         assert workspace["data_mode"] == "grid_metadata"

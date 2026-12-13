@@ -23,7 +23,7 @@ from matchbraid.analytics.lol_draft import (
     SortOrder,
 )
 from matchbraid.analytics.lol_usage import USAGE_EXCLUSION_DESCRIPTIONS, LolChampionUsageAnalytics
-from matchbraid.registries import DataMode, EvidenceClassification, Metric, Registry
+from matchbraid.registries import METADATA_METRICS, DataMode, EvidenceClassification, Metric, Registry
 
 
 def _available_for_mode(metric: Metric, data_mode: DataMode) -> bool:
@@ -176,7 +176,290 @@ def lol_metadata_observed_usage(analytics: LolChampionUsageAnalytics) -> MetricI
             dataset_digest=analytics.dataset_digest,
             synthetic=analytics.synthetic,
         ),
-        filter_options=analytics.filter_options,
+        filter_options=lambda: {
+            kind: options for kind, options in analytics.filter_options().items() if kind in {"team", "patch"}
+        },
+        execute=execute,
+    )
+
+
+def _scouting_filter_options(
+    analytics: LolChampionUsageAnalytics, kinds: tuple[str, ...]
+) -> Callable[[], dict[str, list[FilterOption]]]:
+    def options() -> dict[str, list[FilterOption]]:
+        available = analytics.filter_options()
+        return {kind: available.get(kind, []) for kind in kinds}
+
+    return options
+
+
+def _scouting_classification(
+    analytics: LolChampionUsageAnalytics, eligible_games: int, *, historical: bool = False
+) -> EvidenceClassification:
+    if eligible_games <= 0:
+        return "insufficient_evidence"
+    if historical:
+        return "historical_association"
+    return "verified_derived_calculation"
+
+
+def _scouting_limitations(analytics: LolChampionUsageAnalytics, *extra: str) -> tuple[str, ...]:
+    source = (
+        "Synthetic, independently authored records only; says nothing about real teams or GRID data."
+        if analytics.synthetic
+        else "Owner-attested GRID metadata only; no event feeds or reconstructed draft actions are read."
+    )
+    return (
+        source,
+        *extra,
+        "Evidence records are held in memory and expire on restart or when the bounded store is full.",
+    )
+
+
+def _scouting_dataset(analytics: LolChampionUsageAnalytics) -> DatasetIdentity:
+    return DatasetIdentity(
+        dataset_id=analytics.dataset_id,
+        dataset_version=analytics.dataset_version,
+        dataset_digest=analytics.dataset_digest,
+        synthetic=analytics.synthetic,
+    )
+
+
+_SCOUTING_ELIGIBILITY = (
+    *(USAGE_EXCLUSION_DESCRIPTIONS[reason] + " Such games are excluded." for reason in USAGE_EXCLUSION_DESCRIPTIONS),
+    "Identical repeated roster rows are collapsed and counted once.",
+)
+
+
+def lol_player_champion_pool(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        sort: SortOrder = getattr(request.parameters, "sort", None) or "count_desc"
+        run = analytics.player_champion_pool(
+            team=request.filters.get("team"),
+            player=request.filters.get("player"),
+            comparison_player=request.filters.get("comparison_player"),
+            patch=request.filters.get("patch"),
+            sort=sort,
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=_scouting_classification(analytics, run.result.sample.eligible_game_count),
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.player.champion-pool.v1",
+        version=1,
+        calculation_version="lol.player.champion-pool/1.0.0",
+        calculation_definition=(
+            "For each player and champion, count distinct eligible games with a validated roster assignment. "
+            "Usage frequency divides that count by the player's eligible games in scope. Champion diversity is "
+            "the number of distinct champions observed for the player."
+        ),
+        unit_of_analysis="One player-champion assignment in an eligible completed game.",
+        eligibility_policy=_SCOUTING_ELIGIBILITY,
+        limitations=_scouting_limitations(
+            analytics,
+            "Counts describe observed assignments, not player roles, proficiency, or coach preferences.",
+            "Player comparison uses shared and exclusive observed champions; it is not a recommendation.",
+        ),
+        dataset=_scouting_dataset(analytics),
+        filter_options=_scouting_filter_options(analytics, ("team", "patch", "player", "comparison_player")),
+        execute=execute,
+    )
+
+
+def lol_team_compositions(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        sort: SortOrder = getattr(request.parameters, "sort", None) or "count_desc"
+        run = analytics.team_compositions(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            patch=request.filters.get("patch"),
+            sort=sort,
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=_scouting_classification(analytics, run.result.sample.eligible_game_count, historical=True),
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.team.compositions.v1",
+        version=1,
+        calculation_version="lol.team.compositions/1.0.0",
+        calculation_definition=(
+            "Group each eligible team game by its five validated champion assignments, then count distinct "
+            "games per composition and per champion pair. Wins and losses are historical outcomes for the same "
+            "team; win rate is wins divided by games in that row."
+        ),
+        unit_of_analysis="One team's five-champion composition in an eligible completed game.",
+        eligibility_policy=_SCOUTING_ELIGIBILITY,
+        limitations=_scouting_limitations(
+            analytics,
+            "Composition frequency and outcomes are historical associations, not causal synergy.",
+            "No future performance, role assignment, or recommendation is inferred.",
+        ),
+        dataset=_scouting_dataset(analytics),
+        filter_options=_scouting_filter_options(analytics, ("team", "opponent", "patch")),
+        execute=execute,
+    )
+
+
+def lol_opponent_performance(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        sort: SortOrder = getattr(request.parameters, "sort", None) or "count_desc"
+        run = analytics.opponent_performance(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            patch=request.filters.get("patch"),
+            sort=sort,
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=_scouting_classification(analytics, run.result.sample.eligible_game_count, historical=True),
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.opponent.performance.v1",
+        version=1,
+        calculation_version="lol.opponent.performance/1.0.0",
+        calculation_definition=(
+            "For the selected team, count eligible games, wins, and losses against each opponent. Win rate is "
+            "wins divided by that row's game count. Patch rows repeat the calculation per patch; recent games "
+            "and cumulative trends are ordered by played date and game identifier."
+        ),
+        unit_of_analysis="One eligible completed game for the selected team.",
+        eligibility_policy=_SCOUTING_ELIGIBILITY,
+        limitations=_scouting_limitations(
+            analytics,
+            "Historical performance does not predict future results.",
+            "A team filter is required; an empty opponent filter includes every opponent in scope.",
+        ),
+        dataset=_scouting_dataset(analytics),
+        filter_options=_scouting_filter_options(analytics, ("team", "opponent", "patch")),
+        execute=execute,
+    )
+
+
+def lol_side_performance(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        sort: SortOrder = getattr(request.parameters, "sort", None) or "count_desc"
+        run = analytics.side_performance(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            patch=request.filters.get("patch"),
+            sort=sort,
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=_scouting_classification(analytics, run.result.sample.eligible_game_count, historical=True),
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.side.performance.v1",
+        version=1,
+        calculation_version="lol.side.performance/1.0.0",
+        calculation_definition=(
+            "For each team and side, count eligible games, wins, and losses. Win rate is wins divided by that "
+            "side's game count. Games without a resolvable blue/red assignment for the selected team are "
+            "reported as an unresolved side row and included in the unassigned count."
+        ),
+        unit_of_analysis="One team-side assignment in an eligible completed game.",
+        eligibility_policy=_SCOUTING_ELIGIBILITY,
+        limitations=_scouting_limitations(
+            analytics,
+            "Side outcomes are historical associations, not evidence that side caused the result.",
+            "Unresolved side assignments remain visible and are not silently assigned to blue or red.",
+        ),
+        dataset=_scouting_dataset(analytics),
+        filter_options=_scouting_filter_options(analytics, ("team", "opponent", "patch")),
+        execute=execute,
+    )
+
+
+def lol_patch_intelligence(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        sort: SortOrder = getattr(request.parameters, "sort", None) or "count_desc"
+        run = analytics.patch_intelligence(
+            team=request.filters.get("team"),
+            patch=request.filters.get("patch"),
+            comparison_patch=request.filters.get("comparison_patch"),
+            sort=sort,
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=_scouting_classification(analytics, run.result.sample.eligible_game_count, historical=True),
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.patch.intelligence.v1",
+        version=1,
+        calculation_version="lol.patch.intelligence/1.0.0",
+        calculation_definition=(
+            "Compare two selected patches using the same eligible-game policy: champion usage counts, distinct "
+            "team champion pools, five-champion composition frequencies, and historical win/loss counts. Deltas "
+            "are current minus comparison; a percentage change is omitted when the comparison denominator is zero."
+        ),
+        unit_of_analysis="One team's observed usage, composition, or outcome in a selected patch.",
+        eligibility_policy=_SCOUTING_ELIGIBILITY,
+        limitations=_scouting_limitations(
+            analytics,
+            "Patch changes describe observed history, not balance causation or future performance.",
+            "A comparison patch is required for a two-sided comparison; missing patches produce empty sections.",
+        ),
+        dataset=_scouting_dataset(analytics),
+        filter_options=_scouting_filter_options(analytics, ("team", "patch", "comparison_patch")),
+        execute=execute,
+    )
+
+
+def lol_champion_pool_overlap(analytics: LolChampionUsageAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        sort: SortOrder = getattr(request.parameters, "sort", None) or "label_asc"
+        run = analytics.champion_pool_overlap(
+            team=request.filters.get("team"),
+            comparison_team=request.filters.get("comparison_team"),
+            player=request.filters.get("player"),
+            comparison_player=request.filters.get("comparison_player"),
+            patch=request.filters.get("patch"),
+            sort=sort,
+        )
+        return MetricOutput(
+            result=run.result,
+            classification=_scouting_classification(analytics, run.result.sample.eligible_game_count),
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="lol.champion-pool.overlap.v1",
+        version=1,
+        calculation_version="lol.champion-pool.overlap/1.0.0",
+        calculation_definition=(
+            "Compare observed champion sets for two teams or two players. Shared champions appear in both sets; "
+            "exclusive champions appear in only one. The overlap coefficient is shared champions divided by the "
+            "smaller observed pool size."
+        ),
+        unit_of_analysis="One observed champion in a team or player pool.",
+        eligibility_policy=_SCOUTING_ELIGIBILITY,
+        limitations=_scouting_limitations(
+            analytics,
+            "Only observed historical assignments are used; coach-authored preferences are not read or inferred.",
+            "Overlap is a descriptive set calculation, not a prediction or recommendation.",
+        ),
+        dataset=_scouting_dataset(analytics),
+        filter_options=_scouting_filter_options(
+            analytics, ("team", "comparison_team", "player", "comparison_player", "patch")
+        ),
         execute=execute,
     )
 
@@ -211,7 +494,7 @@ def bind_implementations(
         if data_mode == "grid_metadata":
             if implementation.dataset.synthetic:
                 raise MetricBindingError("synthetic_dataset_rejected_in_metadata_mode")
-            if implementation.metric_id != "lol.metadata.observed-champion-usage.v1":
+            if implementation.metric_id not in METADATA_METRICS:
                 raise MetricBindingError("metric_not_authorized_for_metadata_mode")
         if not set(implementation.filter_options()) <= set(metric.filter_kinds):
             raise MetricBindingError("filter_options_for_unsupported_kind")
@@ -234,6 +517,6 @@ def bind_implementations(
             raise MetricBindingError("mixed_data_modes")
         if len({(value[1], value[2]) for value in values}) > 1:
             raise MetricBindingError("mixed_dataset_identities")
-    if data_mode == "grid_metadata" and set(bound) != {"lol.metadata.observed-champion-usage.v1"}:
-        raise MetricBindingError("metadata_mode_requires_exactly_one_metric")
+    if data_mode == "grid_metadata" and set(bound) != set(METADATA_METRICS):
+        raise MetricBindingError("metadata_mode_metric_set_mismatch")
     return bound

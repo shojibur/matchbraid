@@ -20,6 +20,13 @@ const emit = defineEmits<{
 
 type DraftResult = Extract<QueryResult['result'], { kind: 'lol.draft.observed-counts' }>
 type UsageResult = Extract<QueryResult['result'], { kind: 'lol.metadata.observed-champion-usage' }>
+type ScoutingChartResult = Extract<
+  QueryResult['result'],
+  | { kind: 'lol.player.champion-pool' }
+  | { kind: 'lol.team.compositions' }
+  | { kind: 'lol.opponent.performance' }
+  | { kind: 'lol.side.performance' }
+>
 type DraftSeries = DraftResult['series'][number]
 
 const seriesLabels: Record<string, string> = { pick: 'Picks', ban: 'Bans', observed_game: 'Observed games' }
@@ -46,11 +53,57 @@ function maximum(result: QueryResult): number {
     const draft = result.result
     return Math.max(1, ...draft.rows.flatMap((row) => draft.series.map((series) => draftValue(row, series))))
   }
-  return Math.max(1, ...result.result.rows.map((row) => row.observed_game_count))
+  if (result.result.kind === 'lol.metadata.observed-champion-usage') {
+    return Math.max(1, ...result.result.rows.map((row) => row.observed_game_count))
+  }
+  return Math.max(1, ...scoutingRows(result).map((row) => row.value))
 }
 
 function usageRowKey(row: TeamChampionUsageRow): string {
   return `${row.team_id}:${row.champion_id}`
+}
+
+function isScoutingChart(result: QueryResult): boolean {
+  return (
+    result.result.kind === 'lol.player.champion-pool' ||
+    result.result.kind === 'lol.team.compositions' ||
+    result.result.kind === 'lol.opponent.performance' ||
+    result.result.kind === 'lol.side.performance'
+  )
+}
+
+function scoutingRows(result: QueryResult): { key: string; label: string; value: number }[] {
+  const current = result.result as ScoutingChartResult
+  if (current.kind === 'lol.player.champion-pool') {
+    return current.rows.map((row) => ({
+      key: `${row.team_id}:${row.player_id}:${row.champion_id}`,
+      label: `${row.player_name} · ${row.champion_name}`,
+      value: row.observed_game_count,
+    }))
+  }
+  if (current.kind === 'lol.team.compositions') {
+    return current.rows.map((row) => ({
+      key: row.composition_id,
+      label: `${row.team_name} · ${row.champion_names.join(' / ')}`,
+      value: row.observed_game_count,
+    }))
+  }
+  if (current.kind === 'lol.opponent.performance') {
+    return current.rows.map((row) => ({
+      key: row.opponent_id,
+      label: row.opponent_name,
+      value: row.game_count,
+    }))
+  }
+  return current.rows.map((row) => ({
+    key: `${row.team_id}:${row.side}`,
+    label: `${row.team_name} · ${row.side === 'unknown' ? 'Unresolved' : row.side === 'blue' ? 'Blue' : 'Red'}`,
+    value: row.game_count,
+  }))
+}
+
+function scoutingMaximum(result: QueryResult): number {
+  return Math.max(1, ...scoutingRows(result).map((row) => row.value))
 }
 
 const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
@@ -107,7 +160,7 @@ const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
         </ol>
       </figure>
       <figure
-        v-else
+        v-else-if="result.result.kind === 'lol.metadata.observed-champion-usage'"
         class="flex flex-col gap-2"
         :aria-labelledby="titleId"
         data-testid="distribution-chart"
@@ -140,6 +193,35 @@ const titleId = computed(() => `chart-title-${props.instance.instance_id}`)
                 aria-hidden="true"
               />
               <span class="shrink-0 font-mono" data-series="observed_game">Observed games {{ row.observed_game_count }}</span>
+            </span>
+          </li>
+        </ol>
+      </figure>
+      <figure
+        v-else-if="isScoutingChart(result)"
+        class="flex flex-col gap-2"
+        :aria-labelledby="titleId"
+        data-testid="distribution-chart"
+        :data-result-kind="result.result.kind"
+      >
+        <figcaption :id="titleId" class="text-xs text-text-secondary">
+          Observed {{ result.result.kind === 'lol.team.compositions' ? 'composition frequency' : 'game counts' }}
+          in eligible {{ dataModeLabel(result) }} games.
+        </figcaption>
+        <ol class="flex flex-col gap-1.5">
+          <li
+            v-for="row in scoutingRows(result)"
+            :key="row.key"
+            class="grid grid-cols-[minmax(9rem,15rem)_1fr] items-center gap-2 text-xs"
+          >
+            <span class="min-w-0 break-words" :title="row.label">{{ row.label }}</span>
+            <span class="flex items-center gap-2">
+              <span
+                class="h-2.5 rounded-sm bg-brand"
+                :style="{ width: `${(row.value / scoutingMaximum(result)) * 100}%` }"
+                aria-hidden="true"
+              />
+              <span class="shrink-0 font-mono" data-series="observed_game">Games {{ row.value }}</span>
             </span>
           </li>
         </ol>

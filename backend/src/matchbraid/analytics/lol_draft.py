@@ -341,6 +341,220 @@ class ChampionUsageResult(BaseModel):
     sample: UsageSampleSummary
 
 
+class PlayerChampionPoolRow(BaseModel):
+    team_id: str
+    team_name: str
+    player_id: str
+    player_name: str
+    champion_id: str
+    champion_name: str
+    observed_game_count: int
+    player_game_count: int
+    usage_frequency: float
+
+
+class PlayerPoolSummary(BaseModel):
+    team_id: str
+    team_name: str
+    player_id: str
+    player_name: str
+    observed_game_count: int
+    distinct_champion_count: int
+
+
+class PlayerChampionPoolResult(BaseModel):
+    kind: Literal["lol.player.champion-pool"]
+    rows: list[PlayerChampionPoolRow]
+    players: list[PlayerPoolSummary]
+    shared_champion_ids: list[str]
+    shared_champion_count: int
+    overlap_coefficient: float | None
+    sample: UsageSampleSummary
+
+
+class CompositionRow(BaseModel):
+    composition_id: str
+    team_id: str
+    team_name: str
+    champion_ids: list[str]
+    champion_names: list[str]
+    observed_game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class CompositionPairRow(BaseModel):
+    team_id: str
+    team_name: str
+    champion_a_id: str
+    champion_a_name: str
+    champion_b_id: str
+    champion_b_name: str
+    observed_game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class TeamCompositionsResult(BaseModel):
+    kind: Literal["lol.team.compositions"]
+    rows: list[CompositionRow]
+    pairs: list[CompositionPairRow]
+    sample: UsageSampleSummary
+
+
+class OpponentPerformanceRow(BaseModel):
+    opponent_id: str
+    opponent_name: str
+    game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class PatchPerformanceRow(BaseModel):
+    opponent_id: str
+    opponent_name: str
+    patch: str
+    game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class RecentGameRow(BaseModel):
+    game_id: str
+    played_on: str
+    patch: str
+    opponent_id: str
+    opponent_name: str
+    side: Literal["blue", "red", "unknown"]
+    result: Literal["win", "loss"]
+
+
+class TrendRow(BaseModel):
+    game_id: str
+    played_on: str
+    patch: str
+    opponent_id: str
+    opponent_name: str
+    result: Literal["win", "loss"]
+    cumulative_wins: int
+    cumulative_losses: int
+    cumulative_win_rate: float
+
+
+class OpponentPerformanceResult(BaseModel):
+    kind: Literal["lol.opponent.performance"]
+    rows: list[OpponentPerformanceRow]
+    patch_rows: list[PatchPerformanceRow]
+    recent_games: list[RecentGameRow]
+    trend_rows: list[TrendRow]
+    sample: UsageSampleSummary
+
+
+class SidePerformanceRow(BaseModel):
+    team_id: str
+    team_name: str
+    side: Literal["blue", "red", "unknown"]
+    game_count: int
+    wins: int
+    losses: int
+    win_rate: float | None
+
+
+class SidePerformanceResult(BaseModel):
+    kind: Literal["lol.side.performance"]
+    rows: list[SidePerformanceRow]
+    unassigned_game_count: int
+    sample: UsageSampleSummary
+
+
+class ChampionPatchChangeRow(BaseModel):
+    team_id: str
+    team_name: str
+    champion_id: str
+    champion_name: str
+    current_count: int
+    comparison_count: int
+    delta: int
+    usage_change: float | None
+
+
+class TeamPoolPatchChangeRow(BaseModel):
+    team_id: str
+    team_name: str
+    current_distinct_champions: int
+    comparison_distinct_champions: int
+    added_champion_ids: list[str]
+    added_champion_names: list[str]
+    removed_champion_ids: list[str]
+    removed_champion_names: list[str]
+    current_observed_games: int
+    comparison_observed_games: int
+
+
+class CompositionPatchChangeRow(BaseModel):
+    team_id: str
+    team_name: str
+    champion_ids: list[str]
+    champion_names: list[str]
+    current_count: int
+    comparison_count: int
+    delta: int
+
+
+class PerformancePatchChangeRow(BaseModel):
+    team_id: str
+    team_name: str
+    current_game_count: int
+    current_wins: int
+    current_losses: int
+    current_win_rate: float | None
+    comparison_game_count: int
+    comparison_wins: int
+    comparison_losses: int
+    comparison_win_rate: float | None
+    win_rate_delta: float | None
+
+
+class PatchIntelligenceResult(BaseModel):
+    kind: Literal["lol.patch.intelligence"]
+    current_patch: str | None
+    comparison_patch: str | None
+    rows: list[ChampionPatchChangeRow]
+    team_pool_changes: list[TeamPoolPatchChangeRow]
+    composition_changes: list[CompositionPatchChangeRow]
+    performance_changes: list[PerformancePatchChangeRow]
+    sample: UsageSampleSummary
+
+
+class ChampionPoolOverlapRow(BaseModel):
+    champion_id: str
+    champion_name: str
+    primary_observed_game_count: int
+    comparison_observed_game_count: int
+    in_primary: bool
+    in_comparison: bool
+    shared: bool
+
+
+class ChampionPoolOverlapResult(BaseModel):
+    kind: Literal["lol.champion-pool.overlap"]
+    mode: Literal["team", "player"]
+    primary_label: str
+    comparison_label: str
+    rows: list[ChampionPoolOverlapRow]
+    primary_champion_count: int
+    comparison_champion_count: int
+    shared_champion_count: int
+    primary_exclusive_count: int
+    comparison_exclusive_count: int
+    overlap_coefficient: float | None
+    sample: UsageSampleSummary
+
+
 @dataclass(frozen=True)
 class ChampionUsageRun:
     result: ChampionUsageResult
@@ -348,7 +562,30 @@ class ChampionUsageRun:
     source_references_truncated: bool
 
 
-MetricResult = DraftCountsResult | ChampionUsageResult
+@dataclass(frozen=True)
+class ScoutingRun:
+    result: (
+        PlayerChampionPoolResult
+        | TeamCompositionsResult
+        | OpponentPerformanceResult
+        | SidePerformanceResult
+        | PatchIntelligenceResult
+        | ChampionPoolOverlapResult
+    )
+    source_references: list[UsageSourceReference]
+    source_references_truncated: bool
+
+
+MetricResult = (
+    DraftCountsResult
+    | ChampionUsageResult
+    | PlayerChampionPoolResult
+    | TeamCompositionsResult
+    | OpponentPerformanceResult
+    | SidePerformanceResult
+    | PatchIntelligenceResult
+    | ChampionPoolOverlapResult
+)
 MetricSourceReference = SourceReference | UsageSourceReference
 
 

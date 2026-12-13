@@ -24,8 +24,14 @@ from matchbraid.analytics.lol_draft import LolDraftAnalytics
 from matchbraid.analytics.lol_usage import LolChampionUsageAnalytics
 from matchbraid.analytics.metrics import (
     bind_implementations,
+    lol_champion_pool_overlap,
     lol_draft_observed_counts,
     lol_metadata_observed_usage,
+    lol_opponent_performance,
+    lol_patch_intelligence,
+    lol_player_champion_pool,
+    lol_side_performance,
+    lol_team_compositions,
 )
 from matchbraid.analytics.store import AnalyticsStore
 from matchbraid.api.draft_routes import router as draft_router
@@ -75,12 +81,12 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
             coverage_status=metadata_activation.coverage_status,
         )
         analytics_store = AnalyticsStore()
+        metadata_analytics = LolChampionUsageAnalytics(metadata_activation.dataset, store=analytics_store)
         metric_implementations = bind_implementations(
             active_registry,
             [
-                lol_metadata_observed_usage(
-                    LolChampionUsageAnalytics(metadata_activation.dataset, store=analytics_store)
-                )
+                lol_metadata_observed_usage(metadata_analytics),
+                lol_side_performance(metadata_analytics),
             ],
             data_mode="grid_metadata",
         )
@@ -93,7 +99,16 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         lol_usage = LolChampionUsageAnalytics(synthetic_dataset, store=analytics_store)
         metric_implementations = bind_implementations(
             active_registry,
-            [lol_draft_observed_counts(lol_draft), lol_metadata_observed_usage(lol_usage)],
+            [
+                lol_draft_observed_counts(lol_draft),
+                lol_metadata_observed_usage(lol_usage),
+                lol_player_champion_pool(lol_usage),
+                lol_team_compositions(lol_usage),
+                lol_opponent_performance(lol_usage),
+                lol_side_performance(lol_usage),
+                lol_patch_intelligence(lol_usage),
+                lol_champion_pool_overlap(lol_usage),
+            ],
         )
     predefined_tools = load_predefined_tools(active_registry)
 

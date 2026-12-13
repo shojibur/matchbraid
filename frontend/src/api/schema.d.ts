@@ -692,6 +692,74 @@ export interface components {
             /** Pick Count */
             pick_count: number;
         };
+        /** ChampionPatchChangeRow */
+        ChampionPatchChangeRow: {
+            /** Champion Id */
+            champion_id: string;
+            /** Champion Name */
+            champion_name: string;
+            /** Comparison Count */
+            comparison_count: number;
+            /** Current Count */
+            current_count: number;
+            /** Delta */
+            delta: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Usage Change */
+            usage_change: number | null;
+        };
+        /** ChampionPoolOverlapResult */
+        ChampionPoolOverlapResult: {
+            /** Comparison Champion Count */
+            comparison_champion_count: number;
+            /** Comparison Exclusive Count */
+            comparison_exclusive_count: number;
+            /** Comparison Label */
+            comparison_label: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.champion-pool.overlap";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "team" | "player";
+            /** Overlap Coefficient */
+            overlap_coefficient: number | null;
+            /** Primary Champion Count */
+            primary_champion_count: number;
+            /** Primary Exclusive Count */
+            primary_exclusive_count: number;
+            /** Primary Label */
+            primary_label: string;
+            /** Rows */
+            rows: components["schemas"]["ChampionPoolOverlapRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+            /** Shared Champion Count */
+            shared_champion_count: number;
+        };
+        /** ChampionPoolOverlapRow */
+        ChampionPoolOverlapRow: {
+            /** Champion Id */
+            champion_id: string;
+            /** Champion Name */
+            champion_name: string;
+            /** Comparison Observed Game Count */
+            comparison_observed_game_count: number;
+            /** In Comparison */
+            in_comparison: boolean;
+            /** In Primary */
+            in_primary: boolean;
+            /** Primary Observed Game Count */
+            primary_observed_game_count: number;
+            /** Shared */
+            shared: boolean;
+        };
         /** ChampionUsageResult */
         ChampionUsageResult: {
             /**
@@ -865,6 +933,67 @@ export interface components {
              * @enum {string}
              */
             status: "available" | "unavailable" | "invalid";
+        };
+        /** CompositionPairRow */
+        CompositionPairRow: {
+            /** Champion A Id */
+            champion_a_id: string;
+            /** Champion A Name */
+            champion_a_name: string;
+            /** Champion B Id */
+            champion_b_id: string;
+            /** Champion B Name */
+            champion_b_name: string;
+            /** Losses */
+            losses: number;
+            /** Observed Game Count */
+            observed_game_count: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
+        };
+        /** CompositionPatchChangeRow */
+        CompositionPatchChangeRow: {
+            /** Champion Ids */
+            champion_ids: string[];
+            /** Champion Names */
+            champion_names: string[];
+            /** Comparison Count */
+            comparison_count: number;
+            /** Current Count */
+            current_count: number;
+            /** Delta */
+            delta: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** CompositionRow */
+        CompositionRow: {
+            /** Champion Ids */
+            champion_ids: string[];
+            /** Champion Names */
+            champion_names: string[];
+            /** Composition Id */
+            composition_id: string;
+            /** Losses */
+            losses: number;
+            /** Observed Game Count */
+            observed_game_count: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
         };
         /** DataRequirements */
         DataRequirements: {
@@ -1460,6 +1589,38 @@ export interface components {
              */
             status: "enabled" | "disabled";
         };
+        /** OpponentPerformanceResult */
+        OpponentPerformanceResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.opponent.performance";
+            /** Patch Rows */
+            patch_rows: components["schemas"]["PatchPerformanceRow"][];
+            /** Recent Games */
+            recent_games: components["schemas"]["RecentGameRow"][];
+            /** Rows */
+            rows: components["schemas"]["OpponentPerformanceRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+            /** Trend Rows */
+            trend_rows: components["schemas"]["TrendRow"][];
+        };
+        /** OpponentPerformanceRow */
+        OpponentPerformanceRow: {
+            /** Game Count */
+            game_count: number;
+            /** Losses */
+            losses: number;
+            /** Opponent Id */
+            opponent_id: string;
+            /** Opponent Name */
+            opponent_name: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
+        };
         /** Origin */
         Origin: {
             /**
@@ -1481,6 +1642,124 @@ export interface components {
             resolved: boolean;
             /** Text */
             text: string;
+        };
+        /** PatchIntelligenceResult */
+        PatchIntelligenceResult: {
+            /** Comparison Patch */
+            comparison_patch: string | null;
+            /** Composition Changes */
+            composition_changes: components["schemas"]["CompositionPatchChangeRow"][];
+            /** Current Patch */
+            current_patch: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.patch.intelligence";
+            /** Performance Changes */
+            performance_changes: components["schemas"]["PerformancePatchChangeRow"][];
+            /** Rows */
+            rows: components["schemas"]["ChampionPatchChangeRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+            /** Team Pool Changes */
+            team_pool_changes: components["schemas"]["TeamPoolPatchChangeRow"][];
+        };
+        /** PatchPerformanceRow */
+        PatchPerformanceRow: {
+            /** Game Count */
+            game_count: number;
+            /** Losses */
+            losses: number;
+            /** Opponent Id */
+            opponent_id: string;
+            /** Opponent Name */
+            opponent_name: string;
+            /** Patch */
+            patch: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
+        };
+        /** PerformancePatchChangeRow */
+        PerformancePatchChangeRow: {
+            /** Comparison Game Count */
+            comparison_game_count: number;
+            /** Comparison Losses */
+            comparison_losses: number;
+            /** Comparison Win Rate */
+            comparison_win_rate: number | null;
+            /** Comparison Wins */
+            comparison_wins: number;
+            /** Current Game Count */
+            current_game_count: number;
+            /** Current Losses */
+            current_losses: number;
+            /** Current Win Rate */
+            current_win_rate: number | null;
+            /** Current Wins */
+            current_wins: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Win Rate Delta */
+            win_rate_delta: number | null;
+        };
+        /** PlayerChampionPoolResult */
+        PlayerChampionPoolResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.player.champion-pool";
+            /** Overlap Coefficient */
+            overlap_coefficient: number | null;
+            /** Players */
+            players: components["schemas"]["PlayerPoolSummary"][];
+            /** Rows */
+            rows: components["schemas"]["PlayerChampionPoolRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+            /** Shared Champion Count */
+            shared_champion_count: number;
+            /** Shared Champion Ids */
+            shared_champion_ids: string[];
+        };
+        /** PlayerChampionPoolRow */
+        PlayerChampionPoolRow: {
+            /** Champion Id */
+            champion_id: string;
+            /** Champion Name */
+            champion_name: string;
+            /** Observed Game Count */
+            observed_game_count: number;
+            /** Player Game Count */
+            player_game_count: number;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Usage Frequency */
+            usage_frequency: number;
+        };
+        /** PlayerPoolSummary */
+        PlayerPoolSummary: {
+            /** Distinct Champion Count */
+            distinct_champion_count: number;
+            /** Observed Game Count */
+            observed_game_count: number;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
         };
         /** PoolAvailabilityModel */
         PoolAvailabilityModel: {
@@ -1780,7 +2059,7 @@ export interface components {
             /** Metric Version */
             metric_version: number;
             /** Result */
-            result: components["schemas"]["DraftCountsResult"] | components["schemas"]["ChampionUsageResult"];
+            result: components["schemas"]["DraftCountsResult"] | components["schemas"]["ChampionUsageResult"] | components["schemas"]["PlayerChampionPoolResult"] | components["schemas"]["TeamCompositionsResult"] | components["schemas"]["OpponentPerformanceResult"] | components["schemas"]["SidePerformanceResult"] | components["schemas"]["PatchIntelligenceResult"] | components["schemas"]["ChampionPoolOverlapResult"];
             /** Revision */
             revision: number;
             /** Spec Digest */
@@ -1809,6 +2088,29 @@ export interface components {
              * @constant
              */
             status: "ready";
+        };
+        /** RecentGameRow */
+        RecentGameRow: {
+            /** Game Id */
+            game_id: string;
+            /** Opponent Id */
+            opponent_id: string;
+            /** Opponent Name */
+            opponent_name: string;
+            /** Patch */
+            patch: string;
+            /** Played On */
+            played_on: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "win" | "loss";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "blue" | "red" | "unknown";
         };
         /** RemoveSelectionCommand */
         RemoveSelectionCommand: {
@@ -2229,6 +2531,39 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** SidePerformanceResult */
+        SidePerformanceResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.side.performance";
+            /** Rows */
+            rows: components["schemas"]["SidePerformanceRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+            /** Unassigned Game Count */
+            unassigned_game_count: number;
+        };
+        /** SidePerformanceRow */
+        SidePerformanceRow: {
+            /** Game Count */
+            game_count: number;
+            /** Losses */
+            losses: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "blue" | "red" | "unknown";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Win Rate */
+            win_rate: number | null;
+            /** Wins */
+            wins: number;
+        };
         /** SourceReference */
         SourceReference: {
             /** Exclusion Reason */
@@ -2378,6 +2713,66 @@ export interface components {
             team_id: string;
             /** Team Name */
             team_name: string;
+        };
+        /** TeamCompositionsResult */
+        TeamCompositionsResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "lol.team.compositions";
+            /** Pairs */
+            pairs: components["schemas"]["CompositionPairRow"][];
+            /** Rows */
+            rows: components["schemas"]["CompositionRow"][];
+            sample: components["schemas"]["UsageSampleSummary"];
+        };
+        /** TeamPoolPatchChangeRow */
+        TeamPoolPatchChangeRow: {
+            /** Added Champion Ids */
+            added_champion_ids: string[];
+            /** Added Champion Names */
+            added_champion_names: string[];
+            /** Comparison Distinct Champions */
+            comparison_distinct_champions: number;
+            /** Comparison Observed Games */
+            comparison_observed_games: number;
+            /** Current Distinct Champions */
+            current_distinct_champions: number;
+            /** Current Observed Games */
+            current_observed_games: number;
+            /** Removed Champion Ids */
+            removed_champion_ids: string[];
+            /** Removed Champion Names */
+            removed_champion_names: string[];
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** TrendRow */
+        TrendRow: {
+            /** Cumulative Losses */
+            cumulative_losses: number;
+            /** Cumulative Win Rate */
+            cumulative_win_rate: number;
+            /** Cumulative Wins */
+            cumulative_wins: number;
+            /** Game Id */
+            game_id: string;
+            /** Opponent Id */
+            opponent_id: string;
+            /** Opponent Name */
+            opponent_name: string;
+            /** Patch */
+            patch: string;
+            /** Played On */
+            played_on: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "win" | "loss";
         };
         /** UsageExclusionCount */
         UsageExclusionCount: {

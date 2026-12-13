@@ -9,7 +9,7 @@ This is an ongoing engineering journal for the Cloud9 × JetBrains Sky's The Lim
 - **Purpose:** A generative esports intelligence and coaching platform.
 - **Event:** Cloud9 × JetBrains Sky's The Limit Hackathon 2026.
 - **Intended category:** Category 2 — League of Legends Macro Scouting & Draft Management System; VALORANT is a planned secondary game, not a second category entry.
-- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it. M5C hardens activation integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
+- **Current phase:** M1-M8A include the synthetic analytical workspaces, Fearless Draft Lab with branching/comparison, metadata-observed champion usage, Braid Studio, connected match preparation/Coach Briefs, and a reproducible fictional demonstration with measured local performance. M3E prepares the owner-gated metadata-only runtime without activating it; M5C hardens its integrity and prepares, but does not execute, an owner-authorized live Studio evaluation. M3F completes the synthetic League of Legends scouting toolkit. AI is disabled by default and only deterministic provider tests are verified. Real GRID mode stays disabled, and no metric is validated on real records.
 
 ## JetBrains tools and configuration
 
@@ -31,6 +31,12 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 - Keep the initial setup small; the intended category is Category 2, while stack and application architecture choices remain deferred until specifications are approved.
 
 ## AI-assisted engineering task log
+
+### 2026-12-12 — M3F League of Legends scouting toolkit
+
+- **Work:** Added six synthetic metric implementations on the existing normalized DuckDB boundary and seven predefined workspaces: player champion pools with diversity/frequency and player comparison, five-champion team compositions and pair co-occurrence, opponent performance with patch splits/recent games/chronological trends, blue/red side performance with unresolved-side reporting, patch intelligence across usage/pools/compositions/outcomes, and team/player champion-pool overlap. All use the shared registry, WorkspaceSpec validation, filters, chart/table renderers, Evidence DNA, Save Finding, preparation sessions, and Coach Brief. Composition outcomes are labeled historical association rather than causal synergy; overlap is explicitly observed usage rather than coach preference. Side performance is additionally registered for the owner-gated metadata runtime; the other new metrics remain synthetic-only pending source/eligibility approval.
+- **Validation:** Backend **279 passed**, Ruff/format/mypy clean; discovery utility **83 passed**; frontend **67 passed**, typecheck/lint/build clean; Playwright **9 passed**. Manually opened every new predefined workspace in headless Chromium, exercised chart/table queries, and captured screenshots under `.local/screenshots/m3f/`; no browser console errors. Existing API and E2E assertions were updated for the new capability coverage and predefined tools; no new automated test files were added.
+- **Status:** Feature-complete for the requested synthetic scouting toolkit; real metadata remains owner-blocked and no event-feed reconstruction, paid API request, commit, or push occurred.
 
 ### 2026-12-12 — M5C activation integrity and live AI readiness
 

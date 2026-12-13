@@ -16,7 +16,7 @@ test('synthetic-mode Command Center reports real API status with AI disabled', a
   await expect(page.getByTestId('runtime-ai-status')).toHaveText('Runtime AI: disabled')
   // Two synthetic metrics and the deterministic draft rules are available, so coverage is partial.
   await expect(page.getByTestId('data-quality')).toContainText('Partial coverage')
-  await expect(page.getByTestId('data-quality')).toContainText('11 of 29 registered capabilities available')
+  await expect(page.getByTestId('data-quality')).toContainText('18 of 29 registered capabilities available')
   await expect(page.getByTestId('data-quality')).toContainText('Real GRID data: disabled')
   await expect(page.getByRole('link', { name: 'Home' })).toBeVisible()
   await expect(page.getByText('Planned').first()).toBeVisible()

@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "Team Composition Explorer",
+    "description": "Inspect frequent five-champion compositions and champion-pair co-occurrence with historical outcomes in synthetic games. Association is not causal synergy.",
+    "game": "lol",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-LOL-001",
+      "CAP-LOL-002",
+      "CAP-LOL-013"
+    ],
+    "metrics": [
+      "lol.team.compositions.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "composition-chart",
+      "component_id": "chart.distribution",
+      "component_version": 1,
+      "metric_id": "lol.team.compositions.v1",
+      "parameters": {
+        "measure": "count",
+        "split_by": [
+          "observed_game"
+        ],
+        "sort": "count_desc"
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 7,
+        "h": 11
+      },
+      "required_capabilities": [
+        "CAP-LOL-001",
+        "CAP-LOL-002",
+        "CAP-LOL-013"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "verified_derived_calculation",
+          "historical_association",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "composition-table",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "lol.team.compositions.v1",
+      "parameters": {
+        "sort": "count_desc",
+        "show_sample_status": true
+      },
+      "position": {
+        "x": 7,
+        "y": 0,
+        "w": 5,
+        "h": 11
+      },
+      "required_capabilities": [
+        "CAP-LOL-001",
+        "CAP-LOL-002",
+        "CAP-LOL-013"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "verified_derived_calculation",
+          "historical_association",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "team",
+      "kind": "team",
+      "label": "Team",
+      "default": "syn-aurora",
+      "component_scope": [
+        "composition-chart",
+        "composition-table"
+      ]
+    },
+    {
+      "filter_id": "opponent",
+      "kind": "opponent",
+      "label": "Opponent",
+      "default": null,
+      "component_scope": [
+        "composition-chart",
+        "composition-table"
+      ]
+    },
+    {
+      "filter_id": "patch",
+      "kind": "patch",
+      "label": "Patch",
+      "default": null,
+      "component_scope": [
+        "composition-chart",
+        "composition-table"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "team-filter",
+      "source_filter_id": "team",
+      "event": "filter.changed",
+      "targets": [
+        "composition-chart",
+        "composition-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "opponent-filter",
+      "source_filter_id": "opponent",
+      "event": "filter.changed",
+      "targets": [
+        "composition-chart",
+        "composition-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "patch-filter",
+      "source_filter_id": "patch",
+      "event": "filter.changed",
+      "targets": [
+        "composition-chart",
+        "composition-table"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}
