@@ -64,8 +64,14 @@ def test_filter_options_come_from_the_synthetic_dataset(client: TestClient) -> N
         "syn-ember",
     ]
     assert [option["value"] for option in lol["options"]["patch"]] == ["syn-1.1", "syn-1.2", "syn-1.3"]
-    assert entries["valorant"]["options"] == {}
-    assert entries["valorant"]["dataset_status"] == "not_configured"
+    assert entries["valorant"]["synthetic"] is True
+    assert entries["valorant"]["dataset_version"] == "synthetic-valorant-tactical-v1"
+    assert entries["valorant"]["dataset_status"] == "partial"
+    assert {option["value"] for option in entries["valorant"]["options"]["map"]} == {
+        "val-map-harbor",
+        "val-map-canyon",
+        "val-map-forge",
+    }
 
 
 def test_query_executes_the_registered_metric_and_resolves_matching_evidence(
@@ -203,7 +209,11 @@ def test_request_cannot_smuggle_sql_validation_or_unknown_fields(client: TestCli
 def test_unavailable_workspace_components_never_execute(client: TestClient, example: Example) -> None:
     fearless = create(client, example("fearless_draft"))
     assert_error(query(client, fearless, "draft-board"), 422, "METRIC_NOT_IMPLEMENTED")
-    valorant = create(client, example("valorant_map_performance"))
+    unavailable_spec = example("valorant_map_performance")
+    unavailable_spec["data_requirements"]["capabilities"].append("CAP-VAL-014")
+    for component in unavailable_spec["components"]:
+        component["required_capabilities"].append("CAP-VAL-014")
+    valorant = create(client, unavailable_spec)
     assert_error(query(client, valorant, "map-events"), 422, "COMPONENT_NOT_EXECUTABLE")
 
 

@@ -26,6 +26,8 @@ type ScoutingChartResult = Extract<
   | { kind: 'lol.team.compositions' }
   | { kind: 'lol.opponent.performance' }
   | { kind: 'lol.side.performance' }
+  | { kind: 'val.agent.composition' }
+  | { kind: 'val.round.side-performance' }
 >
 type DraftSeries = DraftResult['series'][number]
 
@@ -68,7 +70,9 @@ function isScoutingChart(result: QueryResult): boolean {
     result.result.kind === 'lol.player.champion-pool' ||
     result.result.kind === 'lol.team.compositions' ||
     result.result.kind === 'lol.opponent.performance' ||
-    result.result.kind === 'lol.side.performance'
+    result.result.kind === 'lol.side.performance' ||
+    result.result.kind === 'val.agent.composition' ||
+    result.result.kind === 'val.round.side-performance'
   )
 }
 
@@ -93,6 +97,20 @@ function scoutingRows(result: QueryResult): { key: string; label: string; value:
       key: row.opponent_id,
       label: row.opponent_name,
       value: row.game_count,
+    }))
+  }
+  if (current.kind === 'val.agent.composition') {
+    return current.rows.map((row) => ({
+      key: `${row.team_id}:${row.agent_id}`,
+      label: `${row.agent_name} · ${row.team_name}`,
+      value: row.game_count,
+    }))
+  }
+  if (current.kind === 'val.round.side-performance') {
+    return current.rows.map((row) => ({
+      key: `${row.team_id}:${row.side}`,
+      label: `${row.team_name} · ${row.side === 'unknown' ? 'Unresolved' : row.side === 'attack' ? 'Attack' : 'Defense'}`,
+      value: row.rounds_played,
     }))
   }
   return current.rows.map((row) => ({

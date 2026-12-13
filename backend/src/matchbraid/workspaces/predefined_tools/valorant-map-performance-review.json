@@ -2,8 +2,8 @@
   "schema_version": 1,
   "workspace": {
     "id": null,
-    "title": "Map Performance Review",
-    "description": "Compare supported synthetic map outcomes by side.",
+    "title": "VALORANT Map Performance",
+    "description": "Review synthetic map games, wins, losses, and win rates by team and recorded starting side.",
     "game": "valorant",
     "revision": 1,
     "origin": {
@@ -15,12 +15,13 @@
     "capabilities": [
       "CAP-VAL-001",
       "CAP-VAL-002",
-      "CAP-VAL-003"
+      "CAP-VAL-003",
+      "CAP-VAL-004"
     ],
     "metrics": [
       "val.map.outcome-counts.v1"
     ],
-    "coverage_policy": "allow_partial"
+    "coverage_policy": "require_all"
   },
   "layout": {
     "columns": 12,
@@ -49,23 +50,26 @@
       "required_capabilities": [
         "CAP-VAL-001",
         "CAP-VAL-002",
-        "CAP-VAL-003"
+        "CAP-VAL-003",
+        "CAP-VAL-004"
       ],
       "evidence_policy": {
         "required": true,
         "allowed_classifications": [
           "directly_observed_event",
           "verified_derived_calculation",
+          "historical_association",
           "insufficient_evidence"
         ]
       }
     },
     {
-      "instance_id": "map-events",
+      "instance_id": "map-table",
       "component_id": "table.data",
       "component_version": 1,
       "metric_id": "val.map.outcome-counts.v1",
       "parameters": {
+        "sort": "count_desc",
         "show_sample_status": true
       },
       "position": {
@@ -77,13 +81,15 @@
       "required_capabilities": [
         "CAP-VAL-001",
         "CAP-VAL-002",
-        "CAP-VAL-003"
+        "CAP-VAL-003",
+        "CAP-VAL-004"
       ],
       "evidence_policy": {
         "required": true,
         "allowed_classifications": [
           "directly_observed_event",
           "verified_derived_calculation",
+          "historical_association",
           "insufficient_evidence"
         ]
       }
@@ -94,10 +100,20 @@
       "filter_id": "team",
       "kind": "team",
       "label": "Team",
+      "default": "val-team-vanguard",
+      "component_scope": [
+        "map-comparison",
+        "map-table"
+      ]
+    },
+    {
+      "filter_id": "opponent",
+      "kind": "opponent",
+      "label": "Opponent",
       "default": null,
       "component_scope": [
         "map-comparison",
-        "map-events"
+        "map-table"
       ]
     },
     {
@@ -107,18 +123,58 @@
       "default": null,
       "component_scope": [
         "map-comparison",
-        "map-events"
+        "map-table"
+      ]
+    },
+    {
+      "filter_id": "side",
+      "kind": "side",
+      "label": "Starting side",
+      "default": null,
+      "component_scope": [
+        "map-comparison",
+        "map-table"
       ]
     }
   ],
   "interactions": [
+    {
+      "interaction_id": "team-filter",
+      "source_filter_id": "team",
+      "event": "filter.changed",
+      "targets": [
+        "map-comparison",
+        "map-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "opponent-filter",
+      "source_filter_id": "opponent",
+      "event": "filter.changed",
+      "targets": [
+        "map-comparison",
+        "map-table"
+      ],
+      "action": "requery"
+    },
     {
       "interaction_id": "map-filter",
       "source_filter_id": "map",
       "event": "filter.changed",
       "targets": [
         "map-comparison",
-        "map-events"
+        "map-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "side-filter",
+      "source_filter_id": "side",
+      "event": "filter.changed",
+      "targets": [
+        "map-comparison",
+        "map-table"
       ],
       "action": "requery"
     }

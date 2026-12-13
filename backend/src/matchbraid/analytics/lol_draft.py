@@ -555,6 +555,295 @@ class ChampionPoolOverlapResult(BaseModel):
     sample: UsageSampleSummary
 
 
+class ValorantExclusionCount(BaseModel):
+    code: str
+    game_count: int
+    description: str
+
+
+class ValorantSampleSummary(BaseModel):
+    in_scope_game_count: int
+    eligible_game_count: int
+    excluded_game_count: int
+    coverage_numerator: int
+    coverage_denominator: int
+    counted_events: int
+    duplicate_records_ignored: int
+    eligible_series_count: int
+    map_names: list[str]
+    first_played_on: str | None
+    last_played_on: str | None
+    exclusion_reasons: list[ValorantExclusionCount]
+    excluded_event_count: int = 0
+    event_exclusion_reasons: list[ValorantExclusionCount] = []
+
+
+class ValorantSourceReference(BaseModel):
+    ref: str
+    status: Literal["eligible", "excluded"]
+    exclusion_reason: str | None = None
+
+
+class ValMapRow(BaseModel):
+    map_id: str
+    map_name: str
+    team_id: str
+    team_name: str
+    side: Literal["attack", "defense", "unknown"]
+    game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class ValMapPerformanceResult(BaseModel):
+    kind: Literal["val.map.outcome-counts"]
+    rows: list[ValMapRow]
+    sample: ValorantSampleSummary
+
+
+class ValAgentUsageRow(BaseModel):
+    agent_id: str
+    agent_name: str
+    team_id: str
+    team_name: str
+    game_count: int
+    usage_frequency: float
+
+
+class ValAgentCompositionRow(BaseModel):
+    composition_id: str
+    team_id: str
+    team_name: str
+    map_id: str
+    map_name: str
+    agent_ids: list[str]
+    agent_names: list[str]
+    game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class ValAgentCompositionResult(BaseModel):
+    kind: Literal["val.agent.composition"]
+    rows: list[ValAgentUsageRow]
+    compositions: list[ValAgentCompositionRow]
+    sample: ValorantSampleSummary
+
+
+class ValSidePerformanceRow(BaseModel):
+    team_id: str
+    team_name: str
+    side: Literal["attack", "defense", "unknown"]
+    rounds_played: int
+    round_wins: int
+    round_losses: int
+    round_win_rate: float
+
+
+class ValRoundSidePerformanceResult(BaseModel):
+    kind: Literal["val.round.side-performance"]
+    rows: list[ValSidePerformanceRow]
+    sample: ValorantSampleSummary
+
+
+class ValOpponentPerformanceRow(BaseModel):
+    opponent_id: str
+    opponent_name: str
+    map_id: str
+    map_name: str
+    game_count: int
+    wins: int
+    losses: int
+    win_rate: float
+
+
+class ValOpponentPerformanceResult(BaseModel):
+    kind: Literal["val.opponent.performance"]
+    rows: list[ValOpponentPerformanceRow]
+    sample: ValorantSampleSummary
+
+
+class ValRoundOutcomeRow(BaseModel):
+    round_id: str
+    game_id: str
+    map_id: str
+    map_name: str
+    round_number: int
+    round_phase: str
+    winning_team_id: str
+    winning_team_name: str
+    side: Literal["attack", "defense", "unknown"] | None
+    economy_credits: dict[str, int]
+    played_on: str
+
+
+class ValRoundTrendRow(BaseModel):
+    round_id: str
+    game_id: str
+    played_on: str
+    map_id: str
+    map_name: str
+    round_number: int
+    result: Literal["win", "loss"]
+    cumulative_wins: int
+    cumulative_losses: int
+    cumulative_win_rate: float
+
+
+class ValRoundOutcomesResult(BaseModel):
+    kind: Literal["val.round.outcomes"]
+    rows: list[ValRoundOutcomeRow]
+    trend_rows: list[ValRoundTrendRow]
+    sample: ValorantSampleSummary
+
+
+class ValFirstEliminationRow(BaseModel):
+    team_id: str
+    team_name: str
+    player_id: str
+    player_name: str
+    agent_id: str
+    agent_name: str
+    side: Literal["attack", "defense", "unknown"]
+    first_elimination_count: int
+    rounds_with_first_elimination: int
+    share_of_rounds_with_first_elimination: float
+
+
+class ValFirstEliminationResult(BaseModel):
+    kind: Literal["val.first-elimination"]
+    rows: list[ValFirstEliminationRow]
+    rounds_with_first_elimination: int
+    rounds_without_elimination: int
+    sample: ValorantSampleSummary
+
+
+class ValEconomyRow(BaseModel):
+    team_id: str
+    team_name: str
+    side: Literal["attack", "defense", "unknown"]
+    round_phase: str
+    rounds_played: int
+    average_credits: float
+    round_wins: int
+    round_losses: int
+    round_win_rate: float
+
+
+class ValEconomyResult(BaseModel):
+    kind: Literal["val.economy"]
+    rows: list[ValEconomyRow]
+    sample: ValorantSampleSummary
+
+
+class ValMapRegion(BaseModel):
+    region_id: str
+    name: str
+    polygon: list[list[float]]
+
+
+class ValMapCallout(BaseModel):
+    label: str
+    x: float
+    y: float
+
+
+class ValMapGeometry(BaseModel):
+    map_id: str
+    map_name: str
+    width: float
+    height: float
+    regions: list[ValMapRegion]
+    callouts: list[ValMapCallout]
+
+
+class ValAbilityCastRow(BaseModel):
+    event_id: str
+    game_id: str
+    round_id: str
+    map_id: str
+    map_name: str
+    team_id: str
+    team_name: str
+    player_id: str
+    player_name: str
+    agent_id: str
+    agent_name: str
+    ability_id: str
+    ability_name: str
+    side: Literal["attack", "defense", "unknown"]
+    round_number: int
+    x: float
+    y: float
+    quality: str
+    in_grid: bool
+    location_semantics: Literal["cast_location"]
+    source_ref: str
+
+
+class ValDensityCell(BaseModel):
+    group: Literal["primary", "comparison"]
+    x: float
+    y: float
+    w: float
+    h: float
+    count: int
+
+
+class ValAbilityCastResult(BaseModel):
+    kind: Literal["val.ability-casts"]
+    rows: list[ValAbilityCastRow]
+    geometry: ValMapGeometry | None
+    density_cells: list[ValDensityCell]
+    sample: ValorantSampleSummary
+
+
+class ValOperatorEventRow(BaseModel):
+    event_id: str
+    game_id: str
+    round_id: str
+    map_id: str
+    map_name: str
+    team_id: str
+    team_name: str
+    player_id: str
+    player_name: str
+    agent_id: str
+    agent_name: str
+    side: Literal["attack", "defense", "unknown"]
+    round_phase: str
+    event_type: str
+    x: float | None
+    y: float | None
+    location_semantics: Literal["operator_event_location"]
+    source_ref: str
+
+
+class ValOperatorDistributionRow(BaseModel):
+    map_id: str
+    map_name: str
+    team_id: str
+    team_name: str
+    player_id: str
+    player_name: str
+    agent_id: str
+    agent_name: str
+    side: Literal["attack", "defense", "unknown"]
+    round_phase: str
+    event_type: str
+    event_count: int
+
+
+class ValOperatorEventResult(BaseModel):
+    kind: Literal["val.operator-events"]
+    rows: list[ValOperatorEventRow]
+    distribution: list[ValOperatorDistributionRow]
+    geometry: ValMapGeometry | None
+    sample: ValorantSampleSummary
+
+
 @dataclass(frozen=True)
 class ChampionUsageRun:
     result: ChampionUsageResult
@@ -571,6 +860,15 @@ class ScoutingRun:
         | SidePerformanceResult
         | PatchIntelligenceResult
         | ChampionPoolOverlapResult
+        | ValMapPerformanceResult
+        | ValAgentCompositionResult
+        | ValRoundSidePerformanceResult
+        | ValOpponentPerformanceResult
+        | ValRoundOutcomesResult
+        | ValFirstEliminationResult
+        | ValEconomyResult
+        | ValAbilityCastResult
+        | ValOperatorEventResult
     )
     source_references: list[UsageSourceReference]
     source_references_truncated: bool
@@ -585,8 +883,17 @@ MetricResult = (
     | SidePerformanceResult
     | PatchIntelligenceResult
     | ChampionPoolOverlapResult
+    | ValMapPerformanceResult
+    | ValAgentCompositionResult
+    | ValRoundSidePerformanceResult
+    | ValOpponentPerformanceResult
+    | ValRoundOutcomesResult
+    | ValFirstEliminationResult
+    | ValEconomyResult
+    | ValAbilityCastResult
+    | ValOperatorEventResult
 )
-MetricSourceReference = SourceReference | UsageSourceReference
+MetricSourceReference = SourceReference | UsageSourceReference | ValorantSourceReference
 
 
 # --- Registered queries ------------------------------------------------------------------------

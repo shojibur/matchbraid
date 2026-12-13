@@ -69,7 +69,7 @@ def test_fixtures_match_the_documented_examples() -> None:
 _EXPECTED_EXAMPLE_STATUS = {
     "lol_pick_ban_explorer": ("ready", "partial", "synthetic-lol-draft-v1"),
     "fearless_draft": ("ready", "partial", "synthetic-lol-draft-v1"),
-    "valorant_map_performance": ("unavailable", "not_configured", None),
+    "valorant_map_performance": ("ready", "partial", "synthetic-valorant-tactical-v1"),
     "ai_generated_custom": ("ready", "partial", "synthetic-lol-draft-v1"),
 }
 
@@ -113,7 +113,7 @@ def test_partial_only_under_allow_partial_with_some_available_components(example
     registry = registry_with_available(
         components={"chart.comparison"},
         metrics={"val.map.outcome-counts.v1"},
-        capabilities={"CAP-VAL-001", "CAP-VAL-002", "CAP-VAL-003"},
+        capabilities={"CAP-VAL-001", "CAP-VAL-002", "CAP-VAL-003", "CAP-VAL-004"},
     )
     validation = validate(example("valorant_map_performance"), registry)
     assert validation.status == "partial"
@@ -376,7 +376,7 @@ def test_unsupported_capability_is_reported_distinctly(example: Example) -> None
     spec = example("valorant_map_performance")
     spec["data_requirements"]["capabilities"].append("CAP-VAL-014")
     validation = validate(spec)
-    assert validation.status == "unavailable"
+    assert validation.status == "partial"
     assert IssueCode.CAPABILITY_UNSUPPORTED in codes(validation)
 
 

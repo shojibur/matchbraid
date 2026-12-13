@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "VALORANT Round Outcomes and Trends",
+    "description": "Inspect synthetic round winners, sides, phases, economy values, and chronological cumulative trends.",
+    "game": "valorant",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-VAL-001",
+      "CAP-VAL-003",
+      "CAP-VAL-004",
+      "CAP-VAL-011",
+      "CAP-VAL-013"
+    ],
+    "metrics": [
+      "val.round.outcomes.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "round-table",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "val.round.outcomes.v1",
+      "parameters": {
+        "sort": "count_desc",
+        "show_sample_status": true
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 13
+      },
+      "required_capabilities": [
+        "CAP-VAL-001",
+        "CAP-VAL-003",
+        "CAP-VAL-004",
+        "CAP-VAL-011",
+        "CAP-VAL-013"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "historical_association",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "team",
+      "kind": "team",
+      "label": "Team",
+      "default": "val-team-vanguard",
+      "component_scope": [
+        "round-table"
+      ]
+    },
+    {
+      "filter_id": "opponent",
+      "kind": "opponent",
+      "label": "Opponent",
+      "default": null,
+      "component_scope": [
+        "round-table"
+      ]
+    },
+    {
+      "filter_id": "map",
+      "kind": "map",
+      "label": "Map",
+      "default": null,
+      "component_scope": [
+        "round-table"
+      ]
+    },
+    {
+      "filter_id": "side",
+      "kind": "side",
+      "label": "Round side",
+      "default": null,
+      "component_scope": [
+        "round-table"
+      ]
+    },
+    {
+      "filter_id": "phase",
+      "kind": "round_phase",
+      "label": "Round phase",
+      "default": null,
+      "component_scope": [
+        "round-table"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "team-filter",
+      "source_filter_id": "team",
+      "event": "filter.changed",
+      "targets": [
+        "round-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "opponent-filter",
+      "source_filter_id": "opponent",
+      "event": "filter.changed",
+      "targets": [
+        "round-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "map-filter",
+      "source_filter_id": "map",
+      "event": "filter.changed",
+      "targets": [
+        "round-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "side-filter",
+      "source_filter_id": "side",
+      "event": "filter.changed",
+      "targets": [
+        "round-table"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "phase-filter",
+      "source_filter_id": "phase",
+      "event": "filter.changed",
+      "targets": [
+        "round-table"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}

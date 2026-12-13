@@ -145,13 +145,13 @@ def test_games_and_dataset_status_report_only_the_implemented_synthetic_dataset(
     for item in statuses.values():
         assert item["data_mode"] == "synthetic"
         assert item["grid_mode"]["status"] == "disabled"
-    # One metric works, so LoL is partial, not ready; VALORANT has no dataset at all.
+    # Both games have implemented synthetic slices, not complete coverage.
     assert statuses["lol"]["status"] == "partial"
     assert statuses["lol"]["dataset_version"] == "synthetic-lol-draft-v1"
     assert statuses["lol"]["capability_coverage"]["available"] == 18
-    assert statuses["valorant"]["status"] == "not_configured"
-    assert statuses["valorant"]["dataset_version"] is None
-    assert statuses["valorant"]["capability_coverage"]["available"] == 0
+    assert statuses["valorant"]["status"] == "partial"
+    assert statuses["valorant"]["dataset_version"] == "synthetic-valorant-tactical-v1"
+    assert statuses["valorant"]["capability_coverage"]["available"] == 11
 
     lol_only = assert_success(client.get("/api/v1/datasets/status", params={"game": "lol"}))
     assert [item["game"] for item in lol_only] == ["lol"]
@@ -180,6 +180,17 @@ def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> 
         "CAP-RULE-004",
         "CAP-RULE-005",
         "CAP-RULE-007",
+        "CAP-VAL-001",
+        "CAP-VAL-002",
+        "CAP-VAL-003",
+        "CAP-VAL-004",
+        "CAP-VAL-005",
+        "CAP-VAL-006",
+        "CAP-VAL-007",
+        "CAP-VAL-008",
+        "CAP-VAL-009",
+        "CAP-VAL-011",
+        "CAP-VAL-013",
     }
     assert all(item["availability"]["grid"] in {"unverified", "unsupported"} for item in capabilities)
     lol = assert_success(client.get("/api/v1/capabilities", params={"game": "lol"}))
@@ -196,6 +207,14 @@ def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> 
         "lol.patch.intelligence.v1",
         "lol.champion-pool.overlap.v1",
         "val.map.outcome-counts.v1",
+        "val.agent.composition.v1",
+        "val.round.side-performance.v1",
+        "val.opponent.performance.v1",
+        "val.round.outcomes.v1",
+        "val.first-elimination.v1",
+        "val.economy.v1",
+        "val.ability-casts.v1",
+        "val.operator-events.v1",
     }
     synthetic = {item["metric_id"]: item["availability"]["synthetic"] for item in metrics}
     assert synthetic == {
@@ -207,7 +226,15 @@ def test_catalog_endpoints_do_not_fabricate_availability(client: TestClient) -> 
         "lol.side.performance.v1": "available",
         "lol.patch.intelligence.v1": "available",
         "lol.champion-pool.overlap.v1": "available",
-        "val.map.outcome-counts.v1": "unavailable",
+        "val.map.outcome-counts.v1": "available",
+        "val.agent.composition.v1": "available",
+        "val.round.side-performance.v1": "available",
+        "val.opponent.performance.v1": "available",
+        "val.round.outcomes.v1": "available",
+        "val.first-elimination.v1": "available",
+        "val.economy.v1": "available",
+        "val.ability-casts.v1": "available",
+        "val.operator-events.v1": "available",
     }
     assert all(item["availability"]["grid"] == "unverified" for item in metrics)
 
@@ -237,7 +264,15 @@ def test_predefined_tools_use_the_shared_contract(client: TestClient) -> None:
         "lol-patch-intelligence": "ready",
         "lol-champion-pool-overlap": "ready",
         "lol-player-pool-overlap": "ready",
-        "valorant-map-performance-review": "unavailable",
+        "valorant-map-performance-review": "ready",
+        "valorant-agent-composition": "ready",
+        "valorant-round-side-performance": "ready",
+        "valorant-opponent-performance": "ready",
+        "valorant-round-outcomes": "ready",
+        "valorant-first-elimination": "ready",
+        "valorant-economy-context": "ready",
+        "valorant-utility-explorer": "ready",
+        "valorant-operator-profiler": "ready",
     }
     assert {tool["tool_id"]: tool["validation_status"] for tool in tools} == expected
     for tool in tools:

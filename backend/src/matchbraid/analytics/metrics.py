@@ -23,6 +23,7 @@ from matchbraid.analytics.lol_draft import (
     SortOrder,
 )
 from matchbraid.analytics.lol_usage import USAGE_EXCLUSION_DESCRIPTIONS, LolChampionUsageAnalytics
+from matchbraid.analytics.valorant import ValorantAnalytics
 from matchbraid.registries import METADATA_METRICS, DataMode, EvidenceClassification, Metric, Registry
 
 
@@ -460,6 +461,422 @@ def lol_champion_pool_overlap(analytics: LolChampionUsageAnalytics) -> MetricImp
         filter_options=_scouting_filter_options(
             analytics, ("team", "comparison_team", "player", "comparison_player", "patch")
         ),
+        execute=execute,
+    )
+
+
+def _valorant_filter_options(
+    analytics: ValorantAnalytics, kinds: tuple[str, ...]
+) -> Callable[[], dict[str, list[FilterOption]]]:
+    def options() -> dict[str, list[FilterOption]]:
+        available = analytics.filter_options()
+        return {kind: available.get(kind, []) for kind in kinds}
+
+    return options
+
+
+def _valorant_dataset(analytics: ValorantAnalytics) -> DatasetIdentity:
+    return DatasetIdentity(
+        dataset_id=analytics.dataset_id,
+        dataset_version=analytics.dataset_version,
+        dataset_digest=analytics.dataset_digest,
+        synthetic=analytics.synthetic,
+    )
+
+
+def _valorant_limitations(analytics: ValorantAnalytics, *extra: str) -> tuple[str, ...]:
+    return (
+        (
+            "Independently authored synthetic VALORANT fixtures only; no real GRID records or game assets."
+            if analytics.synthetic
+            else "Validated VALORANT data only."
+        ),
+        *extra,
+        "Evidence records are held in memory and expire on restart or when the bounded store is full.",
+    )
+
+
+def val_map_performance(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.map_performance(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+            side=request.filters.get("side"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="historical_association",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.map.outcome-counts.v1",
+        version=1,
+        calculation_version="val.map.outcome-counts/2.0.0",
+        calculation_definition=(
+            "Count eligible completed synthetic maps for each map, team, and starting side. Wins are maps "
+            "won by that team; win rate is wins divided by that row's game count."
+        ),
+        unit_of_analysis="One team's eligible completed map with a recorded starting side.",
+        eligibility_policy=(
+            "Only completed, session-valid, non-superseded synthetic maps are counted.",
+            "Restart-superseded maps are excluded to avoid double counting.",
+            "Starting side is labeled separately from round-side assignments.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Map outcomes are historical associations, not causal map-strength claims.",
+            "Only independently authored synthetic map and match records are used.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("team", "opponent", "map", "side")),
+        execute=execute,
+    )
+
+
+def val_agent_composition(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.agent_composition(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+            player=request.filters.get("player"),
+            agent=request.filters.get("agent"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="verified_derived_calculation",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.agent.composition.v1",
+        version=1,
+        calculation_version="val.agent.composition/1.0.0",
+        calculation_definition=(
+            "Count distinct eligible maps with each observed agent assignment per team. Usage frequency is "
+            "the agent's map count divided by the team's eligible maps. Compositions group the five observed "
+            "agent assignments per team and map."
+        ),
+        unit_of_analysis="One player-agent assignment in an eligible completed synthetic map.",
+        eligibility_policy=(
+            "Only completed, session-valid, non-superseded maps with complete five-player rosters are counted.",
+            "Incomplete rosters are excluded and reported.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Observed agent use is not proficiency, role assignment, or a recommendation.",
+            "Composition outcomes are historical associations, not causal synergy.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("team", "opponent", "map", "player", "agent")),
+        execute=execute,
+    )
+
+
+def val_round_side_performance(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.round_side_performance(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+            side=request.filters.get("side"),
+            round_phase=request.filters.get("round_phase"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="historical_association",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.round.side-performance.v1",
+        version=1,
+        calculation_version="val.round.side-performance/1.0.0",
+        calculation_definition=(
+            "Count rounds by the recorded team side in each round. Round win rate is rounds won divided by "
+            "rounds played for that side; sides switch between halves."
+        ),
+        unit_of_analysis="One team-side assignment in a completed synthetic round.",
+        eligibility_policy=(
+            "Only rounds from completed, session-valid, non-superseded maps with recorded sides are counted.",
+            "Missing side assignments are not guessed.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Side outcomes are historical associations, not evidence that side caused the result.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("team", "opponent", "map", "side", "round_phase")),
+        execute=execute,
+    )
+
+
+def val_opponent_performance(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.opponent_performance(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="historical_association",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.opponent.performance.v1",
+        version=1,
+        calculation_version="val.opponent.performance/1.0.0",
+        calculation_definition=(
+            "For the selected team, count eligible maps against each opponent by map. Win rate is map wins "
+            "divided by the row's game count."
+        ),
+        unit_of_analysis="One eligible completed map for the selected team.",
+        eligibility_policy=(
+            "Only completed, session-valid, non-superseded synthetic maps are counted.",
+            "A team filter is required to assign the opponent perspective.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Historical opponent results do not predict future outcomes.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("team", "opponent", "map")),
+        execute=execute,
+    )
+
+
+def val_round_outcomes(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.round_outcomes(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+            side=request.filters.get("side"),
+            round_phase=request.filters.get("round_phase"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="historical_association",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.round.outcomes.v1",
+        version=1,
+        calculation_version="val.round.outcomes/1.0.0",
+        calculation_definition=(
+            "List synthetic rounds in chronological order with winner, recorded side, phase, and synthetic "
+            "economy values. When a team is selected, cumulative round wins and losses follow the same order."
+        ),
+        unit_of_analysis="One completed synthetic round.",
+        eligibility_policy=(
+            "Only rounds from completed, session-valid, non-superseded maps are included.",
+            "Round order is deterministic by date, game identifier, and round number.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Round history and cumulative trends do not predict future rounds.",
+            "Economy values are synthetic fixture inputs, not observed purchases or player behavior.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("team", "opponent", "map", "side", "round_phase")),
+        execute=execute,
+    )
+
+
+def val_first_eliminations(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.first_eliminations(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+            player=request.filters.get("player"),
+            agent=request.filters.get("agent"),
+            side=request.filters.get("side"),
+            round_phase=request.filters.get("round_phase"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="historical_association",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.first-elimination.v1",
+        version=1,
+        calculation_version="val.first-elimination/1.0.0",
+        calculation_definition=(
+            "Within each synthetic round, select the elimination with the lowest recorded event order. "
+            "Counts are grouped by player, agent, and side; the share denominator is rounds with at least "
+            "one recorded elimination. Rounds without eliminations are reported separately, not treated as zero."
+        ),
+        unit_of_analysis="The first recorded elimination in a synthetic round.",
+        eligibility_policy=(
+            "Only completed, session-valid, non-superseded maps with recorded elimination events are used.",
+            "Rounds without elimination records are excluded from the first-elimination denominator.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "First eliminations describe observed event order, not continuous movement or future effectiveness.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(
+            analytics, ("team", "opponent", "map", "player", "agent", "side", "round_phase")
+        ),
+        execute=execute,
+    )
+
+
+def val_economy(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.economy(
+            team=request.filters.get("team"),
+            opponent=request.filters.get("opponent"),
+            map_id=request.filters.get("map"),
+            side=request.filters.get("side"),
+            round_phase=request.filters.get("round_phase"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="historical_association",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.economy.v1",
+        version=1,
+        calculation_version="val.economy/1.0.0",
+        calculation_definition=(
+            "Average the synthetic credit values supplied for each team, side, and round phase; round wins "
+            "and losses use the same round scope."
+        ),
+        unit_of_analysis="One team's synthetic credit value in a completed round.",
+        eligibility_policy=(
+            "Only the independently authored synthetic economy values are used; missing values are not imputed.",
+            "Real economy and purchasing behavior remain unavailable.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Economy values are synthetic inputs, not purchasing or loadout inference.",
+            "No real-data economy claim is made.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("team", "opponent", "map", "side", "round_phase")),
+        execute=execute,
+    )
+
+
+def val_ability_casts(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.ability_casts(
+            map_id=request.filters.get("map"),
+            team=request.filters.get("team"),
+            player=request.filters.get("player"),
+            agent=request.filters.get("agent"),
+            ability=request.filters.get("ability"),
+            side=request.filters.get("side"),
+            round_number=request.filters.get("round"),
+            comparison_team=request.filters.get("comparison_team"),
+            comparison_player=request.filters.get("comparison_player"),
+            comparison_agent=request.filters.get("comparison_agent"),
+            comparison_ability=request.filters.get("comparison_ability"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="verified_derived_calculation",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.ability-casts.v1",
+        version=1,
+        calculation_version="val.ability-casts/1.0.0",
+        calculation_definition=(
+            "Filter synthetic ability-cast snapshots by map, team, player, agent, ability, side, round, and "
+            "comparison group. Only validated, in-grid snapshots are plotted. Density cells count recorded "
+            "cast-location snapshots in a 10 by 10 grid over the selected map."
+        ),
+        unit_of_analysis="One validated in-grid synthetic ability-cast location snapshot.",
+        eligibility_policy=(
+            "Only validated in-grid synthetic cast snapshots are plotted.",
+            "Low-quality and out-of-grid snapshots are excluded with reasons.",
+            "The map geometry and events are independently authored synthetic fixtures.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Markers show recorded cast locations at use, not landing points, projectile endpoints, or effect areas.",
+            "No trajectories, continuous movement, or effect geometry are inferred.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(
+            analytics,
+            (
+                "map",
+                "team",
+                "player",
+                "agent",
+                "ability",
+                "side",
+                "round",
+                "comparison_team",
+                "comparison_player",
+                "comparison_agent",
+                "comparison_ability",
+            ),
+        ),
+        execute=execute,
+    )
+
+
+def val_operator_events(analytics: ValorantAnalytics) -> MetricImplementation:
+    def execute(request: MetricRequest) -> MetricOutput:
+        run = analytics.operator_events(
+            map_id=request.filters.get("map"),
+            team=request.filters.get("team"),
+            player=request.filters.get("player"),
+            agent=request.filters.get("agent"),
+            side=request.filters.get("side"),
+            round_phase=request.filters.get("round_phase"),
+        )
+        return MetricOutput(
+            result=run.result,
+            classification="verified_derived_calculation",
+            source_references=run.source_references,
+            source_references_truncated=run.source_references_truncated,
+        )
+
+    return MetricImplementation(
+        metric_id="val.operator-events.v1",
+        version=1,
+        calculation_version="val.operator-events/1.0.0",
+        calculation_definition=(
+            "Filter the synthetic operator-related event records by map, team, player, agent, side, and round "
+            "phase. Events with coordinates are plotted; events without coordinates remain in the event table."
+        ),
+        unit_of_analysis="One recorded synthetic operator-related event.",
+        eligibility_policy=(
+            "Only explicitly classified synthetic operator event types are included.",
+            "Coordinates are optional and missing coordinates are reported, not interpolated.",
+        ),
+        limitations=_valorant_limitations(
+            analytics,
+            "Operator events are synthetic classifications, not weapon purchases, sightlines, or continuous movement.",
+            "No future effectiveness or causal claim is inferred.",
+        ),
+        dataset=_valorant_dataset(analytics),
+        filter_options=_valorant_filter_options(analytics, ("map", "team", "player", "agent", "side", "round_phase")),
         execute=execute,
     )
 

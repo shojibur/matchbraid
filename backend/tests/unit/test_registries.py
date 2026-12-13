@@ -26,7 +26,7 @@ def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_
         **{key: item.availability for key, item in registry.metrics.items()},
         **{key: item.availability for key, item in registry.components.items()},
     }
-    assert len(entries) == 58
+    assert len(entries) == 67
     assert {key for key, availability in entries.items() if availability.synthetic == "available"} == {
         "CAP-LOL-001",
         "CAP-LOL-002",
@@ -46,6 +46,17 @@ def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_
         "CAP-RULE-004",
         "CAP-RULE-005",
         "CAP-RULE-007",
+        "CAP-VAL-001",
+        "CAP-VAL-002",
+        "CAP-VAL-003",
+        "CAP-VAL-004",
+        "CAP-VAL-005",
+        "CAP-VAL-006",
+        "CAP-VAL-007",
+        "CAP-VAL-008",
+        "CAP-VAL-009",
+        "CAP-VAL-011",
+        "CAP-VAL-013",
         "lol.draft.observed-counts.v1",
         "lol.metadata.observed-champion-usage.v1",
         "lol.player.champion-pool.v1",
@@ -54,8 +65,19 @@ def test_only_the_implemented_pick_ban_slice_is_available_and_only_in_synthetic_
         "lol.side.performance.v1",
         "lol.patch.intelligence.v1",
         "lol.champion-pool.overlap.v1",
+        "val.map.outcome-counts.v1",
+        "val.agent.composition.v1",
+        "val.round.side-performance.v1",
+        "val.opponent.performance.v1",
+        "val.round.outcomes.v1",
+        "val.first-elimination.v1",
+        "val.economy.v1",
+        "val.ability-casts.v1",
+        "val.operator-events.v1",
         "chart.distribution",
+        "chart.comparison",
         "table.data",
+        "spatial.event-map",
         "draft.selection-board",
         "draft.validation-summary",
     }
@@ -75,8 +97,8 @@ def test_available_metric_capabilities_are_all_available() -> None:
 def test_dataset_descriptors_are_partial_or_not_configured() -> None:
     registry = default_registry()
     assert registry.dataset("lol").status == "partial"
-    assert registry.dataset("valorant").status == "not_configured"
-    assert registry.dataset("valorant").dataset_version is None
+    assert registry.dataset("valorant").status == "partial"
+    assert registry.dataset("valorant").dataset_version == "synthetic-valorant-tactical-v1"
 
 
 def test_unsupported_source_capability_is_unsupported_not_merely_unavailable() -> None:

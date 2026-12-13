@@ -40,6 +40,24 @@ function queryTitle(result: QueryResult): string {
       return 'Patch intelligence'
     case 'lol.champion-pool.overlap':
       return 'Champion pool overlap'
+    case 'val.map.outcome-counts':
+      return 'VALORANT map performance'
+    case 'val.agent.composition':
+      return 'VALORANT agent usage and compositions'
+    case 'val.round.side-performance':
+      return 'VALORANT attack/defense performance'
+    case 'val.opponent.performance':
+      return 'VALORANT opponent performance'
+    case 'val.round.outcomes':
+      return 'VALORANT round outcomes and trends'
+    case 'val.first-elimination':
+      return 'VALORANT first-elimination patterns'
+    case 'val.economy':
+      return 'VALORANT economy context'
+    case 'val.ability-casts':
+      return 'VALORANT ability-cast locations'
+    case 'val.operator-events':
+      return 'VALORANT operator-related events'
   }
 }
 

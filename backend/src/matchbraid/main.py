@@ -32,8 +32,19 @@ from matchbraid.analytics.metrics import (
     lol_player_champion_pool,
     lol_side_performance,
     lol_team_compositions,
+    val_ability_casts,
+    val_agent_composition,
+    val_economy,
+    val_first_eliminations,
+    val_map_performance,
+    val_operator_events,
+    val_opponent_performance,
+    val_round_outcomes,
+    val_round_side_performance,
 )
 from matchbraid.analytics.store import AnalyticsStore
+from matchbraid.analytics.synthetic_valorant import build_dataset as build_valorant_dataset
+from matchbraid.analytics.valorant import ValorantAnalytics
 from matchbraid.api.draft_routes import router as draft_router
 from matchbraid.api.envelopes import install_error_handlers
 from matchbraid.api.middleware import LocalRequestGuardMiddleware, RequestContextMiddleware
@@ -97,6 +108,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         analytics_store = AnalyticsStore()
         lol_draft = LolDraftAnalytics(synthetic_dataset, store=analytics_store)
         lol_usage = LolChampionUsageAnalytics(synthetic_dataset, store=analytics_store)
+        valorant = ValorantAnalytics(build_valorant_dataset(), store=analytics_store)
         metric_implementations = bind_implementations(
             active_registry,
             [
@@ -108,6 +120,15 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
                 lol_side_performance(lol_usage),
                 lol_patch_intelligence(lol_usage),
                 lol_champion_pool_overlap(lol_usage),
+                val_map_performance(valorant),
+                val_agent_composition(valorant),
+                val_round_side_performance(valorant),
+                val_opponent_performance(valorant),
+                val_round_outcomes(valorant),
+                val_first_eliminations(valorant),
+                val_economy(valorant),
+                val_ability_casts(valorant),
+                val_operator_events(valorant),
             ],
         )
     predefined_tools = load_predefined_tools(active_registry)

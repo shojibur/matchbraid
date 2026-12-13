@@ -1384,9 +1384,9 @@ export interface components {
             registry_version: string;
             rule_context?: components["schemas"]["RuleEvidenceContext"] | null;
             /** Sample */
-            sample: components["schemas"]["SampleSummary"] | components["schemas"]["UsageSampleSummary"];
+            sample: components["schemas"]["SampleSummary"] | components["schemas"]["UsageSampleSummary"] | components["schemas"]["ValorantSampleSummary"];
             /** Source References */
-            source_references: (components["schemas"]["SourceReference"] | components["schemas"]["UsageSourceReference"])[];
+            source_references: (components["schemas"]["SourceReference"] | components["schemas"]["UsageSourceReference"] | components["schemas"]["ValorantSourceReference"])[];
             /** Source References Truncated */
             source_references_truncated: boolean;
             /** Spec Digest */
@@ -2059,7 +2059,7 @@ export interface components {
             /** Metric Version */
             metric_version: number;
             /** Result */
-            result: components["schemas"]["DraftCountsResult"] | components["schemas"]["ChampionUsageResult"] | components["schemas"]["PlayerChampionPoolResult"] | components["schemas"]["TeamCompositionsResult"] | components["schemas"]["OpponentPerformanceResult"] | components["schemas"]["SidePerformanceResult"] | components["schemas"]["PatchIntelligenceResult"] | components["schemas"]["ChampionPoolOverlapResult"];
+            result: components["schemas"]["DraftCountsResult"] | components["schemas"]["ChampionUsageResult"] | components["schemas"]["PlayerChampionPoolResult"] | components["schemas"]["TeamCompositionsResult"] | components["schemas"]["OpponentPerformanceResult"] | components["schemas"]["SidePerformanceResult"] | components["schemas"]["PatchIntelligenceResult"] | components["schemas"]["ChampionPoolOverlapResult"] | components["schemas"]["ValMapPerformanceResult"] | components["schemas"]["ValAgentCompositionResult"] | components["schemas"]["ValRoundSidePerformanceResult"] | components["schemas"]["ValOpponentPerformanceResult"] | components["schemas"]["ValRoundOutcomesResult"] | components["schemas"]["ValFirstEliminationResult"] | components["schemas"]["ValEconomyResult"] | components["schemas"]["ValAbilityCastResult"] | components["schemas"]["ValOperatorEventResult"];
             /** Revision */
             revision: number;
             /** Spec Digest */
@@ -2825,6 +2825,502 @@ export interface components {
              */
             status: "eligible" | "excluded";
         };
+        /** ValAbilityCastResult */
+        ValAbilityCastResult: {
+            /** Density Cells */
+            density_cells: components["schemas"]["ValDensityCell"][];
+            geometry: components["schemas"]["ValMapGeometry"] | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.ability-casts";
+            /** Rows */
+            rows: components["schemas"]["ValAbilityCastRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValAbilityCastRow */
+        ValAbilityCastRow: {
+            /** Ability Id */
+            ability_id: string;
+            /** Ability Name */
+            ability_name: string;
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Event Id */
+            event_id: string;
+            /** Game Id */
+            game_id: string;
+            /** In Grid */
+            in_grid: boolean;
+            /**
+             * Location Semantics
+             * @constant
+             */
+            location_semantics: "cast_location";
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Quality */
+            quality: string;
+            /** Round Id */
+            round_id: string;
+            /** Round Number */
+            round_number: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Source Ref */
+            source_ref: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** ValAgentCompositionResult */
+        ValAgentCompositionResult: {
+            /** Compositions */
+            compositions: components["schemas"]["ValAgentCompositionRow"][];
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.agent.composition";
+            /** Rows */
+            rows: components["schemas"]["ValAgentUsageRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValAgentCompositionRow */
+        ValAgentCompositionRow: {
+            /** Agent Ids */
+            agent_ids: string[];
+            /** Agent Names */
+            agent_names: string[];
+            /** Composition Id */
+            composition_id: string;
+            /** Game Count */
+            game_count: number;
+            /** Losses */
+            losses: number;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
+        };
+        /** ValAgentUsageRow */
+        ValAgentUsageRow: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Game Count */
+            game_count: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Usage Frequency */
+            usage_frequency: number;
+        };
+        /** ValDensityCell */
+        ValDensityCell: {
+            /** Count */
+            count: number;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "primary" | "comparison";
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** ValEconomyResult */
+        ValEconomyResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.economy";
+            /** Rows */
+            rows: components["schemas"]["ValEconomyRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValEconomyRow */
+        ValEconomyRow: {
+            /** Average Credits */
+            average_credits: number;
+            /** Round Losses */
+            round_losses: number;
+            /** Round Phase */
+            round_phase: string;
+            /** Round Win Rate */
+            round_win_rate: number;
+            /** Round Wins */
+            round_wins: number;
+            /** Rounds Played */
+            rounds_played: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** ValFirstEliminationResult */
+        ValFirstEliminationResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.first-elimination";
+            /** Rounds With First Elimination */
+            rounds_with_first_elimination: number;
+            /** Rounds Without Elimination */
+            rounds_without_elimination: number;
+            /** Rows */
+            rows: components["schemas"]["ValFirstEliminationRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValFirstEliminationRow */
+        ValFirstEliminationRow: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** First Elimination Count */
+            first_elimination_count: number;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Rounds With First Elimination */
+            rounds_with_first_elimination: number;
+            /** Share Of Rounds With First Elimination */
+            share_of_rounds_with_first_elimination: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** ValMapCallout */
+        ValMapCallout: {
+            /** Label */
+            label: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** ValMapGeometry */
+        ValMapGeometry: {
+            /** Callouts */
+            callouts: components["schemas"]["ValMapCallout"][];
+            /** Height */
+            height: number;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Regions */
+            regions: components["schemas"]["ValMapRegion"][];
+            /** Width */
+            width: number;
+        };
+        /** ValMapPerformanceResult */
+        ValMapPerformanceResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.map.outcome-counts";
+            /** Rows */
+            rows: components["schemas"]["ValMapRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValMapRegion */
+        ValMapRegion: {
+            /** Name */
+            name: string;
+            /** Polygon */
+            polygon: number[][];
+            /** Region Id */
+            region_id: string;
+        };
+        /** ValMapRow */
+        ValMapRow: {
+            /** Game Count */
+            game_count: number;
+            /** Losses */
+            losses: number;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
+        };
+        /** ValOperatorDistributionRow */
+        ValOperatorDistributionRow: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Event Count */
+            event_count: number;
+            /** Event Type */
+            event_type: string;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Round Phase */
+            round_phase: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** ValOperatorEventResult */
+        ValOperatorEventResult: {
+            /** Distribution */
+            distribution: components["schemas"]["ValOperatorDistributionRow"][];
+            geometry: components["schemas"]["ValMapGeometry"] | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.operator-events";
+            /** Rows */
+            rows: components["schemas"]["ValOperatorEventRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValOperatorEventRow */
+        ValOperatorEventRow: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Event Id */
+            event_id: string;
+            /** Event Type */
+            event_type: string;
+            /** Game Id */
+            game_id: string;
+            /**
+             * Location Semantics
+             * @constant
+             */
+            location_semantics: "operator_event_location";
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Player Id */
+            player_id: string;
+            /** Player Name */
+            player_name: string;
+            /** Round Id */
+            round_id: string;
+            /** Round Phase */
+            round_phase: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Source Ref */
+            source_ref: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** X */
+            x: number | null;
+            /** Y */
+            y: number | null;
+        };
+        /** ValOpponentPerformanceResult */
+        ValOpponentPerformanceResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.opponent.performance";
+            /** Rows */
+            rows: components["schemas"]["ValOpponentPerformanceRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValOpponentPerformanceRow */
+        ValOpponentPerformanceRow: {
+            /** Game Count */
+            game_count: number;
+            /** Losses */
+            losses: number;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Opponent Id */
+            opponent_id: string;
+            /** Opponent Name */
+            opponent_name: string;
+            /** Win Rate */
+            win_rate: number;
+            /** Wins */
+            wins: number;
+        };
+        /** ValRoundOutcomeRow */
+        ValRoundOutcomeRow: {
+            /** Economy Credits */
+            economy_credits: {
+                [key: string]: number;
+            };
+            /** Game Id */
+            game_id: string;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Played On */
+            played_on: string;
+            /** Round Id */
+            round_id: string;
+            /** Round Number */
+            round_number: number;
+            /** Round Phase */
+            round_phase: string;
+            /** Side */
+            side: ("attack" | "defense" | "unknown") | null;
+            /** Winning Team Id */
+            winning_team_id: string;
+            /** Winning Team Name */
+            winning_team_name: string;
+        };
+        /** ValRoundOutcomesResult */
+        ValRoundOutcomesResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.round.outcomes";
+            /** Rows */
+            rows: components["schemas"]["ValRoundOutcomeRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+            /** Trend Rows */
+            trend_rows: components["schemas"]["ValRoundTrendRow"][];
+        };
+        /** ValRoundSidePerformanceResult */
+        ValRoundSidePerformanceResult: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "val.round.side-performance";
+            /** Rows */
+            rows: components["schemas"]["ValSidePerformanceRow"][];
+            sample: components["schemas"]["ValorantSampleSummary"];
+        };
+        /** ValRoundTrendRow */
+        ValRoundTrendRow: {
+            /** Cumulative Losses */
+            cumulative_losses: number;
+            /** Cumulative Win Rate */
+            cumulative_win_rate: number;
+            /** Cumulative Wins */
+            cumulative_wins: number;
+            /** Game Id */
+            game_id: string;
+            /** Map Id */
+            map_id: string;
+            /** Map Name */
+            map_name: string;
+            /** Played On */
+            played_on: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "win" | "loss";
+            /** Round Id */
+            round_id: string;
+            /** Round Number */
+            round_number: number;
+        };
+        /** ValSidePerformanceRow */
+        ValSidePerformanceRow: {
+            /** Round Losses */
+            round_losses: number;
+            /** Round Win Rate */
+            round_win_rate: number;
+            /** Round Wins */
+            round_wins: number;
+            /** Rounds Played */
+            rounds_played: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "attack" | "defense" | "unknown";
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
         /** ValidationIssue */
         ValidationIssue: {
             code: components["schemas"]["IssueCode"];
@@ -2839,6 +3335,64 @@ export interface components {
              * @enum {string}
              */
             severity: "error" | "unavailable";
+        };
+        /** ValorantExclusionCount */
+        ValorantExclusionCount: {
+            /** Code */
+            code: string;
+            /** Description */
+            description: string;
+            /** Game Count */
+            game_count: number;
+        };
+        /** ValorantSampleSummary */
+        ValorantSampleSummary: {
+            /** Counted Events */
+            counted_events: number;
+            /** Coverage Denominator */
+            coverage_denominator: number;
+            /** Coverage Numerator */
+            coverage_numerator: number;
+            /** Duplicate Records Ignored */
+            duplicate_records_ignored: number;
+            /** Eligible Game Count */
+            eligible_game_count: number;
+            /** Eligible Series Count */
+            eligible_series_count: number;
+            /**
+             * Event Exclusion Reasons
+             * @default []
+             */
+            event_exclusion_reasons: components["schemas"]["ValorantExclusionCount"][];
+            /**
+             * Excluded Event Count
+             * @default 0
+             */
+            excluded_event_count: number;
+            /** Excluded Game Count */
+            excluded_game_count: number;
+            /** Exclusion Reasons */
+            exclusion_reasons: components["schemas"]["ValorantExclusionCount"][];
+            /** First Played On */
+            first_played_on: string | null;
+            /** In Scope Game Count */
+            in_scope_game_count: number;
+            /** Last Played On */
+            last_played_on: string | null;
+            /** Map Names */
+            map_names: string[];
+        };
+        /** ValorantSourceReference */
+        ValorantSourceReference: {
+            /** Exclusion Reason */
+            exclusion_reason?: string | null;
+            /** Ref */
+            ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "eligible" | "excluded";
         };
         /** WorkspaceLink */
         WorkspaceLink: {

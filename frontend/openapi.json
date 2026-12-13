@@ -2403,6 +2403,9 @@
               },
               {
                 "$ref": "#/components/schemas/UsageSampleSummary"
+              },
+              {
+                "$ref": "#/components/schemas/ValorantSampleSummary"
               }
             ],
             "title": "Sample"
@@ -2415,6 +2418,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/UsageSourceReference"
+                },
+                {
+                  "$ref": "#/components/schemas/ValorantSourceReference"
                 }
               ]
             },
@@ -4296,6 +4302,33 @@
               },
               {
                 "$ref": "#/components/schemas/ChampionPoolOverlapResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValMapPerformanceResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValAgentCompositionResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValRoundSidePerformanceResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValOpponentPerformanceResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValRoundOutcomesResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValFirstEliminationResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValEconomyResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValAbilityCastResult"
+              },
+              {
+                "$ref": "#/components/schemas/ValOperatorEventResult"
               }
             ],
             "title": "Result"
@@ -6498,6 +6531,1274 @@
         "title": "UsageSourceReference",
         "type": "object"
       },
+      "ValAbilityCastResult": {
+        "properties": {
+          "density_cells": {
+            "items": {
+              "$ref": "#/components/schemas/ValDensityCell"
+            },
+            "title": "Density Cells",
+            "type": "array"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValMapGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "val.ability-casts",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValAbilityCastRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "geometry",
+          "density_cells",
+          "sample"
+        ],
+        "title": "ValAbilityCastResult",
+        "type": "object"
+      },
+      "ValAbilityCastRow": {
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "string"
+          },
+          "ability_name": {
+            "title": "Ability Name",
+            "type": "string"
+          },
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "in_grid": {
+            "title": "In Grid",
+            "type": "boolean"
+          },
+          "location_semantics": {
+            "const": "cast_location",
+            "title": "Location Semantics",
+            "type": "string"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "round_id": {
+            "title": "Round Id",
+            "type": "string"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "source_ref": {
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "event_id",
+          "game_id",
+          "round_id",
+          "map_id",
+          "map_name",
+          "team_id",
+          "team_name",
+          "player_id",
+          "player_name",
+          "agent_id",
+          "agent_name",
+          "ability_id",
+          "ability_name",
+          "side",
+          "round_number",
+          "x",
+          "y",
+          "quality",
+          "in_grid",
+          "location_semantics",
+          "source_ref"
+        ],
+        "title": "ValAbilityCastRow",
+        "type": "object"
+      },
+      "ValAgentCompositionResult": {
+        "properties": {
+          "compositions": {
+            "items": {
+              "$ref": "#/components/schemas/ValAgentCompositionRow"
+            },
+            "title": "Compositions",
+            "type": "array"
+          },
+          "kind": {
+            "const": "val.agent.composition",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValAgentUsageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "compositions",
+          "sample"
+        ],
+        "title": "ValAgentCompositionResult",
+        "type": "object"
+      },
+      "ValAgentCompositionRow": {
+        "properties": {
+          "agent_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Agent Ids",
+            "type": "array"
+          },
+          "agent_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Agent Names",
+            "type": "array"
+          },
+          "composition_id": {
+            "title": "Composition Id",
+            "type": "string"
+          },
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "composition_id",
+          "team_id",
+          "team_name",
+          "map_id",
+          "map_name",
+          "agent_ids",
+          "agent_names",
+          "game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "ValAgentCompositionRow",
+        "type": "object"
+      },
+      "ValAgentUsageRow": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "usage_frequency": {
+            "title": "Usage Frequency",
+            "type": "number"
+          }
+        },
+        "required": [
+          "agent_id",
+          "agent_name",
+          "team_id",
+          "team_name",
+          "game_count",
+          "usage_frequency"
+        ],
+        "title": "ValAgentUsageRow",
+        "type": "object"
+      },
+      "ValDensityCell": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "group": {
+            "enum": [
+              "primary",
+              "comparison"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "w": {
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "group",
+          "x",
+          "y",
+          "w",
+          "h",
+          "count"
+        ],
+        "title": "ValDensityCell",
+        "type": "object"
+      },
+      "ValEconomyResult": {
+        "properties": {
+          "kind": {
+            "const": "val.economy",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValEconomyRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "sample"
+        ],
+        "title": "ValEconomyResult",
+        "type": "object"
+      },
+      "ValEconomyRow": {
+        "properties": {
+          "average_credits": {
+            "title": "Average Credits",
+            "type": "number"
+          },
+          "round_losses": {
+            "title": "Round Losses",
+            "type": "integer"
+          },
+          "round_phase": {
+            "title": "Round Phase",
+            "type": "string"
+          },
+          "round_win_rate": {
+            "title": "Round Win Rate",
+            "type": "number"
+          },
+          "round_wins": {
+            "title": "Round Wins",
+            "type": "integer"
+          },
+          "rounds_played": {
+            "title": "Rounds Played",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "side",
+          "round_phase",
+          "rounds_played",
+          "average_credits",
+          "round_wins",
+          "round_losses",
+          "round_win_rate"
+        ],
+        "title": "ValEconomyRow",
+        "type": "object"
+      },
+      "ValFirstEliminationResult": {
+        "properties": {
+          "kind": {
+            "const": "val.first-elimination",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rounds_with_first_elimination": {
+            "title": "Rounds With First Elimination",
+            "type": "integer"
+          },
+          "rounds_without_elimination": {
+            "title": "Rounds Without Elimination",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValFirstEliminationRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "rounds_with_first_elimination",
+          "rounds_without_elimination",
+          "sample"
+        ],
+        "title": "ValFirstEliminationResult",
+        "type": "object"
+      },
+      "ValFirstEliminationRow": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "first_elimination_count": {
+            "title": "First Elimination Count",
+            "type": "integer"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "rounds_with_first_elimination": {
+            "title": "Rounds With First Elimination",
+            "type": "integer"
+          },
+          "share_of_rounds_with_first_elimination": {
+            "title": "Share Of Rounds With First Elimination",
+            "type": "number"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "player_id",
+          "player_name",
+          "agent_id",
+          "agent_name",
+          "side",
+          "first_elimination_count",
+          "rounds_with_first_elimination",
+          "share_of_rounds_with_first_elimination"
+        ],
+        "title": "ValFirstEliminationRow",
+        "type": "object"
+      },
+      "ValMapCallout": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "x",
+          "y"
+        ],
+        "title": "ValMapCallout",
+        "type": "object"
+      },
+      "ValMapGeometry": {
+        "properties": {
+          "callouts": {
+            "items": {
+              "$ref": "#/components/schemas/ValMapCallout"
+            },
+            "title": "Callouts",
+            "type": "array"
+          },
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/ValMapRegion"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "map_id",
+          "map_name",
+          "width",
+          "height",
+          "regions",
+          "callouts"
+        ],
+        "title": "ValMapGeometry",
+        "type": "object"
+      },
+      "ValMapPerformanceResult": {
+        "properties": {
+          "kind": {
+            "const": "val.map.outcome-counts",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValMapRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "sample"
+        ],
+        "title": "ValMapPerformanceResult",
+        "type": "object"
+      },
+      "ValMapRegion": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "polygon": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Polygon",
+            "type": "array"
+          },
+          "region_id": {
+            "title": "Region Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region_id",
+          "name",
+          "polygon"
+        ],
+        "title": "ValMapRegion",
+        "type": "object"
+      },
+      "ValMapRow": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "map_id",
+          "map_name",
+          "team_id",
+          "team_name",
+          "side",
+          "game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "ValMapRow",
+        "type": "object"
+      },
+      "ValOperatorDistributionRow": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "round_phase": {
+            "title": "Round Phase",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "map_id",
+          "map_name",
+          "team_id",
+          "team_name",
+          "player_id",
+          "player_name",
+          "agent_id",
+          "agent_name",
+          "side",
+          "round_phase",
+          "event_type",
+          "event_count"
+        ],
+        "title": "ValOperatorDistributionRow",
+        "type": "object"
+      },
+      "ValOperatorEventResult": {
+        "properties": {
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/ValOperatorDistributionRow"
+            },
+            "title": "Distribution",
+            "type": "array"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValMapGeometry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "val.operator-events",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValOperatorEventRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "distribution",
+          "geometry",
+          "sample"
+        ],
+        "title": "ValOperatorEventResult",
+        "type": "object"
+      },
+      "ValOperatorEventRow": {
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "location_semantics": {
+            "const": "operator_event_location",
+            "title": "Location Semantics",
+            "type": "string"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "round_id": {
+            "title": "Round Id",
+            "type": "string"
+          },
+          "round_phase": {
+            "title": "Round Phase",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "source_ref": {
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "event_id",
+          "game_id",
+          "round_id",
+          "map_id",
+          "map_name",
+          "team_id",
+          "team_name",
+          "player_id",
+          "player_name",
+          "agent_id",
+          "agent_name",
+          "side",
+          "round_phase",
+          "event_type",
+          "x",
+          "y",
+          "location_semantics",
+          "source_ref"
+        ],
+        "title": "ValOperatorEventRow",
+        "type": "object"
+      },
+      "ValOpponentPerformanceResult": {
+        "properties": {
+          "kind": {
+            "const": "val.opponent.performance",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValOpponentPerformanceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "sample"
+        ],
+        "title": "ValOpponentPerformanceResult",
+        "type": "object"
+      },
+      "ValOpponentPerformanceRow": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "opponent_id": {
+            "title": "Opponent Id",
+            "type": "string"
+          },
+          "opponent_name": {
+            "title": "Opponent Name",
+            "type": "string"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "opponent_id",
+          "opponent_name",
+          "map_id",
+          "map_name",
+          "game_count",
+          "wins",
+          "losses",
+          "win_rate"
+        ],
+        "title": "ValOpponentPerformanceRow",
+        "type": "object"
+      },
+      "ValRoundOutcomeRow": {
+        "properties": {
+          "economy_credits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Economy Credits",
+            "type": "object"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "round_id": {
+            "title": "Round Id",
+            "type": "string"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "round_phase": {
+            "title": "Round Phase",
+            "type": "string"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "attack",
+                  "defense",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "winning_team_id": {
+            "title": "Winning Team Id",
+            "type": "string"
+          },
+          "winning_team_name": {
+            "title": "Winning Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "round_id",
+          "game_id",
+          "map_id",
+          "map_name",
+          "round_number",
+          "round_phase",
+          "winning_team_id",
+          "winning_team_name",
+          "side",
+          "economy_credits",
+          "played_on"
+        ],
+        "title": "ValRoundOutcomeRow",
+        "type": "object"
+      },
+      "ValRoundOutcomesResult": {
+        "properties": {
+          "kind": {
+            "const": "val.round.outcomes",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValRoundOutcomeRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          },
+          "trend_rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValRoundTrendRow"
+            },
+            "title": "Trend Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "trend_rows",
+          "sample"
+        ],
+        "title": "ValRoundOutcomesResult",
+        "type": "object"
+      },
+      "ValRoundSidePerformanceResult": {
+        "properties": {
+          "kind": {
+            "const": "val.round.side-performance",
+            "title": "Kind",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ValSidePerformanceRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/ValorantSampleSummary"
+          }
+        },
+        "required": [
+          "kind",
+          "rows",
+          "sample"
+        ],
+        "title": "ValRoundSidePerformanceResult",
+        "type": "object"
+      },
+      "ValRoundTrendRow": {
+        "properties": {
+          "cumulative_losses": {
+            "title": "Cumulative Losses",
+            "type": "integer"
+          },
+          "cumulative_win_rate": {
+            "title": "Cumulative Win Rate",
+            "type": "number"
+          },
+          "cumulative_wins": {
+            "title": "Cumulative Wins",
+            "type": "integer"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "map_id": {
+            "title": "Map Id",
+            "type": "string"
+          },
+          "map_name": {
+            "title": "Map Name",
+            "type": "string"
+          },
+          "played_on": {
+            "title": "Played On",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "win",
+              "loss"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "round_id": {
+            "title": "Round Id",
+            "type": "string"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round_id",
+          "game_id",
+          "played_on",
+          "map_id",
+          "map_name",
+          "round_number",
+          "result",
+          "cumulative_wins",
+          "cumulative_losses",
+          "cumulative_win_rate"
+        ],
+        "title": "ValRoundTrendRow",
+        "type": "object"
+      },
+      "ValSidePerformanceRow": {
+        "properties": {
+          "round_losses": {
+            "title": "Round Losses",
+            "type": "integer"
+          },
+          "round_win_rate": {
+            "title": "Round Win Rate",
+            "type": "number"
+          },
+          "round_wins": {
+            "title": "Round Wins",
+            "type": "integer"
+          },
+          "rounds_played": {
+            "title": "Rounds Played",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "attack",
+              "defense",
+              "unknown"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "side",
+          "rounds_played",
+          "round_wins",
+          "round_losses",
+          "round_win_rate"
+        ],
+        "title": "ValSidePerformanceRow",
+        "type": "object"
+      },
       "ValidationIssue": {
         "properties": {
           "code": {
@@ -6546,6 +7847,163 @@
           "message"
         ],
         "title": "ValidationIssue",
+        "type": "object"
+      },
+      "ValorantExclusionCount": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "game_count",
+          "description"
+        ],
+        "title": "ValorantExclusionCount",
+        "type": "object"
+      },
+      "ValorantSampleSummary": {
+        "properties": {
+          "counted_events": {
+            "title": "Counted Events",
+            "type": "integer"
+          },
+          "coverage_denominator": {
+            "title": "Coverage Denominator",
+            "type": "integer"
+          },
+          "coverage_numerator": {
+            "title": "Coverage Numerator",
+            "type": "integer"
+          },
+          "duplicate_records_ignored": {
+            "title": "Duplicate Records Ignored",
+            "type": "integer"
+          },
+          "eligible_game_count": {
+            "title": "Eligible Game Count",
+            "type": "integer"
+          },
+          "eligible_series_count": {
+            "title": "Eligible Series Count",
+            "type": "integer"
+          },
+          "event_exclusion_reasons": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ValorantExclusionCount"
+            },
+            "title": "Event Exclusion Reasons",
+            "type": "array"
+          },
+          "excluded_event_count": {
+            "default": 0,
+            "title": "Excluded Event Count",
+            "type": "integer"
+          },
+          "excluded_game_count": {
+            "title": "Excluded Game Count",
+            "type": "integer"
+          },
+          "exclusion_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ValorantExclusionCount"
+            },
+            "title": "Exclusion Reasons",
+            "type": "array"
+          },
+          "first_played_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Played On"
+          },
+          "in_scope_game_count": {
+            "title": "In Scope Game Count",
+            "type": "integer"
+          },
+          "last_played_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Played On"
+          },
+          "map_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Map Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "in_scope_game_count",
+          "eligible_game_count",
+          "excluded_game_count",
+          "coverage_numerator",
+          "coverage_denominator",
+          "counted_events",
+          "duplicate_records_ignored",
+          "eligible_series_count",
+          "map_names",
+          "first_played_on",
+          "last_played_on",
+          "exclusion_reasons"
+        ],
+        "title": "ValorantSampleSummary",
+        "type": "object"
+      },
+      "ValorantSourceReference": {
+        "properties": {
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclusion Reason"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "eligible",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "status"
+        ],
+        "title": "ValorantSourceReference",
         "type": "object"
       },
       "WorkspaceLink": {

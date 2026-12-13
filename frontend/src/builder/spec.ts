@@ -166,7 +166,9 @@ export function defaultParameters(
   const result: Record<string, ParameterValue> = {}
   for (const [name, property] of Object.entries(properties)) {
     const kind = propertyKind(property)
-    if (name === 'measure') result[name] = 'count'
+    if (name === 'measure') {
+      result[name] = component.component_id === 'chart.comparison' ? 'eligible_outcome_count' : 'count'
+    } else if (name === 'group_by') result[name] = ['map', 'side']
     else if (name === 'split_by') {
       result[name] = metricId === 'lol.draft.observed-counts.v1' ? ['pick', 'ban'] : ['observed_game']
     } else if (name === 'sort') result[name] = 'count_desc'
@@ -176,9 +178,15 @@ export function defaultParameters(
     else if (name === 'champion_catalog_version') result[name] = 'synthetic-fearless-champions-v1'
     else if (name === 'pool_source') result[name] = 'coach_authored'
     else if (name === 'show_rule_sources') result[name] = true
+    else if (name === 'marker_size') result[name] = 6
+    else if (name === 'density_bins') result[name] = 10
+    else if (name === 'region_id') result[name] = null
     else if (kind === 'enum') result[name] = enumValues(property)[0] ?? null
     else if (kind === 'boolean') result[name] = false
-    else if (kind === 'number') result[name] = 0
+    else if (kind === 'number') {
+      const variant = propertyVariant(property)
+      result[name] = typeof variant.minimum === 'number' ? variant.minimum : 0
+    }
     else if (kind === 'array') result[name] = []
     else if (required.has(name)) result[name] = ''
   }

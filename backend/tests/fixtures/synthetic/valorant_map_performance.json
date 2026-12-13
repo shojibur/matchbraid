@@ -15,7 +15,8 @@
     "capabilities": [
       "CAP-VAL-001",
       "CAP-VAL-002",
-      "CAP-VAL-003"
+      "CAP-VAL-003",
+      "CAP-VAL-004"
     ],
     "metrics": [
       "val.map.outcome-counts.v1"
@@ -49,13 +50,15 @@
       "required_capabilities": [
         "CAP-VAL-001",
         "CAP-VAL-002",
-        "CAP-VAL-003"
+        "CAP-VAL-003",
+        "CAP-VAL-004"
       ],
       "evidence_policy": {
         "required": true,
         "allowed_classifications": [
           "directly_observed_event",
           "verified_derived_calculation",
+          "historical_association",
           "insufficient_evidence"
         ]
       }
@@ -77,13 +80,15 @@
       "required_capabilities": [
         "CAP-VAL-001",
         "CAP-VAL-002",
-        "CAP-VAL-003"
+        "CAP-VAL-003",
+        "CAP-VAL-004"
       ],
       "evidence_policy": {
         "required": true,
         "allowed_classifications": [
           "directly_observed_event",
           "verified_derived_calculation",
+          "historical_association",
           "insufficient_evidence"
         ]
       }

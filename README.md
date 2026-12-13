@@ -23,7 +23,7 @@ These are plans, not implemented capabilities or validated findings. Evidence, l
 
 ## Project status
 
-What works now (M1-M8A plus the M3F synthetic scouting toolkit and M5D visual builder):
+What works now (M1-M8A plus the M3F synthetic scouting toolkit, M5D visual builder, and M6 VALORANT intelligence):
 
 - A FastAPI backend with typed `/api/v1` catalog and workspace endpoints, strict `WorkspaceSpec` v1 validation, shared registries, and SQLite persistence with versioned migrations and optimistic revisions.
 - A Vue 3 Command Center with a persistent synthetic-mode banner, runtime AI status, data and capability readiness, and creating, opening, editing, and validating workspaces. It is rendered from validated specs by a shared renderer.
@@ -38,7 +38,7 @@ What works now (M1-M8A plus the M3F synthetic scouting toolkit and M5D visual bu
 
 Not yet available:
 
-- Eight LoL analytical metrics are available in synthetic mode; metadata activation exposes only metadata-observed champion usage and side performance after owner review, and VALORANT remains unavailable. League of Legends readiness remains partial. Synthetic and coach-authored results describe fictional teams and say nothing about real teams.
+- Eight LoL and nine VALORANT analytical metrics are available in synthetic mode; metadata activation exposes only metadata-observed champion usage and side performance after owner review. VALORANT real-data capabilities remain unavailable. Synthetic and coach-authored results describe fictional teams and say nothing about real teams.
 - Runtime AI is disabled by default. Braid Studio supports a server-side OpenAI structured-output provider (`MATCHBRAID_AI_PROVIDER=openai`, `MATCHBRAID_AI_API_KEY`, optional `MATCHBRAID_AI_MODEL`) and a deterministic test provider that requires explicit test opt-in. A five-request synthetic live evaluation suite is documented in `docs/DEVELOPMENT.md`; it requires explicit owner authorization and has not been run. No paid live request has been made or verified. Saved generated workspaces continue to run with AI disabled.
 - Real GRID mode is hard-disabled. The event-backed draft gate remains unresolved and normalized GRID export is not trusted for production. The separate metadata-only gate is synthetically tested and now distinguishes dataset blockers, isolated game exclusions, and informational duplicate collapse. Real metadata remains `needs_review` pending an owner-issued source-bound attestation and local reconciliation of excluded games; no metric has been validated on real records. Preparation sessions and Coach Briefs are local, coach-authored artifacts; real GRID evidence is not activated.
 

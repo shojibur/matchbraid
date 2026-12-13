@@ -7,6 +7,7 @@ import {
   type EvidenceRecord,
   type SampleSummary,
   type UsageSampleSummary,
+  type ValorantSampleSummary,
 } from '@/api/client'
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
@@ -37,6 +38,14 @@ const usageSample = computed<UsageSampleSummary | null>(() => {
 const draftSample = computed<SampleSummary | null>(() => {
   const value = record.value?.sample
   return value && 'counted_pick_actions' in value ? value : null
+})
+const valorantSample = computed<ValorantSampleSummary | null>(() => {
+  const value = record.value?.sample
+  return value && 'counted_events' in value ? value : null
+})
+const patchSample = computed(() => {
+  const value = record.value?.sample
+  return value && 'eligible_patches' in value ? value : null
 })
 
 async function load(reference: string): Promise<void> {
@@ -198,7 +207,13 @@ watch(
             <dd data-field="excluded">{{ sample.excluded_game_count }}</dd>
             <dt class="text-text-secondary">Coverage</dt>
             <dd>{{ sample.coverage_numerator }} of {{ sample.coverage_denominator }} games in scope</dd>
-            <template v-if="usageSample">
+            <template v-if="valorantSample">
+              <dt class="text-text-secondary">Counted events</dt>
+              <dd data-field="counted-events">{{ valorantSample.counted_events }}</dd>
+              <dt class="text-text-secondary">Events excluded from spatial view</dt>
+              <dd data-field="excluded-events">{{ valorantSample.excluded_event_count }}</dd>
+            </template>
+            <template v-else-if="usageSample">
               <dt class="text-text-secondary">Counted roster observations</dt>
               <dd data-field="counted-roster-observations">{{ usageSample.counted_roster_observations }}</dd>
             </template>
@@ -211,10 +226,24 @@ watch(
             <dt class="text-text-secondary">Boundaries</dt>
             <dd>
               {{ sample.eligible_series_count }} series ·
-              patches {{ sample.eligible_patches.join(', ') || 'none' }} ·
+              <template v-if="valorantSample">
+                maps {{ valorantSample.map_names.join(', ') || 'none' }} ·
+              </template>
+              <template v-else-if="patchSample">
+                patches {{ patchSample.eligible_patches.join(', ') || 'none' }} ·
+              </template>
               {{ sample.first_played_on ?? '—' }} to {{ sample.last_played_on ?? '—' }}
             </dd>
           </dl>
+          <ul
+            v-if="valorantSample?.event_exclusion_reasons.length"
+            class="list-disc pl-5 text-text-secondary"
+            data-testid="evidence-event-exclusions"
+          >
+            <li v-for="item in valorantSample.event_exclusion_reasons" :key="item.code">
+              <span class="font-mono text-xs">{{ item.code }}</span> ({{ item.game_count }}) — {{ item.description }}
+            </li>
+          </ul>
           <ul v-if="sample.exclusion_reasons.length" class="list-disc pl-5 text-text-secondary" data-testid="evidence-exclusions">
             <li v-for="item in sample.exclusion_reasons" :key="item.code">
               <span class="font-mono text-xs">{{ item.code }}</span> ({{ item.game_count }}) — {{ item.description }}

@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "workspace": {
+    "id": null,
+    "title": "VALORANT Operator Profiler",
+    "description": "Inspect explicitly classified synthetic operator-related events by map, player, agent, side, and round phase. No movement, sightline, or purchase inference.",
+    "game": "valorant",
+    "revision": 1,
+    "origin": {
+      "kind": "predefined_tool",
+      "template_id": null
+    }
+  },
+  "data_requirements": {
+    "capabilities": [
+      "CAP-VAL-001",
+      "CAP-VAL-003",
+      "CAP-VAL-009"
+    ],
+    "metrics": [
+      "val.operator-events.v1"
+    ],
+    "coverage_policy": "require_all"
+  },
+  "layout": {
+    "columns": 12,
+    "row_height": 24,
+    "gap": 16
+  },
+  "components": [
+    {
+      "instance_id": "operator-map",
+      "component_id": "spatial.event-map",
+      "component_version": 1,
+      "metric_id": "val.operator-events.v1",
+      "parameters": {
+        "show_density": false,
+        "marker_size": 6,
+        "density_bins": 10,
+        "region_id": null
+      },
+      "position": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 16
+      },
+      "required_capabilities": [
+        "CAP-VAL-001",
+        "CAP-VAL-003",
+        "CAP-VAL-009"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "historical_association",
+          "insufficient_evidence"
+        ]
+      }
+    },
+    {
+      "instance_id": "operator-events",
+      "component_id": "table.data",
+      "component_version": 1,
+      "metric_id": "val.operator-events.v1",
+      "parameters": {
+        "sort": "label_asc",
+        "show_sample_status": true
+      },
+      "position": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 16
+      },
+      "required_capabilities": [
+        "CAP-VAL-001",
+        "CAP-VAL-003",
+        "CAP-VAL-009"
+      ],
+      "evidence_policy": {
+        "required": true,
+        "allowed_classifications": [
+          "directly_observed_event",
+          "verified_derived_calculation",
+          "historical_association",
+          "insufficient_evidence"
+        ]
+      }
+    }
+  ],
+  "shared_filters": [
+    {
+      "filter_id": "map",
+      "kind": "map",
+      "label": "Map",
+      "default": "val-map-harbor",
+      "component_scope": [
+        "operator-map",
+        "operator-events"
+      ]
+    },
+    {
+      "filter_id": "team",
+      "kind": "team",
+      "label": "Team",
+      "default": "val-team-vanguard",
+      "component_scope": [
+        "operator-map",
+        "operator-events"
+      ]
+    },
+    {
+      "filter_id": "player",
+      "kind": "player",
+      "label": "Player",
+      "default": null,
+      "component_scope": [
+        "operator-map",
+        "operator-events"
+      ]
+    },
+    {
+      "filter_id": "agent",
+      "kind": "agent",
+      "label": "Agent",
+      "default": null,
+      "component_scope": [
+        "operator-map",
+        "operator-events"
+      ]
+    },
+    {
+      "filter_id": "side",
+      "kind": "side",
+      "label": "Side",
+      "default": null,
+      "component_scope": [
+        "operator-map",
+        "operator-events"
+      ]
+    },
+    {
+      "filter_id": "phase",
+      "kind": "round_phase",
+      "label": "Round phase",
+      "default": null,
+      "component_scope": [
+        "operator-map",
+        "operator-events"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "interaction_id": "map-filter",
+      "source_filter_id": "map",
+      "event": "filter.changed",
+      "targets": [
+        "operator-map",
+        "operator-events"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "team-filter",
+      "source_filter_id": "team",
+      "event": "filter.changed",
+      "targets": [
+        "operator-map",
+        "operator-events"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "player-filter",
+      "source_filter_id": "player",
+      "event": "filter.changed",
+      "targets": [
+        "operator-map",
+        "operator-events"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "agent-filter",
+      "source_filter_id": "agent",
+      "event": "filter.changed",
+      "targets": [
+        "operator-map",
+        "operator-events"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "side-filter",
+      "source_filter_id": "side",
+      "event": "filter.changed",
+      "targets": [
+        "operator-map",
+        "operator-events"
+      ],
+      "action": "requery"
+    },
+    {
+      "interaction_id": "phase-filter",
+      "source_filter_id": "phase",
+      "event": "filter.changed",
+      "targets": [
+        "operator-map",
+        "operator-events"
+      ],
+      "action": "requery"
+    }
+  ],
+  "evidence_references": []
+}

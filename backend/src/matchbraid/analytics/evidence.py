@@ -16,7 +16,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from matchbraid.analytics.lol_draft import MetricSourceReference, SampleSummary, UsageSampleSummary
+from matchbraid.analytics.lol_draft import (
+    MetricSourceReference,
+    SampleSummary,
+    UsageSampleSummary,
+    ValorantSampleSummary,
+)
 from matchbraid.registries import EvidenceClassification
 from matchbraid.workspaces.spec import canonical_json
 
@@ -89,7 +94,7 @@ class EvidenceRecord(BaseModel):
     component_id: str
     applied_filters: list[AppliedFilter]
     parameters: dict[str, object]
-    sample: SampleSummary | UsageSampleSummary
+    sample: SampleSummary | UsageSampleSummary | ValorantSampleSummary
     source_references: list[MetricSourceReference]
     source_references_truncated: bool
     limitations: list[str]

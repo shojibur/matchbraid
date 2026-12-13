@@ -5,6 +5,8 @@ import DataTable from '@/components/analytics/DataTable.vue'
 import DistributionChart from '@/components/analytics/DistributionChart.vue'
 import DraftSelectionBoard from '@/components/draft/DraftSelectionBoard.vue'
 import DraftValidationSummary from '@/components/draft/DraftValidationSummary.vue'
+import ComparisonChart from '@/components/valorant/ComparisonChart.vue'
+import SpatialEventMap from '@/components/valorant/SpatialEventMap.vue'
 
 export type ComponentInstance = components['schemas']['ComponentInstance']
 
@@ -21,7 +23,9 @@ export type RendererRegistry = ReadonlyMap<string, Component>
 
 export const defaultRenderers: RendererRegistry = new Map<string, Component>([
   ['chart.distribution', DistributionChart],
+  ['chart.comparison', ComparisonChart],
   ['table.data', DataTable],
+  ['spatial.event-map', SpatialEventMap],
   ['draft.selection-board', DraftSelectionBoard],
   ['draft.validation-summary', DraftValidationSummary],
 ])

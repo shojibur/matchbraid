@@ -63,6 +63,17 @@ _SYNTHETIC_CAPABILITIES = frozenset(
         "CAP-LOL-012",
         "CAP-LOL-013",
         "CAP-LOL-022",
+        "CAP-VAL-001",
+        "CAP-VAL-002",
+        "CAP-VAL-003",
+        "CAP-VAL-004",
+        "CAP-VAL-005",
+        "CAP-VAL-006",
+        "CAP-VAL-007",
+        "CAP-VAL-008",
+        "CAP-VAL-009",
+        "CAP-VAL-011",
+        "CAP-VAL-013",
         "CAP-RULE-001",
         "CAP-RULE-002",
         "CAP-RULE-003",
@@ -193,6 +204,15 @@ class DraftValidationSummaryParameters(BaseModel):
     show_rule_sources: bool = True
 
 
+class SpatialEventMapParameters(BaseModel):
+    model_config = _PARAMS
+
+    show_density: bool = False
+    marker_size: int = Field(default=6, ge=2, le=16)
+    density_bins: int = Field(default=10, ge=4, le=20)
+    region_id: str | None = Field(default=None, max_length=64)
+
+
 @dataclass(frozen=True)
 class Component:
     component_id: str
@@ -233,9 +253,15 @@ _NO_METADATA_DATASET = DatasetDescriptor(
 # Must equal the loaded synthetic dataset (checked at application startup and in tests).
 SYNTHETIC_LOL_DATASET = DatasetDescriptor(
     status="partial",
-    reason="synthetic_fixture_loaded_two_metrics_and_draft_rules",
+    reason="synthetic_fixture_loaded_scouting_metrics_and_draft_rules",
     dataset_id="synthetic-lol-draft",
     dataset_version="synthetic-lol-draft-v1",
+)
+SYNTHETIC_VALORANT_DATASET = DatasetDescriptor(
+    status="partial",
+    reason="synthetic_fixture_loaded_tactical_spatial_operator_metrics",
+    dataset_id="synthetic-valorant-tactical",
+    dataset_version="synthetic-valorant-tactical-v1",
 )
 
 
@@ -344,7 +370,7 @@ def default_registry() -> Registry:
                 metric_mode="required",
                 filter_kinds=(),
                 evidence_classifications=_HISTORICAL_EVIDENCE,
-                availability=_UNAVAILABLE,
+                availability=_SYNTHETIC_ONLY,
                 parameters_model=ComparisonChartParameters,
             ),
             Component(
@@ -357,6 +383,17 @@ def default_registry() -> Registry:
                 evidence_classifications=_HISTORICAL_EVIDENCE,
                 availability=_SYNTHETIC_ONLY,
                 parameters_model=DataTableParameters,
+            ),
+            Component(
+                component_id="spatial.event-map",
+                version=1,
+                name="Spatial event map",
+                games=("valorant",),
+                metric_mode="required",
+                filter_kinds=(),
+                evidence_classifications=_HISTORICAL_EVIDENCE,
+                availability=_SYNTHETIC_ONLY,
+                parameters_model=SpatialEventMapParameters,
             ),
             Component(
                 component_id="draft.selection-board",
@@ -504,12 +541,126 @@ def default_registry() -> Registry:
                 metric_id="val.map.outcome-counts.v1",
                 version=1,
                 game="valorant",
-                name="Map outcome counts by side",
-                description="Counts of eligible completed map outcomes grouped by map and side.",
-                required_capabilities=("CAP-VAL-002", "CAP-VAL-003"),
-                filter_kinds=("team", "map"),
+                name="Map performance",
+                description=(
+                    "Eligible completed map games, wins, losses, and win rates by map, team, and starting side."
+                ),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-002", "CAP-VAL-003", "CAP-VAL-004"),
+                filter_kinds=("team", "opponent", "map", "side"),
                 component_ids=("chart.comparison", "table.data"),
-                availability=_UNAVAILABLE,
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.agent.composition.v1",
+                version=1,
+                game="valorant",
+                name="Agent usage and compositions",
+                description=(
+                    "Observed agent assignments, usage frequency, and five-agent compositions in eligible maps."
+                ),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-005"),
+                filter_kinds=("team", "opponent", "map", "player", "agent"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.round.side-performance.v1",
+                version=1,
+                game="valorant",
+                name="Attack/defense round performance",
+                description="Round counts, wins, losses, and win rates by recorded round side.",
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-003", "CAP-VAL-004"),
+                filter_kinds=("team", "opponent", "map", "side", "round_phase"),
+                component_ids=("chart.distribution", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.opponent.performance.v1",
+                version=1,
+                game="valorant",
+                name="Opponent performance by map",
+                description="Eligible map games, wins, losses, and win rates against each opponent by map.",
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-002"),
+                filter_kinds=("team", "opponent", "map"),
+                component_ids=("table.data",),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.round.outcomes.v1",
+                version=1,
+                game="valorant",
+                name="Round outcomes and trends",
+                description=(
+                    "Chronological synthetic round outcomes, recorded side, phase, economy context, and "
+                    "cumulative team trends."
+                ),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-003", "CAP-VAL-004", "CAP-VAL-011", "CAP-VAL-013"),
+                filter_kinds=("team", "opponent", "map", "side", "round_phase"),
+                component_ids=("table.data",),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.first-elimination.v1",
+                version=1,
+                game="valorant",
+                name="First-elimination patterns",
+                description=(
+                    "First recorded eliminations per round by player, agent, and side, with explicit "
+                    "rounds-with-elimination denominators."
+                ),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-003", "CAP-VAL-006"),
+                filter_kinds=("team", "opponent", "map", "player", "agent", "side", "round_phase"),
+                component_ids=("table.data",),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.economy.v1",
+                version=1,
+                game="valorant",
+                name="Economy context",
+                description=(
+                    "Synthetic round credit averages and round outcomes by side and round phase; no purchase inference."
+                ),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-003", "CAP-VAL-004", "CAP-VAL-011"),
+                filter_kinds=("team", "opponent", "map", "side", "round_phase"),
+                component_ids=("table.data",),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.ability-casts.v1",
+                version=1,
+                game="valorant",
+                name="Ability cast locations",
+                description=("Validated in-grid ability-cast location snapshots with density and comparison views."),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-004", "CAP-VAL-007", "CAP-VAL-008"),
+                filter_kinds=(
+                    "map",
+                    "team",
+                    "player",
+                    "agent",
+                    "ability",
+                    "side",
+                    "round",
+                    "comparison_team",
+                    "comparison_player",
+                    "comparison_agent",
+                    "comparison_ability",
+                ),
+                component_ids=("spatial.event-map", "table.data"),
+                availability=_SYNTHETIC_ONLY,
+            ),
+            Metric(
+                metric_id="val.operator-events.v1",
+                version=1,
+                game="valorant",
+                name="Operator-related events",
+                description=(
+                    "Explicitly classified synthetic operator-related events by map, side, player, agent, and phase."
+                ),
+                required_capabilities=("CAP-VAL-001", "CAP-VAL-003", "CAP-VAL-009"),
+                filter_kinds=("map", "team", "player", "agent", "side", "round_phase"),
+                component_ids=("spatial.event-map", "table.data"),
+                availability=_SYNTHETIC_ONLY,
             ),
         )
     }
@@ -518,12 +669,19 @@ def default_registry() -> Registry:
         for item in (
             FilterKind(kind="team", games=("lol", "valorant")),
             FilterKind(kind="patch", games=("lol",)),
-            FilterKind(kind="opponent", games=("lol",)),
-            FilterKind(kind="comparison_team", games=("lol",)),
-            FilterKind(kind="player", games=("lol",)),
-            FilterKind(kind="comparison_player", games=("lol",)),
+            FilterKind(kind="opponent", games=("lol", "valorant")),
+            FilterKind(kind="comparison_team", games=("lol", "valorant")),
+            FilterKind(kind="player", games=("lol", "valorant")),
+            FilterKind(kind="comparison_player", games=("lol", "valorant")),
             FilterKind(kind="comparison_patch", games=("lol",)),
             FilterKind(kind="map", games=("valorant",)),
+            FilterKind(kind="agent", games=("valorant",)),
+            FilterKind(kind="comparison_agent", games=("valorant",)),
+            FilterKind(kind="ability", games=("valorant",)),
+            FilterKind(kind="comparison_ability", games=("valorant",)),
+            FilterKind(kind="side", games=("valorant",)),
+            FilterKind(kind="round", games=("valorant",)),
+            FilterKind(kind="round_phase", games=("valorant",)),
             FilterKind(kind="series_format", games=("lol",), allowed_defaults=("best_of_1", "best_of_3", "best_of_5")),
         )
     }
@@ -542,7 +700,7 @@ def default_registry() -> Registry:
         components=components,
         filter_kinds=filter_kinds,
         interactions=interactions,
-        datasets={"lol": SYNTHETIC_LOL_DATASET},
+        datasets={"lol": SYNTHETIC_LOL_DATASET, "valorant": SYNTHETIC_VALORANT_DATASET},
     )
 
 

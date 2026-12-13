@@ -52,12 +52,23 @@ function noMatchDescription(value: QueryResult): string {
   if (value.result.kind === 'lol.draft.observed-counts') {
     return 'Eligible games exist, but none contain an action of the selected type.'
   }
-  return 'Eligible games exist, but no scouting observations match the selected filters.'
+  if (value.result.kind === 'val.ability-casts') {
+    return 'No validated in-grid cast snapshots match the selected map and context filters.'
+  }
+  if (value.result.kind === 'val.operator-events') {
+    return 'No explicitly classified operator-related events match the selected filters.'
+  }
+  return 'Eligible games exist, but no observations match the selected filters.'
 }
 
 function sideResult(value: QueryResult): SideResult {
   return value.result as SideResult
 }
+
+const valorantSample = computed(() => {
+  const current = result.value?.result.sample
+  return current && 'counted_events' in current ? current : null
+})
 
 function saveFinding(): void {
   const current = result.value
@@ -102,6 +113,18 @@ function saveFinding(): void {
           </template>
           <template v-else-if="result.result.kind === 'lol.side.performance'">
             · {{ sideResult(result).unassigned_game_count }} games with unresolved side assignments
+          </template>
+          <template v-else-if="result.result.kind === 'val.ability-casts'">
+            · {{ result.result.sample.counted_events }} cast snapshots counted
+            <span v-if="result.result.sample.excluded_event_count > 0">
+              · {{ result.result.sample.excluded_event_count }} snapshots excluded by quality
+            </span>
+          </template>
+          <template v-else-if="result.result.kind === 'val.operator-events'">
+            · {{ result.result.sample.counted_events }} operator events counted
+          </template>
+          <template v-else-if="valorantSample">
+            · {{ valorantSample.counted_events }} events counted
           </template>
           <template v-else>
             · {{ result.result.rows.length }} result rows
