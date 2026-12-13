@@ -35,6 +35,8 @@ class DrillEvent(BaseModel):
     label: Annotated[str, Field(min_length=1, max_length=240)]
     kind: Annotated[str, Field(min_length=1, max_length=64)]
     team_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    champion_id: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    agent_id: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     source_ref: Annotated[str, Field(min_length=1, max_length=160)] | None = None
 
 

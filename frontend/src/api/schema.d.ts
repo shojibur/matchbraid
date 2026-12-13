@@ -1698,6 +1698,10 @@ export interface components {
         };
         /** DrillEvent */
         DrillEvent: {
+            /** Agent Id */
+            agent_id?: string | null;
+            /** Champion Id */
+            champion_id?: string | null;
             /** Kind */
             kind: string;
             /** Label */

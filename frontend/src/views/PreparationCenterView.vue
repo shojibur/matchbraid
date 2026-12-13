@@ -8,6 +8,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import PageHero from '@/components/hero/PageHero.vue'
+import TeamIdentity from '@/components/TeamIdentity.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import { gameNames } from '@/components/status'
 import { Button } from '@/components/ui/button'
@@ -290,7 +291,9 @@ onMounted(() => {
                   {{ session.title }}
                 </RouterLink>
                 <p class="text-xs text-text-secondary">
-                  {{ gameNames[session.game] ?? session.game }} · {{ session.our_team }} vs {{ session.opponent }} ·
+                  {{ gameNames[session.game] ?? session.game }} ·
+                  <TeamIdentity :name="session.our_team" /> vs
+                  <TeamIdentity :name="session.opponent" /> ·
                   Bo{{ session.best_of }} · {{ session.planned_match_date }}
                 </p>
                 <p class="font-mono text-xs text-text-secondary">

@@ -5,6 +5,7 @@ import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import type { QueryResult } from '@/api/client'
 import type { FindingCapture } from '@/findings/findingCapture'
 import QueryStateView from '@/components/analytics/QueryStateView.vue'
+import AgentIdentity from '@/components/AgentIdentity.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { Button } from '@/components/ui/button'
 
@@ -366,6 +367,7 @@ function inspect(): void {
                 Select a marker to inspect its recorded event and source.
               </p>
               <template v-else>
+                <AgentIdentity :agent-id="selectedEvent.agent_id" :name="selectedEvent.agent_name" size="md" />
                 <p class="font-medium">{{ eventLabel(selectedEvent) }}</p>
                 <dl class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
                   <dt class="text-text-secondary">Event</dt>

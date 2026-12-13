@@ -6,6 +6,8 @@ import type { FindingCapture } from '@/findings/findingCapture'
 import type { QueryState } from '@/analytics/useWorkspaceQueries'
 import type { ComponentInstance } from '@/renderer/registry'
 
+import AgentIdentity from '@/components/AgentIdentity.vue'
+import ChampionIdentity from '@/components/ChampionIdentity.vue'
 import QueryStateView from './QueryStateView.vue'
 
 /** Tabular view of the same registered metric contract the chart consumes, for either result kind. */
@@ -241,7 +243,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.player_name }}</th>
                 <td class="py-1.5 pr-2">{{ row.team_name }}</td>
-                <td class="py-1.5 pr-2">{{ row.champion_name }}</td>
+                <td class="py-1.5 pr-2">
+                  <ChampionIdentity :champion-id="row.champion_id" :name="row.champion_name" />
+                </td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.observed_game_count }}</td>
                 <td class="py-1.5 text-right font-mono">{{ percent(row.usage_frequency) }}</td>
               </tr>
@@ -303,7 +307,16 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
                 :data-composition-id="row.composition_id"
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.team_name }}</th>
-                <td class="py-1.5 pr-2">{{ row.champion_names.join(' · ') }}</td>
+                <td class="py-1.5 pr-2">
+                  <span class="flex flex-wrap gap-1">
+                    <ChampionIdentity
+                      v-for="(name, index) in row.champion_names"
+                      :key="row.champion_ids[index]"
+                      :champion-id="row.champion_ids[index] ?? ''"
+                      :name="name"
+                    />
+                  </span>
+                </td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.observed_game_count }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.wins }}–{{ row.losses }}</td>
                 <td class="py-1.5 text-right font-mono">{{ percent(row.win_rate) }}</td>
@@ -328,7 +341,12 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
                 class="border-b border-border/50"
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ pair.team_name }}</th>
-                <td class="py-1.5 pr-2">{{ pair.champion_a_name }} · {{ pair.champion_b_name }}</td>
+                <td class="py-1.5 pr-2">
+                  <span class="flex flex-wrap gap-1">
+                    <ChampionIdentity :champion-id="pair.champion_a_id" :name="pair.champion_a_name" />
+                    <ChampionIdentity :champion-id="pair.champion_b_id" :name="pair.champion_b_name" />
+                  </span>
+                </td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ pair.observed_game_count }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ pair.wins }}–{{ pair.losses }}</td>
                 <td class="py-1.5 text-right font-mono">{{ percent(pair.win_rate) }}</td>
@@ -518,7 +536,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
                 class="border-b border-border/50"
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.team_name }}</th>
-                <td class="py-1.5 pr-2">{{ row.champion_name }}</td>
+                <td class="py-1.5 pr-2">
+                  <ChampionIdentity :champion-id="row.champion_id" :name="row.champion_name" />
+                </td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.current_count }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.comparison_count }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.delta }}</td>
@@ -638,7 +658,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
                 class="border-b border-border/50"
                 :data-champion-id="row.champion_id"
               >
-                <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.champion_name }}</th>
+                <th scope="row" class="py-1.5 pr-2 font-normal">
+                  <ChampionIdentity :champion-id="row.champion_id" :name="row.champion_name" />
+                </th>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.primary_observed_game_count }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.comparison_observed_game_count }}</td>
                 <td class="py-1.5">{{ overlapStatus(row) }}</td>
@@ -708,7 +730,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
                 :key="`${row.team_id}:${row.agent_id}`"
                 class="border-b border-border/50"
               >
-                <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.agent_name }}</th>
+                <th scope="row" class="py-1.5 pr-2 font-normal">
+                  <AgentIdentity :agent-id="row.agent_id" :name="row.agent_name" />
+                </th>
                 <td class="py-1.5 pr-2">{{ row.team_name }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.game_count }}</td>
                 <td class="py-1.5 text-right font-mono">{{ percent(row.usage_frequency) }}</td>
@@ -737,7 +761,16 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.team_name }}</th>
                 <td class="py-1.5 pr-2">{{ row.map_name }}</td>
-                <td class="py-1.5 pr-2">{{ row.agent_names.join(' · ') }}</td>
+                <td class="py-1.5 pr-2">
+                  <span class="flex flex-wrap gap-1">
+                    <AgentIdentity
+                      v-for="(name, index) in row.agent_names"
+                      :key="row.agent_ids[index]"
+                      :agent-id="row.agent_ids[index] ?? ''"
+                      :name="name"
+                    />
+                  </span>
+                </td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.game_count }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.wins }}–{{ row.losses }}</td>
                 <td class="py-1.5 text-right font-mono">{{ percent(row.win_rate) }}</td>
@@ -918,7 +951,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.player_name }}</th>
                 <td class="py-1.5 pr-2">{{ row.team_name }}</td>
-                <td class="py-1.5 pr-2">{{ row.agent_name }}</td>
+                <td class="py-1.5 pr-2">
+                  <AgentIdentity :agent-id="row.agent_id" :name="row.agent_name" />
+                </td>
                 <td class="py-1.5 pr-2">{{ sideLabel(row.side) }}</td>
                 <td class="py-1.5 pr-2 text-right font-mono">{{ row.first_elimination_count }}</td>
                 <td class="py-1.5 text-right font-mono">{{ percent(row.share_of_rounds_with_first_elimination) }}</td>
@@ -1040,7 +1075,9 @@ function rowKey(row: ChampionCount | TeamChampionUsageRow): string {
               >
                 <th scope="row" class="py-1.5 pr-2 font-normal">{{ row.map_name }}</th>
                 <td class="py-1.5 pr-2">{{ row.player_name }}</td>
-                <td class="py-1.5 pr-2">{{ row.agent_name }}</td>
+                <td class="py-1.5 pr-2">
+                  <AgentIdentity :agent-id="row.agent_id" :name="row.agent_name" />
+                </td>
                 <td class="py-1.5 pr-2">{{ sideLabel(row.side) }}</td>
                 <td class="py-1.5 pr-2">{{ row.round_phase }}</td>
                 <td class="py-1.5 pr-2">{{ row.event_type }}</td>

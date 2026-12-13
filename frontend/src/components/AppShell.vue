@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { ClipboardList, House, LibraryBig, Sparkles, SquarePen } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useConnectionStore } from '@/stores/connection'
 import { useUiStore } from '@/stores/ui'
 
+import { brandAssets, workflowBadges } from '@/assets/interactive'
 import type { NavigationItem } from './navigation'
 import SidebarNavigation from './SidebarNavigation.vue'
 import StatusIndicator from './StatusIndicator.vue'
 
 const connection = useConnectionStore()
 const ui = useUiStore()
+const sidebarCollapsed = ref(false)
 
 const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
@@ -48,14 +50,31 @@ const modeBanner = computed(() =>
     >
       Skip to content
     </a>
-    <aside class="flex w-full shrink-0 flex-col gap-6 border-b bg-sidebar p-4 lg:w-60 lg:border-b-0 lg:border-r">
-      <div>
-        <p class="text-lg font-semibold tracking-tight">
-          Match<span class="text-brand-accent">Braid</span>
-        </p>
-        <p class="text-xs text-text-secondary">Build your advantage.</p>
+    <aside
+      class="flex w-full shrink-0 flex-col gap-6 border-b bg-sidebar p-4 transition-[width] duration-200 lg:border-b-0 lg:border-r"
+      :class="sidebarCollapsed ? 'lg:w-20' : 'lg:w-60'"
+    >
+      <div class="flex items-center gap-3" :class="sidebarCollapsed ? 'lg:justify-center' : ''">
+        <img
+          :src="sidebarCollapsed ? brandAssets.icon : brandAssets.compact"
+          :alt="sidebarCollapsed ? 'MatchBraid app icon' : 'MatchBraid'"
+          class="h-9 w-auto max-w-full object-contain"
+        />
+        <p v-if="!sidebarCollapsed" class="text-xs text-text-secondary">Build your advantage.</p>
       </div>
-      <SidebarNavigation :items="items" />
+      <SidebarNavigation :items="items" :collapsed="sidebarCollapsed" />
+      <button
+        type="button"
+        class="mt-auto hidden rounded-md border px-2 py-1 text-xs text-text-secondary hover:bg-elevated hover:text-text lg:inline-flex"
+        :class="sidebarCollapsed ? 'justify-center' : 'justify-between'"
+        :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        :aria-expanded="!sidebarCollapsed"
+        data-testid="sidebar-toggle"
+        @click="sidebarCollapsed = !sidebarCollapsed"
+      >
+        <span :class="sidebarCollapsed ? 'hidden' : ''">Collapse</span>
+        <span aria-hidden="true">{{ sidebarCollapsed ? '»' : '«' }}</span>
+      </button>
     </aside>
     <div class="flex min-w-0 flex-1 flex-col">
       <div
@@ -64,6 +83,13 @@ const modeBanner = computed(() =>
         aria-label="Runtime status"
         data-testid="runtime-status"
       >
+        <img
+          v-if="connection.system?.data_mode === 'synthetic'"
+          :src="workflowBadges.demo"
+          alt=""
+          aria-hidden="true"
+          class="size-6 object-contain"
+        />
         <StatusIndicator
           :tone="connection.system?.data_mode === 'grid_metadata' ? 'neutral' : 'warning'"
           :label="modeBanner.label"

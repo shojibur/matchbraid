@@ -34,6 +34,13 @@ Tooling references: [Junie guidelines and memory](https://junie.jetbrains.com/do
 
 ## AI-assisted engineering task log
 
+### 2026-12-13 — M8D interactive esports assets
+
+- **Work:** Extracted the supplied interactive sheets into `frontend/public/assets/matchbraid/interactive/` with brand, team, champion, agent, role, frame, banner, empty-state, and badge assets. Added the MatchBraid logo and favicon, a collapsible branded sidebar, game-themed module banner cards, team emblems for matching synthetic identities, and reusable champion/agent identity components. Fearless now has portrait pick/ban slots, draft slot frames, a searchable champion portrait grid, role icons, lock overlays, and portraits in scenario comparisons. VALORANT agent compositions, filters, spatial inspectors, drills, and tables use explicitly mapped fictional agent portraits; the spatial coordinate system, markers, heatmaps, and region selection are unchanged. Empty states and workflow badges are driven by actual application state.
+- **Mappings and limits:** The 80-champion Fearless catalog has 12 explicit portrait mappings with initials/generic fallbacks for the rest. All five synthetic VALORANT agents are mapped; seven extra tactical portraits are unused. Aurora and Basalt use supplied emblems; all other team names use initials without renaming. No official Riot assets were used and no synthetic identity was changed to fit artwork.
+- **Validation:** Frontend **67 passed**, typecheck/lint/build clean; Playwright **9 passed**. Manual Chromium checks covered both command centers, collapsed branding, Fearless portraits, champion pools, agent compositions, Utility Explorer, drills, playbook, and mobile layout; no console errors. Updated screenshots are under `docs/screenshots/`. No new automated tests, major dependencies, paid AI requests, or restricted data access.
+- **Status:** Interactive visual integration complete; no commit or push performed.
+
 ### 2026-12-13 — M8C premium esports visual experience
 
 - **Work:** Integrated the supplied generated decorative artwork under `frontend/public/assets/matchbraid/` and added reusable hero/backdrop treatments across Command Center, workspace headers, Studio, visual builder, preparation, drills, playbook, and Coach Brief. Added game-specific midnight-navy/gold/teal and charcoal/crimson/slate themes, subtle panel textures, responsive navigation, card/nav hover states, and reduced-motion handling. Fearless slots now have visual pick/ban cards, champion initials, and lock overlays; scenario comparisons and the visual builder canvas/palette were polished. Utility/Operator spatial maps now include event timeline controls and timeline-filtered density. Coach Brief print remains background-free.

@@ -14,6 +14,7 @@ import {
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import { emptyStateArt, workflowBadges } from '@/assets/interactive'
 import PageHero from '@/components/hero/PageHero.vue'
 import StrategyMapAnnotations from '@/components/playbook/StrategyMapAnnotations.vue'
 import { Badge } from '@/components/ui/badge'
@@ -325,7 +326,12 @@ async function detachPreparation(sessionId: string): Promise<void> {
             <span class="block text-xs text-text-secondary">{{ strategy.category }} · {{ strategy.tags.join(', ') }}</span>
             <Badge v-if="strategy.archived" class="mt-1" variant="outline">archived</Badge>
           </button>
-          <p v-if="strategies.length === 0" class="text-sm text-text-secondary">No strategies yet.</p>
+          <EmptyState
+            v-if="strategies.length === 0"
+            title="No strategies yet"
+            description="Create a reusable strategy to link evidence, drills, and preparation."
+            :image="emptyStateArt.strategies"
+          />
         </CardContent>
       </Card>
 
@@ -456,6 +462,10 @@ async function detachPreparation(sessionId: string): Promise<void> {
               </select>
               <Button variant="outline" size="sm" @click="linkFinding">Link finding</Button>
             </div>
+            <p v-if="selected.finding_links.length" class="flex items-center gap-2 text-xs text-success">
+              <img :src="workflowBadges.linked" alt="" aria-hidden="true" class="size-5 object-contain" />
+              Evidence snapshots linked
+            </p>
             <ul class="flex flex-col gap-1 text-sm">
               <li v-for="link in selected.finding_links" :key="link.finding_id" class="flex flex-wrap items-center gap-2">
                 <span>{{ link.title }}</span>

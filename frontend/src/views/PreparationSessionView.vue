@@ -14,7 +14,9 @@ import { useApi } from '@/api/inject'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import { emptyStateArt } from '@/assets/interactive'
 import PageHero from '@/components/hero/PageHero.vue'
+import TeamIdentity from '@/components/TeamIdentity.vue'
 import { gameNames } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -299,9 +301,14 @@ function workspaceLinked(finding: SavedFinding): boolean {
     <PageHero
       image="/assets/matchbraid/match-preparation.webp"
       position="center 55%"
-      :eyebrow="`${gameNames[session.game] ?? session.game} · ${session.our_team} vs ${session.opponent}`"
+      :eyebrow="gameNames[session.game] ?? session.game"
       :title="session.title"
     >
+      <div class="flex flex-wrap items-center gap-2 text-sm text-white/85">
+        <TeamIdentity :name="session.our_team" size="md" />
+        <span>vs</span>
+        <TeamIdentity :name="session.opponent" size="md" />
+      </div>
       <template #actions>
         <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'ghost', size: 'sm' })">
           All preparation
@@ -600,6 +607,7 @@ function workspaceLinked(finding: SavedFinding): boolean {
           v-if="session.findings.length === 0"
           title="No saved findings"
           description="Open a linked workspace, inspect an analytical result or rule assessment, and save a finding."
+          :image="emptyStateArt.findings"
         />
         <ul v-else class="flex flex-col gap-3" data-testid="saved-findings">
           <li

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { CatalogChampion, ScenarioComparison } from '@/api/client'
 import { captureFromComparison, type FindingCapture } from '@/findings/findingCapture'
+import ChampionIdentity from '@/components/ChampionIdentity.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -76,19 +77,51 @@ const list = (ids: string[]) => (ids.length > 0 ? ids.map(label).join(', ') : 'N
         <div class="grid gap-2 text-xs md:grid-cols-2">
           <div>
             <p class="font-medium">Confirmed locks only in {{ comparison.left.name }}</p>
-            <p class="text-text-secondary">{{ list(game.confirmed_locks_only_left) }}</p>
+            <div class="flex flex-wrap gap-1">
+              <ChampionIdentity
+                v-for="id in game.confirmed_locks_only_left"
+                :key="id"
+                :champion-id="id"
+                :name="label(id)"
+              />
+              <span v-if="game.confirmed_locks_only_left.length === 0" class="text-text-secondary">None</span>
+            </div>
           </div>
           <div>
             <p class="font-medium">Confirmed locks only in {{ comparison.right.name }}</p>
-            <p class="text-text-secondary">{{ list(game.confirmed_locks_only_right) }}</p>
+            <div class="flex flex-wrap gap-1">
+              <ChampionIdentity
+                v-for="id in game.confirmed_locks_only_right"
+                :key="id"
+                :champion-id="id"
+                :name="label(id)"
+              />
+              <span v-if="game.confirmed_locks_only_right.length === 0" class="text-text-secondary">None</span>
+            </div>
           </div>
           <div>
             <p class="font-medium">Projected locks only in {{ comparison.left.name }}</p>
-            <p class="text-text-secondary">{{ list(game.projected_locks_only_left) }}</p>
+            <div class="flex flex-wrap gap-1">
+              <ChampionIdentity
+                v-for="id in game.projected_locks_only_left"
+                :key="id"
+                :champion-id="id"
+                :name="label(id)"
+              />
+              <span v-if="game.projected_locks_only_left.length === 0" class="text-text-secondary">None</span>
+            </div>
           </div>
           <div>
             <p class="font-medium">Projected locks only in {{ comparison.right.name }}</p>
-            <p class="text-text-secondary">{{ list(game.projected_locks_only_right) }}</p>
+            <div class="flex flex-wrap gap-1">
+              <ChampionIdentity
+                v-for="id in game.projected_locks_only_right"
+                :key="id"
+                :champion-id="id"
+                :name="label(id)"
+              />
+              <span v-if="game.projected_locks_only_right.length === 0" class="text-text-secondary">None</span>
+            </div>
           </div>
         </div>
 

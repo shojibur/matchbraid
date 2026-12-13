@@ -164,6 +164,10 @@
   }
 }
 
+.asset-initials::before {
+  content: attr(data-initials);
+}
+
 /* Read-only Coach Brief presentation: the app shell is hidden and the document prints cleanly. */
 @media print {
   @page {

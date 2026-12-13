@@ -8,6 +8,7 @@ import DataQualityIndicator from '@/components/DataQualityIndicator.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import { emptyStateArt, moduleBanners } from '@/assets/interactive'
 import PageHero from '@/components/hero/PageHero.vue'
 import HeroBackdrop from '@/components/hero/HeroBackdrop.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
@@ -61,6 +62,64 @@ const heroImage = computed(() =>
     : '/assets/matchbraid/lol-command-center.webp',
 )
 const heroPosition = computed(() => (ui.selectedGame === 'valorant' ? 'left center' : 'right center'))
+const metricIcons: Record<string, string> = {
+  'val.map.outcome-counts.v1': '/assets/matchbraid/interactive/roles/objective-1.png',
+  'val.agent.composition.v1': '/assets/matchbraid/interactive/roles/objective-2.png',
+  'val.round.side-performance.v1': '/assets/matchbraid/interactive/roles/objective-3.png',
+  'val.ability-casts.v1': '/assets/matchbraid/interactive/roles/objective-4.png',
+  'val.operator-events.v1': '/assets/matchbraid/interactive/roles/objective-5.png',
+}
+const moduleLinks = [
+  {
+    title: 'Fearless Draft Lab',
+    description: 'Plan legal series branches and compare scenario states.',
+    image: moduleBanners.fearlessDraft,
+    to: { name: 'home' },
+    game: 'lol' as const,
+  },
+  {
+    title: 'Braid Studio',
+    description: 'Draft a workspace from a coaching request or revise one.',
+    image: moduleBanners.braidStudio,
+    to: { name: 'studio' },
+    game: null,
+  },
+  {
+    title: 'Match Preparation',
+    description: 'Connect scouting, drills, strategies, and a Coach Brief.',
+    image: moduleBanners.matchPreparation,
+    to: { name: 'prepare' },
+    game: null,
+  },
+  {
+    title: 'Decision Drills',
+    description: 'Rehearse decisions before revealing recorded synthetic events.',
+    image: moduleBanners.decisionDrills,
+    to: { name: 'drills' },
+    game: null,
+  },
+  {
+    title: 'Strategy Playbook',
+    description: 'Keep reusable strategies, evidence snapshots, and drills together.',
+    image: moduleBanners.strategyPlaybook,
+    to: { name: 'playbook' },
+    game: null,
+  },
+  {
+    title: 'Coach Brief',
+    description: 'Open preparation and finish a printable briefing.',
+    image: moduleBanners.coachBrief,
+    to: { name: 'prepare' },
+    game: null,
+  },
+  {
+    title: 'VALORANT Utility Explorer',
+    description: 'Inspect synthetic cast locations, density, and regions.',
+    image: moduleBanners.valorantUtility,
+    to: { name: 'home' },
+    game: 'valorant' as const,
+  },
+]
 const selectedTool = computed(() => tools.data.value?.find((tool) => tool.tool_id === selectedToolId.value))
 const recentPreparations = computed(() =>
   (preparations.data.value?.items ?? [])
@@ -232,6 +291,39 @@ async function createWorkspace(): Promise<void> {
       </div>
     </HeroBackdrop>
 
+    <section aria-labelledby="module-discovery" class="flex flex-col gap-3">
+      <div>
+        <h2 id="module-discovery" class="text-lg font-semibold tracking-tight">Explore modules</h2>
+        <p class="text-sm text-text-secondary">Jump into a focused coaching workflow.</p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <RouterLink
+          v-for="module in moduleLinks"
+          :key="module.title"
+          :to="module.to"
+          class="group relative min-h-36 overflow-hidden rounded-xl border bg-elevated shadow-sm"
+          :data-testid="`module-${module.title.toLowerCase().replaceAll(' ', '-')}`"
+          @click="module.game ? ui.selectGame(module.game) : undefined"
+        >
+          <img
+            :src="module.image"
+            alt=""
+            aria-hidden="true"
+            class="absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+          <div
+            class="absolute inset-0 bg-gradient-to-t from-[#05070d] via-[#05070d]/75 to-[#05070d]/20"
+            aria-hidden="true"
+          />
+          <div class="relative flex h-full flex-col justify-end p-4">
+            <h3 class="font-semibold text-white">{{ module.title }}</h3>
+            <p class="mt-1 text-xs text-white/75">{{ module.description }}</p>
+          </div>
+        </RouterLink>
+      </div>
+    </section>
+
     <div class="grid gap-4 lg:grid-cols-3">
       <Card class="game-texture">
         <CardHeader>
@@ -284,7 +376,16 @@ async function createWorkspace(): Promise<void> {
             <ErrorState v-else-if="metrics.status.value === 'error'" title="Metrics unavailable" :error="metrics.error.value" />
             <ul v-else class="flex flex-col gap-2" data-testid="metric-list">
               <li v-for="metric in metrics.data.value ?? []" :key="metric.metric_id" class="flex flex-wrap items-center gap-2 text-sm">
-                <span>{{ metric.name }}</span>
+                <span class="flex items-center gap-2">
+                  <img
+                    v-if="metricIcons[metric.metric_id]"
+                    :src="metricIcons[metric.metric_id]"
+                    alt=""
+                    aria-hidden="true"
+                    class="size-5 object-contain"
+                  />
+                  {{ metric.name }}
+                </span>
                 <StatusIndicator
                   :tone="availabilityPresentation[availability(metric)]?.tone ?? 'neutral'"
                   :label="availabilityLabel(metric)"
@@ -353,6 +454,7 @@ async function createWorkspace(): Promise<void> {
             v-else-if="!workspaces.data.value?.items.length"
             title="No saved workspaces yet"
             description="Create one from a predefined tool to get started."
+            :image="emptyStateArt.workspaces"
           />
           <ul v-else class="divide-y" data-testid="workspace-list">
             <li v-for="item in workspaces.data.value?.items ?? []" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">

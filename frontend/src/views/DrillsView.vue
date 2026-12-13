@@ -15,6 +15,9 @@ import {
 import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import { emptyStateArt, workflowBadges } from '@/assets/interactive'
+import AgentIdentity from '@/components/AgentIdentity.vue'
+import ChampionIdentity from '@/components/ChampionIdentity.vue'
 import PageHero from '@/components/hero/PageHero.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -579,6 +582,12 @@ async function unlinkSession(sessionId: string): Promise<void> {
               placeholder="Response or free-text reasoning"
               data-testid="participant-response-text"
             />
+            <EmptyState
+              v-if="!attempt && !reveal"
+              title="No response recorded yet"
+              description="Record a participant response before revealing subsequent events."
+              :image="emptyStateArt.drillResponses"
+            />
             <div class="flex flex-wrap gap-2">
               <Button size="sm" :disabled="!canRecord" data-testid="record-response" @click="recordAttempt">
                 Record response
@@ -593,7 +602,8 @@ async function unlinkSession(sessionId: string): Promise<void> {
                 Reveal subsequent events
               </Button>
             </div>
-            <p v-if="attempt" class="text-sm text-success" data-testid="attempt-recorded">
+            <p v-if="attempt" class="flex items-center gap-2 text-sm text-success" data-testid="attempt-recorded">
+              <img :src="workflowBadges.reviewed" alt="" aria-hidden="true" class="size-6 object-contain" />
               Response recorded at {{ attempt.created_at }}.
             </p>
             <div v-if="reveal" class="flex flex-col gap-2 rounded-md border p-3" data-testid="drill-reveal">
@@ -605,7 +615,19 @@ async function unlinkSession(sessionId: string): Promise<void> {
                   class="rounded border p-2"
                   :class="event.sequence > selected.decision_index ? 'border-brand bg-elevated' : ''"
                 >
-                  <span class="font-mono text-xs">{{ event.sequence }}.</span> {{ event.label }}
+                  <span class="flex flex-wrap items-center gap-2">
+                    <ChampionIdentity
+                      v-if="event.champion_id"
+                      :champion-id="event.champion_id"
+                      :name="event.label"
+                    />
+                    <AgentIdentity
+                      v-else-if="event.agent_id"
+                      :agent-id="event.agent_id"
+                      :name="event.label"
+                    />
+                    <span><span class="font-mono text-xs">{{ event.sequence }}.</span> {{ event.label }}</span>
+                  </span>
                   <Badge v-if="event.sequence > selected.decision_index" class="ml-1" variant="outline">
                     revealed
                   </Badge>

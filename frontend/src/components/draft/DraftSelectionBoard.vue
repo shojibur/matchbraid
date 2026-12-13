@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { Lock } from '@lucide/vue'
+import { championPortrait, draftFrame } from '@/assets/interactive'
+import ChampionIdentity from '@/components/ChampionIdentity.vue'
+import TeamIdentity from '@/components/TeamIdentity.vue'
 
 import type { Api } from '@/api/client'
 import type { ComponentInstance, DraftScenario, ScenarioPool } from '@/api/client'
@@ -365,18 +368,33 @@ function inspectEvidence(): void {
 
         <div class="grid gap-3 md:grid-cols-2">
           <section v-for="teamId in teamIds" :key="teamId" class="flex flex-col gap-2 rounded-md border p-2">
-            <h5 class="text-xs font-medium">{{ teamLabel(teamId) }}</h5>
+            <h5 class="text-xs font-medium">
+              <TeamIdentity :team-id="teamId" :name="teamLabel(teamId)" />
+            </h5>
             <div>
               <p class="text-xs text-text-secondary">Picks</p>
               <ul class="flex flex-col gap-1" :data-testid="`draft-picks-${teamId}`">
                 <li
                   v-for="selection in selections(teamId, 'pick')"
                   :key="selection.selection_id"
-                  class="flex items-center justify-between gap-2 rounded-lg border border-teal-400/30 bg-gradient-to-br from-teal-500/15 to-transparent p-2 text-xs shadow-sm"
+                  class="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-teal-400/30 bg-gradient-to-br from-teal-500/15 to-transparent p-2 text-xs shadow-sm"
                   :data-testid="`draft-selection-${selection.selection_id}`"
                 >
-                  <span class="flex min-w-0 items-center gap-2">
-                    <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-teal-400/20 text-xs font-semibold text-teal-200">
+                  <img
+                    :src="draftFrame('pick')"
+                    alt=""
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+                  />
+                  <span class="relative flex min-w-0 items-center gap-2">
+                    <img
+                      v-if="championPortrait(selection.champion_id)"
+                      :src="championPortrait(selection.champion_id) ?? ''"
+                      alt=""
+                      aria-hidden="true"
+                      class="size-9 shrink-0 rounded-md border border-teal-300/40 object-cover"
+                    />
+                    <span v-else class="flex size-9 shrink-0 items-center justify-center rounded-md bg-teal-400/20 text-xs font-semibold text-teal-200">
                       {{ championInitials(selection.champion_id) }}
                     </span>
                     <span class="min-w-0">
@@ -403,11 +421,24 @@ function inspectEvidence(): void {
                 <li
                   v-for="selection in selections(teamId, 'ban')"
                   :key="selection.selection_id"
-                  class="relative flex items-center justify-between gap-2 rounded-lg border border-red-400/30 bg-red-950/20 p-2 text-xs"
+                  class="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-red-400/30 bg-red-950/20 p-2 text-xs"
                   :data-testid="`draft-selection-${selection.selection_id}`"
                 >
-                  <span class="flex items-center gap-2">
-                    <span class="flex size-8 items-center justify-center rounded-md bg-red-400/10 text-xs font-semibold text-red-200">
+                  <img
+                    :src="draftFrame('ban')"
+                    alt=""
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+                  />
+                  <span class="relative flex items-center gap-2">
+                    <img
+                      v-if="championPortrait(selection.champion_id)"
+                      :src="championPortrait(selection.champion_id) ?? ''"
+                      alt=""
+                      aria-hidden="true"
+                      class="size-9 shrink-0 rounded-md border border-red-300/40 object-cover grayscale"
+                    />
+                    <span v-else class="flex size-8 items-center justify-center rounded-md bg-red-400/10 text-xs font-semibold text-red-200">
                       {{ championInitials(selection.champion_id) }}
                     </span>
                     <span class="text-text-secondary line-through">{{ championName(selection.champion_id) }}</span>
@@ -444,6 +475,27 @@ function inspectEvidence(): void {
               class="h-8 text-xs"
               data-testid="draft-champion-search"
             />
+            <div
+              class="grid max-h-48 grid-cols-2 gap-1 overflow-auto rounded-md border p-2 sm:grid-cols-3 lg:grid-cols-5"
+              data-testid="draft-champion-grid"
+            >
+              <button
+                v-for="champion in championOptions"
+                :key="champion.champion_id"
+                type="button"
+                class="rounded-md border p-1.5 text-left text-xs transition-colors"
+                :class="form.championId === champion.champion_id ? 'border-brand bg-elevated' : 'border-transparent hover:border-brand/40'"
+                :disabled="unavailable.has(champion.champion_id)"
+                :aria-pressed="form.championId === champion.champion_id"
+                :data-testid="`draft-champion-${champion.champion_id}`"
+                @click="form.championId = champion.champion_id"
+              >
+                <ChampionIdentity :champion-id="champion.champion_id" :name="champion.name" />
+              </button>
+              <p v-if="championOptions.length === 0" class="col-span-full text-xs text-text-secondary">
+                No champions match this filter.
+              </p>
+            </div>
           </div>
           <div class="flex flex-col gap-1">
             <Label for="draft-add-team" class="text-xs">Team</Label>
@@ -493,6 +545,21 @@ function inspectEvidence(): void {
             <Button type="submit" size="sm" :disabled="!form.championId || store.busy" data-testid="draft-add-selection">
               Add selection
             </Button>
+          </div>
+          <div
+            v-if="form.championId"
+            class="flex items-center gap-3 rounded-md border bg-elevated/60 p-2 sm:col-span-2 lg:col-span-5"
+            data-testid="draft-selected-champion"
+          >
+            <ChampionIdentity
+              :champion-id="form.championId"
+              :name="championName(form.championId)"
+              :role="form.action === 'pick' ? form.role : null"
+              size="md"
+            />
+            <span class="text-xs text-text-secondary">
+              Selected for {{ form.action === 'pick' ? 'pick' : 'ban' }} · {{ teamLabel(form.teamId) }}
+            </span>
           </div>
         </form>
         <p v-else class="text-xs text-text-secondary" data-testid="draft-locked-note">

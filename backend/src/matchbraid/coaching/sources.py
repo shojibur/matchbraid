@@ -32,6 +32,7 @@ def _lol_actions(dataset: DraftDataset, game_id: str) -> list[DrillEvent]:
             ),
             kind=action.action_type,
             team_id=action.team_id,
+            champion_id=action.champion_id,
             source_ref=action.source_ref,
         )
         for action in actions
@@ -49,6 +50,7 @@ def _scenario_events(scenario: DraftScenario) -> list[DrillEvent]:
                     label=f"Game {game.game_number}: {selection.team_id} {selection.action} {selection.champion_id}",
                     kind=f"coach_authored_{selection.action}",
                     team_id=selection.team_id,
+                    champion_id=selection.champion_id,
                     source_ref=f"scenario:{scenario.scenario_id}:{selection.selection_id}",
                 )
             )
@@ -181,6 +183,7 @@ def source_detail(
                                 ),
                                 kind="elimination",
                                 team_id=elim_event.actor_team_id,
+                                agent_id=elim_event.actor_agent_id,
                                 source_ref=f"synthetic-val-elim:{elim_event.event_id}",
                             ),
                         )
@@ -195,6 +198,7 @@ def source_detail(
                                 label=f"R{round_.round_number} cast · {cast_event.player_id} · {cast_event.ability_id}",
                                 kind="ability_cast",
                                 team_id=cast_event.team_id,
+                                agent_id=cast_event.agent_id,
                                 source_ref=cast_event.source_ref,
                             ),
                         )
@@ -212,6 +216,7 @@ def source_detail(
                                 ),
                                 kind="operator_event",
                                 team_id=operator_event.team_id,
+                                agent_id=operator_event.agent_id,
                                 source_ref=operator_event.source_ref,
                             ),
                         )
@@ -251,6 +256,7 @@ def source_detail(
                                 ),
                                 kind="elimination",
                                 team_id=elim_event.actor_team_id,
+                                agent_id=elim_event.actor_agent_id,
                                 source_ref=f"synthetic-val-elim:{elim_event.event_id}",
                             ),
                         )
@@ -268,6 +274,7 @@ def source_detail(
                                 ),
                                 kind="ability_cast",
                                 team_id=cast_event.team_id,
+                                agent_id=cast_event.agent_id,
                                 source_ref=cast_event.source_ref,
                             ),
                         )
@@ -285,6 +292,7 @@ def source_detail(
                                 ),
                                 kind="operator_event",
                                 team_id=operator_event.team_id,
+                                agent_id=operator_event.agent_id,
                                 source_ref=operator_event.source_ref,
                             ),
                         )
