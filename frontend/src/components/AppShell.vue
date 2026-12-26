@@ -110,7 +110,7 @@ const modeBanner = computed(() =>
           <button
             type="button"
             class="rounded px-2.5 py-1 font-medium transition-colors"
-            :class="ui.selectedGame === 'lol' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text'"
+            :class="ui.selectedGame === 'lol' ? 'bg-primary text-primary-foreground' : 'text-text-secondary hover:text-text'"
             :aria-pressed="ui.selectedGame === 'lol'"
             data-testid="global-game-lol"
             @click="ui.selectGame('lol')"
@@ -120,7 +120,7 @@ const modeBanner = computed(() =>
           <button
             type="button"
             class="rounded px-2.5 py-1 font-medium transition-colors"
-            :class="ui.selectedGame === 'valorant' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text'"
+            :class="ui.selectedGame === 'valorant' ? 'bg-primary text-primary-foreground' : 'text-text-secondary hover:text-text'"
             :aria-pressed="ui.selectedGame === 'valorant'"
             data-testid="global-game-valorant"
             @click="ui.selectGame('valorant')"
