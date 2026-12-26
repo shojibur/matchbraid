@@ -657,8 +657,8 @@ function workspaceLinked(finding: SavedFinding): boolean {
                 Delete
               </Button>
             </div>
-            <details open class="text-xs" :data-testid="`finding-snapshot-${finding.finding_id}`">
-              <summary class="cursor-pointer font-medium">Snapshot preview</summary>
+            <details class="text-xs" :data-testid="`finding-snapshot-${finding.finding_id}`">
+              <summary class="cursor-pointer font-medium">Snapshot preview (raw JSON)</summary>
               <pre class="mt-2 max-h-64 overflow-auto rounded-md border bg-app p-2 font-mono text-[11px]">{{ snapshotPreview(finding) }}</pre>
             </details>
           </li>

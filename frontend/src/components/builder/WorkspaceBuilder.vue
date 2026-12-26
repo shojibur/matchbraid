@@ -38,6 +38,7 @@ import ContextFilterBar from '@/components/analytics/ContextFilterBar.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
+import { gameNames } from '@/components/status'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -541,6 +542,13 @@ watch(
   },
 )
 
+watch(game, () => {
+  selectedTool.value = ''
+  newComponentType.value = ''
+  newFilterKind.value = ''
+  void loadCatalog()
+})
+
 onMounted(() => {
   void loadCatalog()
 })
@@ -580,7 +588,7 @@ onMounted(() => {
             v-if="allowSave"
             variant="outline"
             size="sm"
-            :disabled="saving"
+            :disabled="!canSave"
             data-testid="builder-save-copy"
             @click="save(true)"
           >
@@ -652,7 +660,7 @@ onMounted(() => {
               @update:model-value="spec.layout.gap = Number($event)"
             />
           </div>
-          <p class="self-end text-xs text-text-secondary">Game: {{ game }}</p>
+          <p class="self-end text-xs text-text-secondary">Game: {{ gameNames[game] ?? game }}</p>
         </div>
         <p v-if="message" role="status" class="text-sm text-success" data-testid="builder-message">
           {{ message }}
@@ -1061,7 +1069,13 @@ onMounted(() => {
             <CardDescription>Server-side validation is authoritative.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-2" data-testid="builder-validation">
-            <LoadingState v-if="validation === null && validationError === null" label="Validating workspace" />
+            <template v-if="spec.components.length === 0">
+              <StatusIndicator tone="neutral" label="Drafting: add a component to validate" />
+              <p class="text-xs text-text-secondary">
+                Add at least one component from the palette or choose a predefined template above.
+              </p>
+            </template>
+            <LoadingState v-else-if="validation === null && validationError === null" label="Validating workspace" />
             <ErrorState v-else-if="validationError" title="Validation could not run" :error="validationError" />
             <template v-else-if="validation">
               <StatusIndicator
@@ -1141,8 +1155,15 @@ onMounted(() => {
                 :workspace-id="savedRecord.id"
               />
             </template>
+            <p
+              v-if="previewMode === 'structural' && spec.components.length === 0"
+              class="rounded-md border border-dashed p-4 text-xs text-text-secondary"
+              data-testid="builder-empty-preview"
+            >
+              No components yet. Add a component from the palette or pick a predefined workspace above to preview the layout.
+            </p>
             <WorkspaceCanvas
-              v-if="previewMode === 'structural' && validation"
+              v-else-if="previewMode === 'structural' && validation"
               :spec="spec"
               :validation="validation"
               :catalog="catalog"

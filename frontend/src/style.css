@@ -168,6 +168,17 @@
   content: attr(data-initials);
 }
 
+@media (max-width: 1023px) {
+  .workspace-canvas-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-rows: auto !important;
+  }
+  .workspace-canvas-grid > div {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+}
+
 /* Read-only Coach Brief presentation: the app shell is hidden and the document prints cleanly. */
 @media print {
   @page {

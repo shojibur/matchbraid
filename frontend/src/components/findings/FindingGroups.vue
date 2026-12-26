@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import type { SavedFinding, WorkspaceLink } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
+import { formatTimestamp } from '@/components/status'
 import {
   classificationFor,
   classificationGroupLabel,
@@ -114,10 +115,10 @@ function revisionNote(finding: SavedFinding): string | null {
           </p>
           <p v-if="finding.note" class="whitespace-pre-wrap" data-testid="finding-note-text">Coach note: {{ finding.note }}</p>
           <p v-else class="text-xs text-text-secondary">No coach note.</p>
-          <details open class="text-xs" :data-testid="`brief-snapshot-${finding.finding_id}`">
-            <summary class="cursor-pointer font-medium">Preserved snapshot</summary>
+          <details class="text-xs" :data-testid="`brief-snapshot-${finding.finding_id}`">
+            <summary class="cursor-pointer font-medium">Preserved snapshot (raw JSON)</summary>
             <p class="mt-1 text-text-secondary">
-              Captured {{ finding.snapshot.captured_at }} · schema {{ finding.snapshot.schema_version }}
+              Captured {{ formatTimestamp(finding.snapshot.captured_at) }} · schema {{ finding.snapshot.schema_version }}
             </p>
             <pre class="mt-1 max-h-72 overflow-auto rounded-md border bg-app p-2 font-mono text-[11px]">{{ snapshotPreview(finding) }}</pre>
           </details>

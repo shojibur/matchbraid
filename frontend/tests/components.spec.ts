@@ -1,14 +1,22 @@
-import { mount, RouterLinkStub } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
+import { createMemoryHistory } from 'vue-router'
 
-import { ApiError, type DatasetStatus } from '@/api/client'
+import { ApiError, type DatasetStatus, type Drill } from '@/api/client'
+import { apiKey } from '@/api/inject'
 import DataQualityIndicator from '@/components/DataQualityIndicator.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import SidebarNavigation from '@/components/SidebarNavigation.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
+import { createAppRouter } from '@/router'
+import DrillsView from '@/views/DrillsView.vue'
+import PlaybookView from '@/views/PlaybookView.vue'
+
+import { envelope, fakeApi } from './support/fakeBackend'
 
 const Icon = defineComponent({ setup: () => () => h('svg') })
 
@@ -81,5 +89,85 @@ describe('shared foundation components', () => {
     expect(wrapper.text()).toContain('req-123')
     await wrapper.get('button').trigger('click')
     expect(retried).toBe(true)
+  })
+
+  it('DrillsView and PlaybookView resolve and render EmptyState without Vue warnings', async () => {
+    const drill: Drill = {
+      drill_id: 'drill-1',
+      title: 'Baron setup check',
+      game: 'lol',
+      data_mode: 'synthetic',
+      revision: 1,
+      source_type: 'manual',
+      source_id: 'manual-1',
+      source_kind: 'coach_authored',
+      source_label: 'Coach-authored sequence',
+      source_version: 'v1',
+      decision_index: 1,
+      visible_context: 'Mid wave pushed',
+      decision_point: 'Contest or trade?',
+      question: 'What is the call?',
+      visible_events: [{ sequence: 1, label: 'Mid wave crashes', kind: 'coach_authored', team_id: null, source_ref: null }],
+      responses: [{ response_id: 'response-1', label: 'Option A', text: 'Set vision' }],
+      coach_feedback: '',
+      discussion_notes: '',
+      reveal_available: false,
+      attempts: [],
+      workspace_links: [],
+      preparation_ids: [],
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    }
+    const fake = fakeApi({
+      'GET /api/v1/drills': () =>
+        envelope({
+          items: [
+            {
+              drill_id: drill.drill_id,
+              title: drill.title,
+              game: drill.game,
+              data_mode: drill.data_mode,
+              revision: drill.revision,
+              source_type: drill.source_type,
+              source_kind: drill.source_kind,
+              attempt_count: 0,
+              updated_at: drill.updated_at,
+            },
+          ],
+          total: 1,
+        }),
+      'GET /api/v1/drills/drill-1': () => envelope(drill),
+      'GET /api/v1/drills/sources': () => envelope([]),
+      'GET /api/v1/workspaces': () => envelope({ items: [], total: 0 }),
+      'GET /api/v1/match-preparations': () => envelope({ items: [], total: 0 }),
+      'GET /api/v1/playbook': () => envelope({ items: [], total: 0 }),
+    })
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const drillsRouter = createAppRouter(createMemoryHistory())
+      await drillsRouter.push('/drills')
+      const drillsWrapper = mount(DrillsView, {
+        global: { plugins: [createPinia(), drillsRouter], provide: { [apiKey]: fake.api } },
+      })
+      await flushPromises()
+      expect(drillsWrapper.findComponent(EmptyState).exists()).toBe(true)
+      expect(drillsWrapper.text()).toContain('No response recorded yet')
+      drillsWrapper.unmount()
+
+      const playbookRouter = createAppRouter(createMemoryHistory())
+      await playbookRouter.push('/playbook')
+      const playbookWrapper = mount(PlaybookView, {
+        global: { plugins: [createPinia(), playbookRouter], provide: { [apiKey]: fake.api } },
+      })
+      await flushPromises()
+      expect(playbookWrapper.findComponent(EmptyState).exists()).toBe(true)
+      expect(playbookWrapper.text()).toContain('No strategies yet')
+      playbookWrapper.unmount()
+
+      expect(warnSpy).not.toHaveBeenCalled()
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })

@@ -48,6 +48,16 @@ async function load(): Promise<void> {
 
 watch(() => props.id, load, { immediate: true })
 
+watch(
+  () => ui.selectedGame,
+  (nextGame) => {
+    if (!props.id) {
+      savedRecord.value = null
+      spec.value = blankSpec(nextGame)
+    }
+  },
+)
+
 function onSaved(record: WorkspaceRecord): void {
   savedRecord.value = record
   spec.value = cloneSpec(record.spec)

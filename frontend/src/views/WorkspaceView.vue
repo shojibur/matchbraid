@@ -208,6 +208,9 @@ const hasDraftScenario = computed(
 )
 
 const hasQueries = computed(() => queries.executable.value.length > 0)
+const hasMetricComponents = computed(
+  () => record.value?.spec.components.some((item) => item.metric_id !== null) ?? false,
+)
 const workspaceHeroImage = computed(() => {
   if (record.value?.spec.workspace.game === 'valorant') {
     return '/assets/matchbraid/valorant-command-center.webp'
@@ -295,7 +298,7 @@ async function saveFilters(): Promise<void> {
     </div>
 
     <section v-if="tab === 'canvas'" class="flex flex-col gap-3" aria-label="Workspace canvas">
-      <div v-if="record.spec.shared_filters.length" class="flex flex-wrap items-end gap-2">
+      <div v-if="record.spec.shared_filters.length && hasMetricComponents" class="flex flex-wrap items-end gap-2">
         <ContextFilterBar
           :filters="record.spec.shared_filters"
           :options="filterOptions"

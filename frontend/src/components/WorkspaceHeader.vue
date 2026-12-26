@@ -3,7 +3,7 @@ import type { WorkspaceRecord } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 
 import StatusIndicator from './StatusIndicator.vue'
-import { gameNames, validationPresentation } from './status'
+import { formatTimestamp, gameNames, validationPresentation } from './status'
 
 defineProps<{ record: WorkspaceRecord }>()
 </script>
@@ -27,7 +27,7 @@ defineProps<{ record: WorkspaceRecord }>()
       </p>
       <p class="mt-1 font-mono text-xs text-text-secondary">
         revision {{ record.revision }} · {{ record.content_digest.slice(0, 19) }}… · origin
-        {{ record.spec.workspace.origin.kind }} · updated {{ record.updated_at }}
+        {{ record.spec.workspace.origin.kind }} · updated {{ formatTimestamp(record.updated_at) }}
       </p>
     </div>
     <div class="flex items-center gap-2"><slot name="actions" /></div>

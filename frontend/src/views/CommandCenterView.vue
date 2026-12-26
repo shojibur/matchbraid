@@ -8,11 +8,11 @@ import DataQualityIndicator from '@/components/DataQualityIndicator.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
-import { emptyStateArt, moduleBanners } from '@/assets/interactive'
+import { emptyStateArt } from '@/assets/interactive'
 import PageHero from '@/components/hero/PageHero.vue'
 import HeroBackdrop from '@/components/hero/HeroBackdrop.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import { availabilityPresentation, gameNames, validationPresentation } from '@/components/status'
+import { availabilityPresentation, formatTimestamp, gameNames, validationPresentation } from '@/components/status'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -69,57 +69,114 @@ const metricIcons: Record<string, string> = {
   'val.ability-casts.v1': '/assets/matchbraid/interactive/roles/objective-4.png',
   'val.operator-events.v1': '/assets/matchbraid/interactive/roles/objective-5.png',
 }
-const moduleLinks = [
+interface ModuleCard {
+  title: string
+  description: string
+  image: string
+  action: 'fearless' | 'studio' | 'prepare' | 'drills' | 'playbook' | 'brief' | 'valorant_utility'
+}
+
+const moduleLinks: ModuleCard[] = [
   {
     title: 'Fearless Draft Lab',
     description: 'Plan legal series branches and compare scenario states.',
-    image: moduleBanners.fearlessDraft,
-    to: { name: 'home' },
-    game: 'lol' as const,
+    image: '/assets/matchbraid/fearless-draft.webp',
+    action: 'fearless',
   },
   {
     title: 'Braid Studio',
     description: 'Draft a workspace from a coaching request or revise one.',
-    image: moduleBanners.braidStudio,
-    to: { name: 'studio' },
-    game: null,
+    image: '/assets/matchbraid/braid-studio.webp',
+    action: 'studio',
   },
   {
     title: 'Match Preparation',
     description: 'Connect scouting, drills, strategies, and a Coach Brief.',
-    image: moduleBanners.matchPreparation,
-    to: { name: 'prepare' },
-    game: null,
+    image: '/assets/matchbraid/match-preparation.webp',
+    action: 'prepare',
   },
   {
     title: 'Decision Drills',
     description: 'Rehearse decisions before revealing recorded synthetic events.',
-    image: moduleBanners.decisionDrills,
-    to: { name: 'drills' },
-    game: null,
+    image: '/assets/matchbraid/decision-drills.webp',
+    action: 'drills',
   },
   {
     title: 'Strategy Playbook',
     description: 'Keep reusable strategies, evidence snapshots, and drills together.',
-    image: moduleBanners.strategyPlaybook,
-    to: { name: 'playbook' },
-    game: null,
+    image: '/assets/matchbraid/strategy-playbook.webp',
+    action: 'playbook',
   },
   {
     title: 'Coach Brief',
     description: 'Open preparation and finish a printable briefing.',
-    image: moduleBanners.coachBrief,
-    to: { name: 'prepare' },
-    game: null,
+    image: '/assets/matchbraid/coach-brief.webp',
+    action: 'brief',
   },
   {
     title: 'VALORANT Utility Explorer',
     description: 'Inspect synthetic cast locations, density, and regions.',
-    image: moduleBanners.valorantUtility,
-    to: { name: 'home' },
-    game: 'valorant' as const,
+    image: '/assets/matchbraid/valorant-command-center.webp',
+    action: 'valorant_utility',
   },
 ]
+
+async function openModule(module: ModuleCard): Promise<void> {
+  if (module.action === 'studio') {
+    await router.push({ name: 'studio' })
+    return
+  }
+  if (module.action === 'prepare') {
+    await router.push({ name: 'prepare' })
+    return
+  }
+  if (module.action === 'drills') {
+    await router.push({ name: 'drills' })
+    return
+  }
+  if (module.action === 'playbook') {
+    await router.push({ name: 'playbook' })
+    return
+  }
+  if (module.action === 'brief') {
+    const preferred =
+      recentPreparations.value.find((item) => item.status === 'ready') ??
+      recentPreparations.value[0] ??
+      preparations.data.value?.items[0]
+    if (preferred) {
+      await router.push({
+        name: preferred.status === 'ready' ? 'preparation-brief-present' : 'preparation-brief',
+        params: { id: preferred.session_id },
+      })
+      return
+    }
+    await router.push({ name: 'prepare' })
+    return
+  }
+
+  const targetGame: GameId = module.action === 'valorant_utility' ? 'valorant' : 'lol'
+  const matchKeyword = module.action === 'valorant_utility' ? 'utility' : 'fearless'
+  const fallbackToolId = module.action === 'valorant_utility' ? 'val-ability-casts' : 'lol-fearless-draft-lab'
+  const fallbackTitle = module.action === 'valorant_utility' ? 'VALORANT Utility Review' : 'Fearless Draft Plan'
+
+  if (ui.selectedGame !== targetGame) {
+    ui.selectGame(targetGame)
+  }
+  try {
+    const listed = await api.listWorkspaces({ game: targetGame })
+    const existing = listed.items.find((item) => item.title.toLowerCase().includes(matchKeyword))
+    if (existing) {
+      await router.push({ name: 'workspace', params: { id: existing.id } })
+      return
+    }
+  } catch {
+    // Fall through to pre-selecting the predefined tool below.
+  }
+  await tools.reload()
+  selectedToolId.value = fallbackToolId
+  if (!newTitle.value.trim()) newTitle.value = fallbackTitle
+  document.getElementById('new-workspace-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 const selectedTool = computed(() => tools.data.value?.find((tool) => tool.tool_id === selectedToolId.value))
 const recentPreparations = computed(() =>
   (preparations.data.value?.items ?? [])
@@ -170,31 +227,132 @@ async function createWorkspace(): Promise<void> {
       :description="modeDescription"
     />
 
-    <Card data-testid="preparation-entry">
-      <CardHeader>
-        <CardTitle>Start or resume preparation</CardTitle>
-        <CardDescription>
-          Organize matchup context, linked workspaces, saved findings, and an editable Coach Brief. No AI is required.
-        </CardDescription>
-      </CardHeader>
-      <CardContent class="flex flex-col gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants()" data-testid="home-prepare-link">
+    <section aria-labelledby="game-heading" class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 id="game-heading" class="text-sm font-medium text-text-secondary">Game</h2>
+        <LoadingState v-if="games.status.value === 'loading'" label="Loading registered games" />
+        <ErrorState v-else-if="games.status.value === 'error'" title="Games could not be loaded" :error="games.error.value" :retry="games.reload" />
+        <div v-else class="flex gap-2" role="radiogroup" aria-label="Supported game">
+          <Button
+            v-for="game in games.data.value ?? []"
+            :key="game.game_id"
+            role="radio"
+            :aria-checked="ui.selectedGame === game.game_id"
+            :variant="ui.selectedGame === game.game_id ? 'default' : 'outline'"
+            :data-testid="`game-${game.game_id}`"
+            @click="selectGame(game.game_id)"
+          >
+            {{ game.name }}
+            <span class="text-xs opacity-80">({{ game.priority }})</span>
+          </Button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+      <Card class="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Saved workspaces · {{ gameNames[ui.selectedGame] }}</CardTitle>
+          <CardDescription>Stored locally until explicitly deleted. Validation is recomputed on every load.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LoadingState v-if="workspaces.status.value === 'loading'" label="Loading workspaces" />
+          <ErrorState v-else-if="workspaces.status.value === 'error'" title="Workspaces could not be loaded" :error="workspaces.error.value" :retry="workspaces.reload" />
+          <EmptyState
+            v-else-if="!workspaces.data.value?.items.length"
+            title="No saved workspaces yet"
+            description="Create one from a predefined tool to get started."
+            :image="emptyStateArt.workspaces"
+          />
+          <ul v-else class="divide-y" data-testid="workspace-list">
+            <li v-for="item in workspaces.data.value?.items ?? []" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div class="min-w-0">
+                <RouterLink :to="{ name: 'workspace', params: { id: item.id } }" class="font-medium hover:underline">
+                  {{ item.title }}
+                </RouterLink>
+                <p class="font-mono text-xs text-text-secondary">
+                  revision {{ item.revision }} · updated {{ formatTimestamp(item.updated_at) }}
+                </p>
+              </div>
+              <StatusIndicator
+                :tone="validationPresentation[item.validation_status].tone"
+                :label="validationPresentation[item.validation_status].label"
+              />
+            </li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card id="new-workspace-card">
+        <CardHeader>
+          <CardTitle>New workspace</CardTitle>
+          <CardDescription>Start from a predefined tool. No AI is involved.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form class="flex flex-col gap-3" @submit.prevent="createWorkspace">
+            <div class="flex flex-col gap-1.5">
+              <Label for="tool">Predefined tool</Label>
+              <select
+                id="tool"
+                v-model="selectedToolId"
+                class="h-9 rounded-md border bg-transparent px-3 text-sm"
+                data-testid="tool-select"
+                :disabled="tools.status.value !== 'ready'"
+              >
+                <option value="" disabled>Select a tool</option>
+                <option v-for="tool in tools.data.value ?? []" :key="tool.tool_id" :value="tool.tool_id" class="bg-elevated">
+                  {{ tool.title }} — {{ validationPresentation[tool.validation_status].label }}
+                </option>
+              </select>
+              <p v-if="selectedTool" class="text-xs text-text-secondary">{{ selectedTool.description }}</p>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <Label for="title">Workspace title</Label>
+              <Input id="title" v-model="newTitle" maxlength="120" placeholder="e.g. Opponent review" data-testid="title-input" />
+            </div>
+            <Button type="submit" :disabled="!canCreate" data-testid="create-workspace">
+              {{ creating ? 'Creating…' : 'Create workspace' }}
+            </Button>
+            <ErrorState v-if="createError" title="The workspace was not created" :error="createError">
+              <ul class="list-disc pl-5 text-xs text-text-secondary">
+                <li v-for="issue in createError.issues" :key="`${issue.code}:${issue.field_path}`">{{ issue.message }}</li>
+              </ul>
+            </ErrorState>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+
+    <HeroBackdrop
+      image="/assets/matchbraid/brand-hero.webp"
+      position="center 55%"
+      compact
+      label="Start here"
+      data-testid="quick-start"
+    >
+      <div class="flex flex-col gap-4 p-5" data-testid="preparation-entry">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Start or resume preparation</h2>
+          <p class="mt-1 max-w-3xl text-sm text-white/80">
+            Connect scouting, Fearless draft branches, drills, strategies, and a printable Coach Brief. Every result comes from synthetic fixtures, and AI is optional.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ size: 'sm' })" data-testid="home-prepare-link">
             Open Match Preparation
           </RouterLink>
-          <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline' })">
-            Braid Studio
-          </RouterLink>
-          <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-builder-link">
+          <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })" data-testid="home-builder-link">
             Visual builder
           </RouterLink>
-          <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-drills-link">
+          <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
+            Braid Studio
+          </RouterLink>
+          <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })" data-testid="home-drills-link">
             Decision Drills
           </RouterLink>
-          <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline' })" data-testid="home-playbook-link">
+          <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })" data-testid="home-playbook-link">
             Strategy Playbook
           </RouterLink>
-          <p class="text-sm text-text-secondary">Resume a session or start a new opponent preparation.</p>
         </div>
         <LoadingState v-if="preparations.status.value === 'loading'" label="Loading preparation sessions" />
         <ErrorState
@@ -204,8 +362,8 @@ async function createWorkspace(): Promise<void> {
           :retry="preparations.reload"
         />
         <div v-else-if="recentPreparations.length > 0" class="flex flex-col gap-2">
-          <h3 class="text-xs font-medium text-text-secondary">Recent {{ gameNames[ui.selectedGame] }} preparation</h3>
-          <ul class="divide-y rounded-md border" data-testid="recent-preparations">
+          <h3 class="text-xs font-medium text-white/75">Recent {{ gameNames[ui.selectedGame] }} preparation</h3>
+          <ul class="divide-y rounded-md border border-white/15 bg-black/30" data-testid="recent-preparations">
             <li
               v-for="session in recentPreparations"
               :key="session.session_id"
@@ -214,11 +372,11 @@ async function createWorkspace(): Promise<void> {
               <div class="min-w-0">
                 <RouterLink
                   :to="{ name: 'preparation', params: { id: session.session_id } }"
-                  class="text-sm font-medium hover:underline"
+                  class="text-sm font-medium text-white hover:underline"
                 >
                   {{ session.title }}
                 </RouterLink>
-                <p class="text-xs text-text-secondary">
+                <p class="text-xs text-white/70">
                   {{ session.our_team }} vs {{ session.opponent }} · Bo{{ session.best_of }} ·
                   {{ session.planned_match_date }}
                 </p>
@@ -230,97 +388,42 @@ async function createWorkspace(): Promise<void> {
             </li>
           </ul>
         </div>
-        <p v-else class="text-sm text-text-secondary">
+        <p v-else class="text-sm text-white/75">
           No saved preparation for this game yet. Create one to connect scouting, draft plans, and a brief.
         </p>
-      </CardContent>
-    </Card>
-
-    <section aria-labelledby="game-heading" class="flex flex-col gap-2">
-      <h2 id="game-heading" class="text-sm font-medium text-text-secondary">Game</h2>
-      <LoadingState v-if="games.status.value === 'loading'" label="Loading registered games" />
-      <ErrorState v-else-if="games.status.value === 'error'" title="Games could not be loaded" :error="games.error.value" :retry="games.reload" />
-      <div v-else class="flex gap-2" role="radiogroup" aria-label="Supported game">
-        <Button
-          v-for="game in games.data.value ?? []"
-          :key="game.game_id"
-          role="radio"
-          :aria-checked="ui.selectedGame === game.game_id"
-          :variant="ui.selectedGame === game.game_id ? 'default' : 'outline'"
-          :data-testid="`game-${game.game_id}`"
-          @click="selectGame(game.game_id)"
-        >
-          {{ game.name }}
-          <span class="text-xs opacity-80">({{ game.priority }})</span>
-        </Button>
-      </div>
-    </section>
-
-    <HeroBackdrop
-      image="/assets/matchbraid/brand-hero.webp"
-      position="center 55%"
-      compact
-      label="Start here"
-      data-testid="quick-start"
-    >
-      <div class="flex flex-col gap-3 p-5">
-        <div>
-          <h2 class="text-lg font-semibold text-white">Start here</h2>
-          <p class="mt-1 max-w-3xl text-sm text-white/80">
-            Explore a completed fictional workflow in a few steps. Every result comes from synthetic
-            fixtures, and AI is optional.
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <RouterLink :to="{ name: 'builder' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-            Build a workspace
-          </RouterLink>
-          <RouterLink :to="{ name: 'studio' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-            Try Studio prompts
-          </RouterLink>
-          <RouterLink :to="{ name: 'drills' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-            Run a decision drill
-          </RouterLink>
-          <RouterLink :to="{ name: 'playbook' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-            Open the playbook
-          </RouterLink>
-          <RouterLink :to="{ name: 'prepare' }" :class="buttonVariants({ variant: 'outline', size: 'sm' })">
-            Review preparation and brief
-          </RouterLink>
-        </div>
       </div>
     </HeroBackdrop>
 
     <section aria-labelledby="module-discovery" class="flex flex-col gap-3">
       <div>
         <h2 id="module-discovery" class="text-lg font-semibold tracking-tight">Explore modules</h2>
-        <p class="text-sm text-text-secondary">Jump into a focused coaching workflow.</p>
+        <p class="text-sm text-text-secondary">Jump directly into any coaching workflow.</p>
       </div>
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <RouterLink
+        <button
           v-for="module in moduleLinks"
           :key="module.title"
-          :to="module.to"
-          class="group relative min-h-36 overflow-hidden rounded-xl border bg-elevated shadow-sm"
+          type="button"
+          class="group relative min-h-36 overflow-hidden rounded-xl border bg-elevated text-left shadow-sm transition-colors hover:border-brand/60"
           :data-testid="`module-${module.title.toLowerCase().replaceAll(' ', '-')}`"
-          @click="module.game ? ui.selectGame(module.game) : undefined"
+          @click="openModule(module)"
         >
           <img
             :src="module.image"
             alt=""
             aria-hidden="true"
-            class="absolute inset-0 h-full w-full object-cover opacity-70 transition-transform duration-300 group-hover:scale-105"
+            class="absolute inset-0 h-full w-full object-cover opacity-55 transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
           />
           <div
-            class="absolute inset-0 bg-gradient-to-t from-[#05070d] via-[#05070d]/75 to-[#05070d]/20"
+            class="absolute inset-0 bg-gradient-to-t from-[#05070d] via-[#05070d]/80 to-[#05070d]/25"
             aria-hidden="true"
           />
           <div class="relative flex h-full flex-col justify-end p-4">
             <h3 class="font-semibold text-white">{{ module.title }}</h3>
-            <p class="mt-1 text-xs text-white/75">{{ module.description }}</p>
+            <p class="mt-1 text-xs text-white/80">{{ module.description }}</p>
           </div>
-        </RouterLink>
+        </button>
       </div>
     </section>
 
@@ -398,78 +501,6 @@ async function createWorkspace(): Promise<void> {
               </li>
             </ul>
           </div>
-        </CardContent>
-      </Card>
-    </div>
-
-    <div class="grid gap-4 lg:grid-cols-3">
-      <Card>
-        <CardHeader>
-          <CardTitle>New workspace</CardTitle>
-          <CardDescription>Start from a predefined tool. No AI is involved.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form class="flex flex-col gap-3" @submit.prevent="createWorkspace">
-            <div class="flex flex-col gap-1.5">
-              <Label for="tool">Predefined tool</Label>
-              <select
-                id="tool"
-                v-model="selectedToolId"
-                class="h-9 rounded-md border bg-transparent px-3 text-sm"
-                data-testid="tool-select"
-                :disabled="tools.status.value !== 'ready'"
-              >
-                <option value="" disabled>Select a tool</option>
-                <option v-for="tool in tools.data.value ?? []" :key="tool.tool_id" :value="tool.tool_id" class="bg-elevated">
-                  {{ tool.title }} — {{ validationPresentation[tool.validation_status].label }}
-                </option>
-              </select>
-              <p v-if="selectedTool" class="text-xs text-text-secondary">{{ selectedTool.description }}</p>
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <Label for="title">Workspace title</Label>
-              <Input id="title" v-model="newTitle" maxlength="120" placeholder="e.g. Opponent review" data-testid="title-input" />
-            </div>
-            <Button type="submit" :disabled="!canCreate" data-testid="create-workspace">
-              {{ creating ? 'Creating…' : 'Create workspace' }}
-            </Button>
-            <ErrorState v-if="createError" title="The workspace was not created" :error="createError">
-              <ul class="list-disc pl-5 text-xs text-text-secondary">
-                <li v-for="issue in createError.issues" :key="`${issue.code}:${issue.field_path}`">{{ issue.message }}</li>
-              </ul>
-            </ErrorState>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card class="lg:col-span-2">
-        <CardHeader>
-          <CardTitle>Saved workspaces · {{ gameNames[ui.selectedGame] }}</CardTitle>
-          <CardDescription>Stored locally until explicitly deleted. Validation is recomputed on every load.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LoadingState v-if="workspaces.status.value === 'loading'" label="Loading workspaces" />
-          <ErrorState v-else-if="workspaces.status.value === 'error'" title="Workspaces could not be loaded" :error="workspaces.error.value" :retry="workspaces.reload" />
-          <EmptyState
-            v-else-if="!workspaces.data.value?.items.length"
-            title="No saved workspaces yet"
-            description="Create one from a predefined tool to get started."
-            :image="emptyStateArt.workspaces"
-          />
-          <ul v-else class="divide-y" data-testid="workspace-list">
-            <li v-for="item in workspaces.data.value?.items ?? []" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
-              <div class="min-w-0">
-                <RouterLink :to="{ name: 'workspace', params: { id: item.id } }" class="font-medium hover:underline">
-                  {{ item.title }}
-                </RouterLink>
-                <p class="font-mono text-xs text-text-secondary">revision {{ item.revision }} · updated {{ item.updated_at }}</p>
-              </div>
-              <StatusIndicator
-                :tone="validationPresentation[item.validation_status].tone"
-                :label="validationPresentation[item.validation_status].label"
-              />
-            </li>
-          </ul>
         </CardContent>
       </Card>
     </div>

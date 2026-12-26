@@ -70,7 +70,7 @@ const cells = computed(() =>
 
 const gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${props.spec.layout.columns}, minmax(0, 1fr))`,
-  gridAutoRows: `${props.spec.layout.row_height}px`,
+  gridAutoRows: `minmax(${props.spec.layout.row_height}px, auto)`,
   gap: `${props.spec.layout.gap}px`,
 }))
 </script>
@@ -83,7 +83,7 @@ const gridStyle = computed(() => ({
       </li>
     </ul>
   </ErrorState>
-  <div v-else class="grid" :style="gridStyle" data-testid="workspace-canvas">
+  <div v-else class="workspace-canvas-grid grid" :style="gridStyle" data-testid="workspace-canvas">
     <div v-for="cell in cells" :key="cell.instance.instance_id" :style="cell.style" class="min-h-0">
       <ComponentContainer
         :title="cell.title"

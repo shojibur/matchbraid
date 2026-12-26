@@ -11,6 +11,7 @@ import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import PageHero from '@/components/hero/PageHero.vue'
+import { gameNames } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -245,7 +246,7 @@ function printBrief(): void {
         <p v-if="brief.summary" class="whitespace-pre-wrap text-sm">{{ brief.summary }}</p>
         <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
           <dt class="text-text-secondary">Game</dt>
-          <dd>{{ session.game }}</dd>
+          <dd>{{ gameNames[session.game] ?? session.game }}</dd>
           <dt class="text-text-secondary">Teams</dt>
           <dd>{{ session.our_team }} vs {{ session.opponent }}</dd>
           <dt class="text-text-secondary">Planned match</dt>

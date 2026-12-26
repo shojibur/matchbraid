@@ -14,6 +14,7 @@ import { useApi } from '@/api/inject'
 import ErrorState from '@/components/ErrorState.vue'
 import PageHero from '@/components/hero/PageHero.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
+import { gameNames } from '@/components/status'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -275,7 +276,7 @@ onMounted(() => {
               {{ example }}
             </Button>
           </div>
-          <p class="text-xs text-text-secondary">Game: {{ ui.selectedGame }} · {{ intent.length }}/4000 characters</p>
+          <p class="text-xs text-text-secondary">Game: {{ gameNames[ui.selectedGame] ?? ui.selectedGame }} · {{ intent.length }}/4000 characters</p>
           <p class="text-xs text-warning" data-testid="studio-privacy-warning">
             {{ status?.privacy_notice ?? 'Do not paste restricted records, credentials, or private scenario content into prompts.' }}
           </p>

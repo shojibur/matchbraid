@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ClipboardList, House, LibraryBig, Sparkles, SquarePen } from '@lucide/vue'
+import { ClipboardList, House, LibraryBig, Sparkles, SquarePen, Target } from '@lucide/vue'
 import { computed, ref } from 'vue'
 
 import { useConnectionStore } from '@/stores/connection'
@@ -18,7 +18,7 @@ const items: NavigationItem[] = [
   { label: 'Home', icon: House, to: '/' },
   { label: 'Braid Studio', icon: Sparkles, to: '/studio' },
   { label: 'Visual builder', icon: SquarePen, to: '/builder' },
-  { label: 'Decision Drills', icon: ClipboardList, to: '/drills' },
+  { label: 'Decision Drills', icon: Target, to: '/drills' },
   { label: 'Strategy Playbook', icon: LibraryBig, to: '/playbook' },
   { label: 'Prepare', icon: ClipboardList, to: '/prepare' },
 ]
@@ -54,11 +54,12 @@ const modeBanner = computed(() =>
       class="flex w-full shrink-0 flex-col gap-6 border-b bg-sidebar p-4 transition-[width] duration-200 lg:border-b-0 lg:border-r"
       :class="sidebarCollapsed ? 'lg:w-20' : 'lg:w-60'"
     >
-      <div class="flex items-center gap-3" :class="sidebarCollapsed ? 'lg:justify-center' : ''">
+      <div class="flex flex-col gap-1" :class="sidebarCollapsed ? 'lg:items-center' : ''">
         <img
           :src="sidebarCollapsed ? brandAssets.icon : brandAssets.compact"
           :alt="sidebarCollapsed ? 'MatchBraid app icon' : 'MatchBraid'"
-          class="h-9 w-auto max-w-full object-contain"
+          class="h-8 w-auto max-w-full object-contain self-start"
+          :class="sidebarCollapsed ? 'lg:self-center' : ''"
         />
         <p v-if="!sidebarCollapsed" class="text-xs text-text-secondary">Build your advantage.</p>
       </div>
@@ -100,6 +101,33 @@ const modeBanner = computed(() =>
           :label="connectionStatus[connection.state].label"
         />
         <StatusIndicator v-if="aiDisabled" tone="neutral" label="Runtime AI disabled" />
+        <div
+          class="ml-auto inline-flex items-center rounded-md border bg-elevated/70 p-0.5 text-xs"
+          role="group"
+          aria-label="Active game"
+          data-testid="global-game-switcher"
+        >
+          <button
+            type="button"
+            class="rounded px-2.5 py-1 font-medium transition-colors"
+            :class="ui.selectedGame === 'lol' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text'"
+            :aria-pressed="ui.selectedGame === 'lol'"
+            data-testid="global-game-lol"
+            @click="ui.selectGame('lol')"
+          >
+            League of Legends
+          </button>
+          <button
+            type="button"
+            class="rounded px-2.5 py-1 font-medium transition-colors"
+            :class="ui.selectedGame === 'valorant' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text'"
+            :aria-pressed="ui.selectedGame === 'valorant'"
+            data-testid="global-game-valorant"
+            @click="ui.selectGame('valorant')"
+          >
+            VALORANT
+          </button>
+        </div>
       </div>
       <main id="main-content" class="flex-1 overflow-auto px-6 py-6" tabindex="-1">
         <slot />

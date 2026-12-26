@@ -13,12 +13,14 @@ import {
   type WorkspaceSummary,
 } from '@/api/client'
 import { useApi } from '@/api/inject'
+import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import { emptyStateArt, workflowBadges } from '@/assets/interactive'
 import AgentIdentity from '@/components/AgentIdentity.vue'
 import ChampionIdentity from '@/components/ChampionIdentity.vue'
 import PageHero from '@/components/hero/PageHero.vue'
+import { formatTimestamp, gameNames } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -44,6 +46,7 @@ const message = ref<string | null>(null)
 const actionError = ref<ApiError | null>(null)
 const linkWorkspaceId = ref('')
 const linkSessionId = ref('')
+const activeTab = ref<'practice' | 'edit'>('practice')
 
 const form = reactive({
   title: '',
@@ -153,6 +156,7 @@ async function openDrill(drillId: string): Promise<void> {
   try {
     const drill = await api.getDrill(drillId)
     selected.value = drill
+    activeTab.value = 'practice'
     attempt.value = null
     reveal.value = null
     form.title = drill.title
@@ -178,6 +182,7 @@ async function openDrill(drillId: string): Promise<void> {
 
 function newDrill(): void {
   selected.value = null
+  activeTab.value = 'edit'
   resetForm()
 }
 
@@ -354,7 +359,7 @@ async function unlinkSession(sessionId: string): Promise<void> {
       <Card>
         <CardHeader>
           <CardTitle>Drills</CardTitle>
-          <CardDescription>{{ drills.length }} saved drills for {{ game }}</CardDescription>
+          <CardDescription>{{ drills.length }} saved drills for {{ gameNames[game] ?? game }}</CardDescription>
         </CardHeader>
         <CardContent class="flex flex-col gap-2" data-testid="drill-list">
           <button
@@ -379,7 +384,30 @@ async function unlinkSession(sessionId: string): Promise<void> {
       </Card>
 
       <div class="flex flex-col gap-4">
-        <Card>
+        <div v-if="selected" role="tablist" aria-label="Drill mode" class="flex gap-2">
+          <Button
+            role="tab"
+            size="sm"
+            :variant="activeTab === 'practice' ? 'secondary' : 'ghost'"
+            :aria-selected="activeTab === 'practice'"
+            data-testid="drill-tab-practice"
+            @click="activeTab = 'practice'"
+          >
+            Run drill
+          </Button>
+          <Button
+            role="tab"
+            size="sm"
+            :variant="activeTab === 'edit' ? 'secondary' : 'ghost'"
+            :aria-selected="activeTab === 'edit'"
+            data-testid="drill-tab-edit"
+            @click="activeTab = 'edit'"
+          >
+            Edit drill
+          </Button>
+        </div>
+
+        <Card v-if="!selected || activeTab === 'edit'">
           <CardHeader>
             <CardTitle>{{ selected ? 'Edit drill' : 'New drill' }}</CardTitle>
             <CardDescription>
@@ -604,7 +632,7 @@ async function unlinkSession(sessionId: string): Promise<void> {
             </div>
             <p v-if="attempt" class="flex items-center gap-2 text-sm text-success" data-testid="attempt-recorded">
               <img :src="workflowBadges.reviewed" alt="" aria-hidden="true" class="size-6 object-contain" />
-              Response recorded at {{ attempt.created_at }}.
+              Response recorded at {{ formatTimestamp(attempt.created_at) }}.
             </p>
             <div v-if="reveal" class="flex flex-col gap-2 rounded-md border p-3" data-testid="drill-reveal">
               <p class="font-medium">{{ reveal.reveal_label }}</p>
@@ -662,7 +690,13 @@ async function unlinkSession(sessionId: string): Promise<void> {
             </div>
             <ul class="flex flex-col gap-1 text-sm">
               <li v-for="link in selected.workspace_links" :key="link.link_id" class="flex items-center gap-2">
-                <span>{{ link.title }} · revision {{ link.revision }}</span>
+                <RouterLink
+                  :to="{ name: 'workspace', params: { id: link.workspace_id } }"
+                  class="font-medium hover:underline"
+                >
+                  {{ link.title }}
+                </RouterLink>
+                <span class="text-xs text-text-secondary">· revision {{ link.revision }}</span>
                 <Badge v-if="link.stale" variant="outline">stale</Badge>
                 <Button variant="ghost" size="sm" @click="unlinkWorkspace(link.link_id)">Remove</Button>
               </li>
@@ -678,7 +712,12 @@ async function unlinkSession(sessionId: string): Promise<void> {
             </div>
             <ul class="flex flex-col gap-1 text-sm">
               <li v-for="sessionId in selected.preparation_ids" :key="sessionId" class="flex items-center gap-2">
-                <span>{{ sessions.find((item) => item.session_id === sessionId)?.title ?? sessionId }}</span>
+                <RouterLink
+                  :to="{ name: 'preparation', params: { id: sessionId } }"
+                  class="font-medium hover:underline"
+                >
+                  {{ sessions.find((item) => item.session_id === sessionId)?.title ?? sessionId }}
+                </RouterLink>
                 <Button variant="ghost" size="sm" @click="unlinkSession(sessionId)">Remove</Button>
               </li>
             </ul>

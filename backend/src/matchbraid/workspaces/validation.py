@@ -84,7 +84,7 @@ ISSUE_MESSAGES: dict[IssueCode, str] = {
     IssueCode.INVALID_TYPE: "This value has the wrong type.",
     IssueCode.VALUE_NOT_ALLOWED: "This value is not one of the allowed options.",
     IssueCode.INVALID_IDENTIFIER: "This identifier does not match the required format.",
-    IssueCode.SIZE_LIMIT_EXCEEDED: "This value or collection exceeds its size limit.",
+    IssueCode.SIZE_LIMIT_EXCEEDED: "This value or collection is outside its allowed size bounds.",
     IssueCode.INVALID_VALUE: "This value is invalid.",
     IssueCode.EXECUTABLE_CONTENT_REJECTED: "Executable code, expressions, or SQL are not allowed in a workspace.",
     IssueCode.DUPLICATE_IDENTIFIER: "This identifier is used more than once.",

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import type { DraftCommand, DraftScenario, ScenarioPool, WorkspaceRecord } from '@/api/client'
@@ -338,22 +338,38 @@ describe('Fearless workspace UI', () => {
       return wrapper
     }
 
-    const wrapper = await open()
-    expect(wrapper.find('[data-testid="draft-board"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="draft-add-champion"]').setValue(champion(1))
-    await wrapper.get('[data-testid="draft-add-selection"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[data-testid="draft-picks-coach-team-a"]').text()).toContain('Aster (synthetic)')
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const wrapper = await open()
+      expect(wrapper.find('[data-testid="draft-board"]').exists()).toBe(true)
 
-    await wrapper.get('[data-testid="save-scenario"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[data-testid="scenario-saved"]').text()).toBe('Scenario saved as revision 2.')
-    expect(saved.spec.scenarios?.[0]?.games[0]?.selections?.[0]?.champion_id).toBe(champion(1))
+      const searchInput = wrapper.get('[data-testid="draft-champion-search"]')
+      expect(searchInput.element.tagName).toBe('INPUT')
+      await searchInput.setValue('Aster')
+      const filteredButtons = wrapper.findAll('[data-testid="draft-champion-grid"] button')
+      expect(filteredButtons).toHaveLength(1)
+      expect(filteredButtons[0]!.text()).toContain('Aster (synthetic)')
+      await searchInput.setValue('')
 
-    wrapper.unmount()
-    const reopened = await open()
-    expect(reopened.get('[data-testid="draft-picks-coach-team-a"]').text()).toContain('Aster (synthetic)')
-    expect(reopened.get('[data-testid="draft-game-status"]').text()).toContain('Hypothetical')
-    reopened.unmount()
+      await wrapper.get('[data-testid="draft-add-champion"]').setValue(champion(1))
+      await wrapper.get('[data-testid="draft-add-selection"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="draft-picks-coach-team-a"]').text()).toContain('Aster (synthetic)')
+
+      await wrapper.get('[data-testid="save-scenario"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[data-testid="scenario-saved"]').text()).toBe('Scenario saved as revision 2.')
+      expect(saved.spec.scenarios?.[0]?.games[0]?.selections?.[0]?.champion_id).toBe(champion(1))
+
+      wrapper.unmount()
+      const reopened = await open()
+      expect(reopened.get('[data-testid="draft-picks-coach-team-a"]').text()).toContain('Aster (synthetic)')
+      expect(reopened.get('[data-testid="draft-game-status"]').text()).toContain('Hypothetical')
+      reopened.unmount()
+
+      expect(warnSpy).not.toHaveBeenCalled()
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })

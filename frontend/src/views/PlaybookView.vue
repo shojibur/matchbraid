@@ -12,6 +12,7 @@ import {
   type WorkspaceSummary,
 } from '@/api/client'
 import { useApi } from '@/api/inject'
+import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import LoadingState from '@/components/LoadingState.vue'
 import { emptyStateArt, workflowBadges } from '@/assets/interactive'
@@ -432,7 +433,13 @@ async function detachPreparation(sessionId: string): Promise<void> {
             </div>
             <ul class="flex flex-col gap-1 text-sm">
               <li v-for="link in selected.workspace_links" :key="link.link_id" class="flex flex-wrap items-center gap-2">
-                <span>{{ link.title }} · revision {{ link.revision }}</span>
+                <RouterLink
+                  :to="{ name: 'workspace', params: { id: link.workspace_id } }"
+                  class="font-medium hover:underline"
+                >
+                  {{ link.title }}
+                </RouterLink>
+                <span class="text-xs text-text-secondary">· revision {{ link.revision }}</span>
                 <Badge v-if="link.scenario_id" variant="outline">scenario {{ link.scenario_id }}</Badge>
                 <Badge v-if="link.stale" variant="outline">stale</Badge>
                 <Button variant="ghost" size="sm" @click="unlinkWorkspace(link.link_id)">Remove</Button>
@@ -486,8 +493,10 @@ async function detachPreparation(sessionId: string): Promise<void> {
             </div>
             <ul class="flex flex-col gap-1 text-sm">
               <li v-for="link in selected.drill_links" :key="link.drill_id" class="flex items-center gap-2">
-                <span>{{ link.title }}</span>
-                <Badge variant="outline">{{ link.source_kind }}</Badge>
+                <RouterLink :to="{ name: 'drills' }" class="font-medium hover:underline">{{ link.title }}</RouterLink>
+                <Badge variant="outline">
+                  {{ link.source_kind === 'recorded_synthetic' ? 'Recorded synthetic' : 'Coach-authored' }}
+                </Badge>
                 <Button variant="ghost" size="sm" @click="unlinkDrill(link.drill_id)">Remove</Button>
               </li>
             </ul>
@@ -503,7 +512,12 @@ async function detachPreparation(sessionId: string): Promise<void> {
             </div>
             <ul class="flex flex-col gap-1 text-sm">
               <li v-for="sessionId in selected.preparation_ids" :key="sessionId" class="flex items-center gap-2">
-                <span>{{ sessions.find((item) => item.session_id === sessionId)?.title ?? sessionId }}</span>
+                <RouterLink
+                  :to="{ name: 'preparation', params: { id: sessionId } }"
+                  class="font-medium hover:underline"
+                >
+                  {{ sessions.find((item) => item.session_id === sessionId)?.title ?? sessionId }}
+                </RouterLink>
                 <Button variant="ghost" size="sm" @click="detachPreparation(sessionId)">Remove</Button>
               </li>
             </ul>

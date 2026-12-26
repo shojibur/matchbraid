@@ -97,7 +97,9 @@ function saveFinding(): void {
         :description="noMatchDescription(result)"
         data-testid="no-observations"
       />
-      <slot v-else :result="result" />
+      <div v-else class="min-w-0 flex-1 overflow-x-auto">
+        <slot :result="result" />
+      </div>
 
       <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-text-secondary">
         <p data-testid="sample-summary">
